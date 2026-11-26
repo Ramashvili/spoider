@@ -283,3 +283,24 @@ def test_the_watch_looks_four_times_a_second():
     from spoider.app import HOT_RELOAD_SECONDS
 
     assert HOT_RELOAD_SECONDS == 0.25
+
+
+async def test_a_cell_made_in_the_map_is_in_the_file_at_once(tmp_path: Path):
+    """A cell exists as soon as it is made. The panel always said so, because writing the stack back
+    went through `_mark_dirty`; the map branch only redrew itself, so the new cell reached the file
+    when the visit ended, or never when nothing was typed."""
+    path = tmp_path / "map.spoider"
+    mm = map_on_disk(path, "alpha")
+    app = SpoiderApp(path, demo=False, config_path=hot_config(tmp_path, hot_reload="true"))
+    async with app.run_test(size=(110, 26)) as pilot:
+        await pilot.pause()
+        assert len(json.loads(path.read_text())["root"]["children"]) == 1
+
+        app.select(mm.root.children[0].id)
+        await pilot.press("enter")   # add sibling, opened for typing
+        await pilot.pause()
+
+        assert app.editing
+        on_disk = json.loads(path.read_text())["root"]["children"]
+        assert len(on_disk) == 2, "the new cell is in the file before a letter is typed"
+        assert on_disk[1]["text"] == ""
