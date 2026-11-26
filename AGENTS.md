@@ -398,18 +398,20 @@ The cost worth knowing: a writer that saves constantly, another instance with au
 a loop, turns every tick into a merge, a write and a repaint. A second is invisible to a human
 typing; it is a slideshow for a chatty producer.
 
-A cell open for typing is a claim in the file — `"editing": {"cell", "by", "at"}` — written by
-`write_claim` when the cell opens and taken out when it closes, so another instance sees it and a
-text editor opening the map sees the same field. The claim is written into the file *as it stands*
-(read, set the field, write back), never from the buffer's document: the file may be newer, and a
-claim must not answer "who has this cell" by burying what the other side wrote.
+A cell open for typing is a claim in the file: `"editing"` maps an instance to `{"cell", "at"}`, so
+two instances can have different cells open at once and releasing one is taking out its own key.
+`write_claim` moves only this instance's key, when the cell opens and when it closes, and writes the
+file *as it stands* (read, set the key, write back), never from the buffer's document: the file may be
+newer, and a claim must not answer "who has this cell" by burying what the other side wrote. A single
+shared claim was the first shape, and it made one instance's visit release another's lock.
 
 It is advisory, and three things follow. Another instance's claim keeps this one out of the cell with
 one line naming the host, and a second press within `LOCK_INSIST` (five seconds) takes it over,
 because a claim that cannot be taken is a cell nobody can edit after a crash on another machine. A
 claim from a pid that is gone, on this host, is ignored outright (`_claim_dead`). And the claim is
 written only when `hot_reload` is on: with no follower there is nobody to read it, and two writes a
-visit are not worth nothing. `merge` treats `editing` as a setting, ours wherever we moved it.
+visit are not worth nothing. `merge` merges `editing` key by key (`_merge_claims`), never as one
+value, and keeps a claim the file has not seen yet.
 
 The claim is drawn, not just recorded: the cell wears `LOCK` (🔒) where its mark would stand, in the
 link colour, blinking at `LOCK_BLINK` (half a second). The layout reserves the columns whether the

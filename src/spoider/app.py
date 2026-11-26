@@ -355,9 +355,11 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         self._lock_insisted: tuple[str, float] | None = None
         #: The cell another instance has open, as the picture last knew it, and whether its lock is
         #: in the lit half of the blink. The view reads both.
-        self._lock_cell: str | None = None
+        self._lock_cells: frozenset[str] = frozenset()
         self.lock_visible = True
-        self._claim_read_at = 0.0
+        #: A value in the past, so the very first tick reads the claims rather than waiting a second
+        #: for the clock to pass a zero that monotonic time left behind at boot.
+        self._claim_read_at = -1.0
         self.path: Path | None = Path(path) if path is not None else None
         self.has_file = self.path is not None and self.path.exists()
         self.load_error: str | None = None
@@ -497,6 +499,9 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         # always: the setting can be turned on by a config the app reloads while it runs, and a
         # timer that only exists when the setting was there at the start would never notice
         self._watcher = self.set_interval(HOT_RELOAD_SECONDS, self._watch_disk)
+        # a map opened while another instance has a cell open wears the lock from the first frame,
+        # rather than from the first tick a hundred milliseconds later
+        self._blink_lock(time.monotonic())
         self.query_one(NoticeBar).on_change = self._place_bars
         self._place_bars()
         # A config is the reader's file: written once when it is missing, then only ever
@@ -1372,27 +1377,35 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             # a buffer with no file of its own has nothing to share, and a map nobody is following
             # does not need two extra writes for a claim no one will read
             return
-        self.mm.editing = {"cell": node_id, "by": INSTANCE, "at": int(time.time())}
-        write_claim(self.path, self.mm.editing)
+        self.mm.editing[INSTANCE] = {"cell": node_id, "at": int(time.time())}
+        write_claim(self.path, INSTANCE, self.mm.editing[INSTANCE])
 
     def _release_cell(self) -> None:
-        """Take this instance's claim out of the file, if it has one."""
-        claim = self.mm.editing
-        if not claim or claim.get("by") != INSTANCE:
+        """Take this instance's claim out of the file, leaving every other instance's where it is."""
+        if INSTANCE not in self.mm.editing:
             return
-        self.mm.editing = None
+        del self.mm.editing[INSTANCE]
         if self.path is not None:
-            write_claim(self.path, None)
+            write_claim(self.path, INSTANCE, None)
+
+    def _claim_holders(self) -> dict[str, str]:
+        """Cell -> instance, for every cell another live instance has open."""
+        held: dict[str, str] = {}
+        for instance, claim in self.mm.editing.items():
+            if instance == INSTANCE or self._claim_dead(instance):
+                continue
+            cell = claim.get("cell")
+            if isinstance(cell, str):
+                held[cell] = instance
+        return held
 
     def _claim_holder(self) -> tuple[str, str] | None:
-        """(cell, who) when the file says a cell is open somewhere else, or None."""
-        claim = self.mm.editing
-        if not claim or claim.get("by") == INSTANCE:
+        """(cell, who) for one cell another instance has open, or None when none is."""
+        held = self._claim_holders()
+        if not held:
             return None
-        cell, by = claim.get("cell"), claim.get("by")
-        if not isinstance(cell, str) or not isinstance(by, str) or self._claim_dead(by):
-            return None
-        return (cell, by)
+        cell = next(iter(held))
+        return (cell, held[cell])
 
     @staticmethod
     def _claim_dead(by: str) -> bool:
@@ -1418,8 +1431,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         takes the claim over, because a claim that cannot be taken is a cell nobody can edit after a
         crash on another machine.
         """
-        holder = self._claim_holder()
-        if holder is None or holder[0] != node_id:
+        held = self._claim_holders()
+        if node_id not in held:
             self._lock_insisted = None
             return True
         now = time.monotonic()
@@ -1431,7 +1444,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             self._lock_insisted = None
             return True
         self._lock_insisted = (node_id, now)
-        who = holder[1].partition(":")[0] or "another instance"
+        who = held[node_id].partition(":")[0] or "another instance"
         self.notify(f"open in {who}; press again to take it", severity="warning", timeout=NOTE)
         return False
 
@@ -1743,15 +1756,14 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             return
         if now - self._claim_read_at >= 1.0:
             self._claim_read_at = now
-            holder = self._claim_holder()
-            was = self._lock_cell
-            self._lock_cell = holder[0] if holder is not None else None
-            if self._lock_cell != was:
+            was = self._lock_cells
+            self._lock_cells = frozenset(self._claim_holders())
+            if self._lock_cells != was:
                 try:
                     self.view.refresh_map()
                 except NoMatches:
                     return
-        want = self._lock_cell is not None and int(now / LOCK_BLINK) % 2 == 0
+        want = bool(self._lock_cells) and int(now / LOCK_BLINK) % 2 == 0
         if want != self.lock_visible:
             self.lock_visible = want
             try:
@@ -1760,9 +1772,9 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
                 return
 
     @property
-    def locked_cell(self) -> str | None:
-        """The cell another instance has open, which wears the lock while it does."""
-        return self._lock_cell
+    def locked_cells(self) -> frozenset[str]:
+        """The cells other instances have open, which wear the lock while they do."""
+        return self._lock_cells
 
     def _blink_caret(self) -> None:
         """The timer's tick: turn the caret over if the half it is in has changed.

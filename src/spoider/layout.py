@@ -20,7 +20,7 @@ uses to draw the link.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 
 from rich.cells import cell_len
@@ -68,13 +68,15 @@ class Gaps:
     y: int = GAP_Y
     #: False at the tightest spacing: a cell is its text, with no walls and no box.
     walls: bool = True
-    #: The cell another instance has open. It wears a lock where its mark would stand, so it is as
+    #: The cells other instances have open. Each wears a lock where its mark would stand, so it is as
     #: wide as the wider of the two: the columns are reserved whether or not the lock is showing, or
     #: the map would reflow twice a second as it blinked.
-    taken: str | None = None
+    taken: Collection[str] = ()
 
 
-def gaps_for(spacing: int, layout: str = DEFAULT_LAYOUT, taken: str | None = None) -> Gaps:
+def gaps_for(
+    spacing: int, layout: str = DEFAULT_LAYOUT, taken: Collection[str] = ()
+) -> Gaps:
     """The gaps for a spacing setting in a given shape.
 
     Zero is the default look. Tightening the sideways shapes takes a column out
@@ -175,7 +177,7 @@ def lines_of(node: Node) -> list[str]:
 LOCK = "🔒"
 
 
-def mark_cells(node: Node, taken: str | None = None) -> int:
+def mark_cells(node: Node, taken: Collection[str] = ()) -> int:
     """The columns a mark takes at the left of its cell: the glyph and a space after it.
 
     A cell another instance has open wears a lock in that place instead, so it takes the room the
@@ -183,7 +185,7 @@ def mark_cells(node: Node, taken: str | None = None) -> int:
     emoji mark already has the room.
     """
     mark = cell_len(clean(node.mark)) + 1 if node.mark else 0
-    if taken is not None and node.id == taken:
+    if node.id in taken:
         return max(mark, cell_len(LOCK) + 1)
     return mark
 
@@ -201,7 +203,9 @@ def label(node: Node) -> str:
     return "\n".join(lines)
 
 
-def selection_span(node: Node, line: int, taken: str | None = None) -> tuple[int, int] | None:
+def selection_span(
+    node: Node, line: int, taken: Collection[str] = ()
+) -> tuple[int, int] | None:
     """The selected columns of display line `line`, in cells, or None.
 
     The mark rides on the first line, so its width shifts the columns there; the
@@ -227,7 +231,7 @@ def selection_span(node: Node, line: int, taken: str | None = None) -> tuple[int
     return left + shift, right + shift
 
 
-def box_width(node: Node, walls: bool = True, taken: str | None = None) -> int:
+def box_width(node: Node, walls: bool = True, taken: Collection[str] = ()) -> int:
     edge = 2 if walls else 0
     width = max((cell_len(line) for line in lines_of(node)), default=0) + 2 * PAD + edge
     width += mark_cells(node, taken)
@@ -324,7 +328,7 @@ class Layout:
 
 
 def compute(
-    root: Node, spacing: int = 0, layout: str = DEFAULT_LAYOUT, taken: str | None = None
+    root: Node, spacing: int = 0, layout: str = DEFAULT_LAYOUT, taken: Collection[str] = ()
 ) -> Layout:
     return compute_with(root, gaps_for(spacing, layout, taken), layout)
 

@@ -220,7 +220,7 @@ def build_grid(
     colours: str = DEFAULT_COLOURS,
     depth_shift: int = 0,
     window: tuple[int, int, int, int] | None = None,
-    taken: str | None = None,
+    taken: Collection[str] = (),
     lock_visible: bool = True,
 ) -> Grid:
     """`selected` is one id or a whole run of them; `lead` is the one the cursor
@@ -392,7 +392,7 @@ def _draw_box(
     inside: str,
     query: str = "",
     walls: bool = True,
-    taken: str | None = None,
+    taken: Collection[str] = (),
     lock: bool = True,
 ) -> None:
     """Draw a box as four walls that know which way they continue.
@@ -456,7 +456,7 @@ def _draw_box(
         grid.put_text(
             text_x + inner - cell_len(note) - PAD, text_y + mark_row(box.node), note, LINK_COLOR
         )
-    if taken is not None and box.node.id == taken:
+    if box.node.id in taken:
         # the lock stands where the mark would, and blinks: it says what the map is doing rather than
         # what somebody decided, so it wears the colour a note about the structure wears
         if lock:

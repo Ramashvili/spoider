@@ -368,7 +368,7 @@ class MindMapView(Widget, can_focus=True):
         if self._layout is None:
             mm = self.spoider.mm
             self._layout = compute(
-                mm.root, mm.spacing, mm.layout, taken=self.spoider.locked_cell
+                mm.root, mm.spacing, mm.layout, taken=self.spoider.locked_cells
             )
         return self._layout
 
@@ -437,7 +437,7 @@ class MindMapView(Widget, can_focus=True):
             self.spoider.stack_open,
             self.spoider.mode,
             self.spoider.show_properties,
-            self.spoider.locked_cell,
+            self.spoider.locked_cells,
             self.spoider.lock_visible,
         )
         if key == self._settled_for:
@@ -525,7 +525,7 @@ class MindMapView(Widget, can_focus=True):
             lead=self.spoider.selected if len(chosen) > 1 else None,
             colours=self.spoider.mm.colours,
             window=cache_window(self._offset_x, self._offset_y, self._field, height),
-            taken=self.spoider.locked_cell,
+            taken=self.spoider.locked_cells,
             lock_visible=self.spoider.lock_visible,
         )
         if panel is not None:

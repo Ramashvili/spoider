@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 import socket
-import time
 from pathlib import Path
 
 from spoider.app import INSTANCE, SpoiderApp
@@ -39,8 +38,13 @@ def config(tmp_path: Path, **lines: str) -> Path:
     return path
 
 
-def claim_in(path: Path) -> dict | None:
-    return json.loads(path.read_text()).get("editing")
+def claim_in(path: Path) -> dict:
+    """Every instance's claim, keyed by instance."""
+    return json.loads(path.read_text()).get("editing") or {}
+
+
+def foreign(cell: str, who: str = "elsewhere.example:1:0") -> dict:
+    return {who: {"cell": cell, "at": 1}}
 
 
 def notice(app: SpoiderApp) -> str:
@@ -59,10 +63,9 @@ async def test_opening_a_cell_puts_the_claim_in_the_file(tmp_path: Path):
         await pilot.pause()
 
         claim = claim_in(path)
-        assert claim is not None, "a text editor opening the map sees the claim"
-        assert claim["cell"] == cell
-        assert claim["by"] == INSTANCE
-        assert claim["at"] > 0
+        assert claim, "a text editor opening the map sees the claim"
+        assert claim[INSTANCE]["cell"] == cell
+        assert claim[INSTANCE]["at"] > 0
         assert json.loads(path.read_text())["root"]["children"][0]["text"] == "alpha", (
             "and the cell's text is untouched"
         )
@@ -80,7 +83,7 @@ async def test_closing_the_cell_takes_the_claim_out(tmp_path: Path):
         app.finish_edit(commit=True)
         await pilot.pause()
 
-        assert claim_in(path) is None
+        assert claim_in(path) == {}
         assert json.loads(path.read_text())["root"]["children"][0]["text"] == "alpha, edited"
 
 
@@ -89,7 +92,7 @@ async def test_another_instance_having_the_cell_keeps_this_one_out(tmp_path: Pat
     mm = map_on_disk(path, "alpha")
     cell = mm.root.children[0].id
     data = json.loads(path.read_text())
-    data["editing"] = {"cell": cell, "by": "elsewhere.example:1:0", "at": 1}
+    data["editing"] = foreign(cell)
     path.write_text(json.dumps(data))
     app = SpoiderApp(path, demo=False, config_path=config(tmp_path, hot_reload="true"))
     async with app.run_test(size=(140, 30)) as pilot:
@@ -99,7 +102,7 @@ async def test_another_instance_having_the_cell_keeps_this_one_out(tmp_path: Pat
 
         assert not app.editing, "the cell stays shut"
         assert "open in elsewhere.example" in notice(app)
-        assert claim_in(path)["by"] == "elsewhere.example:1:0", "and the claim is still theirs"
+        assert claim_in(path) == foreign(cell), "and the claim is still theirs"
 
 
 async def test_a_second_press_takes_the_cell_anyway(tmp_path: Path):
@@ -108,7 +111,7 @@ async def test_a_second_press_takes_the_cell_anyway(tmp_path: Path):
     mm = map_on_disk(path, "alpha")
     cell = mm.root.children[0].id
     data = json.loads(path.read_text())
-    data["editing"] = {"cell": cell, "by": "elsewhere.example:1:0", "at": 1}
+    data["editing"] = foreign(cell)
     path.write_text(json.dumps(data))
     app = SpoiderApp(path, demo=False, config_path=config(tmp_path, hot_reload="true"))
     async with app.run_test(size=(140, 30)) as pilot:
@@ -117,7 +120,7 @@ async def test_a_second_press_takes_the_cell_anyway(tmp_path: Path):
         app.begin_edit(cell)  # the second press is the reader insisting
 
         assert app.editing
-        assert claim_in(path)["by"] == INSTANCE
+        assert claim_in(path)[INSTANCE]["cell"] == cell
 
 
 async def test_a_claim_from_a_dead_process_is_ignored(tmp_path: Path):
@@ -125,7 +128,7 @@ async def test_a_claim_from_a_dead_process_is_ignored(tmp_path: Path):
     mm = map_on_disk(path, "alpha")
     cell = mm.root.children[0].id
     data = json.loads(path.read_text())
-    data["editing"] = {"cell": cell, "by": f"{socket.gethostname()}:999999:0", "at": 1}
+    data["editing"] = foreign(cell, f"{socket.gethostname()}:999999:0")
     path.write_text(json.dumps(data))
     app = SpoiderApp(path, demo=False, config_path=config(tmp_path, hot_reload="true"))
     async with app.run_test(size=(140, 30)) as pilot:
@@ -133,7 +136,7 @@ async def test_a_claim_from_a_dead_process_is_ignored(tmp_path: Path):
         app.begin_edit(cell)
 
         assert app.editing, "the process that claimed it is gone"
-        assert claim_in(path)["by"] == INSTANCE
+        assert claim_in(path)[INSTANCE]["cell"] == cell
 
 
 async def test_a_map_nobody_follows_carries_no_claim(tmp_path: Path):
@@ -171,7 +174,7 @@ async def test_taking_the_claim_out_does_not_bury_a_change_made_meanwhile(tmp_pa
         app.finish_edit(commit=False)
         await pilot.pause()
 
-        assert claim_in(path) is None
+        assert claim_in(path) == {}
         assert json.loads(path.read_text())["root"]["children"][1]["text"] == "written meanwhile"
 
 
@@ -246,17 +249,19 @@ async def test_the_screen_shows_the_lock_over_a_cell_another_instance_has_open(t
     mm = map_on_disk(path, "alpha")
     cell = mm.root.children[0].id
     data = json.loads(path.read_text())
-    data["editing"] = {"cell": cell, "by": "elsewhere.example:1:0", "at": 1}
+    data["editing"] = foreign(cell)
     path.write_text(json.dumps(data))
     app = SpoiderApp(path, demo=False, config_path=config(tmp_path, hot_reload="true"))
     async with app.run_test(size=(100, 20)) as pilot:
         await pilot.pause()
-        app._blink_lock(time.monotonic())
+        if app._blink_timer is not None:
+            app._blink_timer.stop()  # the phase is the test's to choose, not the clock's
+        app._blink_lock(1.0)
         app.lock_visible = True
         app.view.refresh_map()
         await pilot.pause()
 
-        assert app.locked_cell == cell
+        assert app.locked_cells == frozenset({cell})
         shown = "".join(glyph for row in app.view.screen_cells() for glyph, _ in row)
         assert "🔒" in shown, "the lock is on the screen"
 
@@ -268,12 +273,14 @@ async def test_the_lock_blinks_without_this_instance_typing_anything(tmp_path: P
     mm = map_on_disk(path, "alpha")
     cell = mm.root.children[0].id
     data = json.loads(path.read_text())
-    data["editing"] = {"cell": cell, "by": "elsewhere.example:1:0", "at": 1}
+    data["editing"] = foreign(cell)
     path.write_text(json.dumps(data))
     app = SpoiderApp(path, demo=False, config_path=config(tmp_path, hot_reload="true"))
     async with app.run_test(size=(100, 20)) as pilot:
         await pilot.pause()
         assert not app.editing, "nothing is open here"
+        if app._blink_timer is not None:
+            app._blink_timer.stop()
 
         app._blink_lock(1.0)   # the first half of a second: lit
         assert app.lock_visible
@@ -284,3 +291,29 @@ async def test_the_lock_blinks_without_this_instance_typing_anything(tmp_path: P
         assert not app.lock_visible
         shown = "".join(glyph for row in app.view.screen_cells() for glyph, _ in row)
         assert "🔒" not in shown, "and the cell is still as wide as it was"
+
+
+async def test_our_own_visit_leaves_another_instances_lock_where_it_is(tmp_path: Path):
+    """The bug this was reported as: opening and leaving a cell of our own took the other
+    instance's claim out of the file with it, so their lock vanished from the map."""
+    path = tmp_path / "map.spoider"
+    mm = map_on_disk(path, "alpha", "beta")
+    theirs, mine = (child.id for child in mm.root.children)
+    data = json.loads(path.read_text())
+    data["editing"] = {"elsewhere.example:1:0": {"cell": theirs, "at": 1}}
+    path.write_text(json.dumps(data))
+    app = SpoiderApp(path, demo=False, config_path=config(tmp_path, hot_reload="true"))
+    async with app.run_test(size=(120, 30)) as pilot:
+        await pilot.pause()
+        assert app.locked_cells == frozenset({theirs})
+
+        app.begin_edit(mine)
+        await pilot.pause()
+        assert claim_in(path)["elsewhere.example:1:0"]["cell"] == theirs, "both claims are in the file"
+        assert claim_in(path)[INSTANCE]["cell"] == mine
+
+        app.finish_edit(commit=False)
+        await pilot.pause()
+
+        assert claim_in(path) == {"elsewhere.example:1:0": {"cell": theirs, "at": 1}}
+        assert app.locked_cells == frozenset({theirs}), "and the lock is still on their cell"
