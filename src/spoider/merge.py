@@ -28,7 +28,7 @@ TREE = "\x00tree"
 STACK = "\x00stack"
 
 #: Settings that are one value for the whole file, merged field by field, ours first.
-SETTINGS = ("spacing", "layout", "colours", "marks", "justify", "cursor")
+SETTINGS = ("spacing", "layout", "colours", "marks", "justify", "cursor", "editing")
 
 
 @dataclass
@@ -200,6 +200,8 @@ def merge(base: MindMap, ours: MindMap, theirs: MindMap) -> Merged:
     }
     if pick("justify"):
         document["justify"] = pick("justify")
+    if pick("editing"):
+        document["editing"] = pick("editing")
 
     added = len(set(content) - set(our_cells))
     dropped = len(set(our_cells) - set(content))

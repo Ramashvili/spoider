@@ -217,6 +217,34 @@ def _places(mm: MindMap) -> tuple[dict[str, tuple[str | None, int, tuple, tuple[
     return found, tuple(entry.id for entry in mm.cut_stack)
 
 
+def write_claim(path: Path, claim: dict[str, object] | None) -> bool:
+    """Put a claim in a map file, or take it out, without touching the rest of the file.
+
+    Freshness beats completeness here. The document on disk may be newer than this buffer's idea of
+    it, and a claim is only a note about who is typing where, so the file is read, the note is put in
+    or taken out, and everything else is written back as it was found. Writing the buffer's whole
+    document instead would answer "who has this cell" by burying whatever the other side wrote while
+    this one was typing.
+
+    Returns whether the file was written: one that cannot be read, or is not a map, is left alone.
+    """
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(data, dict) or not isinstance(data.get("root"), dict):
+        return False
+    if claim is None:
+        data.pop("editing", None)
+    else:
+        data["editing"] = claim
+    try:
+        write_atomic(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    except OSError:
+        return False
+    return True
+
+
 class MindMap:
     """The whole document. Mutations are by node id so the UI can stay stateless."""
 
@@ -251,6 +279,10 @@ class MindMap:
         #: name a cell in the map or one waiting on the cut stack. Document state,
         #: because opening a file should put you back where you left it.
         self.cursor: str | None = None
+        #: Who has a cell open for typing: `{"cell": id, "by": instance, "at": unix time}`. It is
+        #: document state because two instances share nothing else, and because a text editor
+        #: opening the map should be able to see the claim.
+        self.editing: dict[str, object] | None = None
         # Presentation that belongs to the document: a map with 40 cells wants a
         # different amount of air than one with 4, and it should look the same
         # wherever it is opened.
@@ -541,6 +573,7 @@ class MindMap:
             # the cursor is a property of the map, so it sits with them rather than
             # trailing both trees at the end of the file
             "cursor": self.cursor or "",
+            **({"editing": self.editing} if self.editing else {}),
             "root": self.root.to_dict(),
             "cut": [node.to_dict() for node in self.cut_stack],
         }
@@ -585,6 +618,17 @@ class MindMap:
         )
         cursor = data.get("cursor")
         mm.cursor = clean(cursor) if isinstance(cursor, str) and cursor else None
+        claim = data.get("editing")
+        if (
+            isinstance(claim, dict)
+            and isinstance(claim.get("cell"), str)
+            and isinstance(claim.get("by"), str)
+        ):
+            mm.editing = {
+                "cell": claim["cell"],
+                "by": claim["by"],
+                "at": claim.get("at") if isinstance(claim.get("at"), int) else 0,
+            }
         return mm
 
     def save(self, path: Path) -> None:

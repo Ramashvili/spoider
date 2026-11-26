@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 import shlex
+import socket
 import subprocess
 import sys
 import time
@@ -64,7 +65,7 @@ from .keys import (
 )
 from .layout import Layout, label
 from .merge import conflicts_word, merge, mind_map_of
-from .model import MapFileError, MindMap, Node, marks_of
+from .model import MapFileError, MindMap, Node, marks_of, write_claim
 from .nav import to_end, to_extreme_sibling, to_home
 from .screens import help_text
 from .text import clean, find_all, one_line, set_tab_width
@@ -204,6 +205,14 @@ HOT_RELOAD_SECONDS = 1.0
 #: then invisible to both parts of the cheap check.
 HOT_RELOAD_BACKSTOP = 10.0
 
+#: Who this process is, as the file records it: host, pid and the moment it started, so a claim left
+#: by a process that is gone can be told apart from one that is merely on another machine.
+INSTANCE = f"{socket.gethostname()}:{os.getpid()}:{int(time.time())}"
+
+#: A second press on a cell somebody else has open is a reader insisting: within this many seconds it
+#: takes the claim over instead of refusing again.
+LOCK_INSIST = 5.0
+
 #: Modes that hold text somebody is in the middle of. A document replaced under one of them would
 #: take the line away with it, so the watch waits. Help is not one of these: it draws its own rows
 #: and holds nothing, and a reader looking at it is exactly a reader who wants the map to keep up.
@@ -338,6 +347,9 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         self._base: bytes | None = None
         self._hashed_at = 0.0
         self._adopting = False
+        #: (cell, when) of a press refused because another instance has the cell open: a press soon
+        #: after it takes the claim over.
+        self._lock_insisted: tuple[str, float] | None = None
         self.path: Path | None = Path(path) if path is not None else None
         self.has_file = self.path is not None and self.path.exists()
         self.load_error: str | None = None
@@ -1339,6 +1351,82 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             return
         self._adopt_from_disk()
 
+    # -- a cell open for typing -----------------------------------------
+
+    def _claim_cell(self, node_id: str) -> None:
+        """Say in the file which cell this instance has open.
+
+        Advisory by design: it is written when a cell opens and taken out when it closes, so another
+        instance can see the cell is somebody's and stay out of it, and a text editor opening the map
+        can see the same field. Writing it costs one save at each end of a visit, not one a keystroke.
+        """
+        if not self.config.hot_reload or self.path is None or not self.has_file:
+            # a buffer with no file of its own has nothing to share, and a map nobody is following
+            # does not need two extra writes for a claim no one will read
+            return
+        self.mm.editing = {"cell": node_id, "by": INSTANCE, "at": int(time.time())}
+        write_claim(self.path, self.mm.editing)
+
+    def _release_cell(self) -> None:
+        """Take this instance's claim out of the file, if it has one."""
+        claim = self.mm.editing
+        if not claim or claim.get("by") != INSTANCE:
+            return
+        self.mm.editing = None
+        if self.path is not None:
+            write_claim(self.path, None)
+
+    def _claim_holder(self) -> tuple[str, str] | None:
+        """(cell, who) when the file says a cell is open somewhere else, or None."""
+        claim = self.mm.editing
+        if not claim or claim.get("by") == INSTANCE:
+            return None
+        cell, by = claim.get("cell"), claim.get("by")
+        if not isinstance(cell, str) or not isinstance(by, str) or self._claim_dead(by):
+            return None
+        return (cell, by)
+
+    @staticmethod
+    def _claim_dead(by: str) -> bool:
+        """A claim from a process on this machine that is no longer running is nobody's."""
+        host, _, rest = by.partition(":")
+        if host != socket.gethostname():
+            return False  # another machine: only the reader can say
+        pid_text = rest.partition(":")[0]
+        if not pid_text.isdigit():
+            return False
+        try:
+            os.kill(int(pid_text), 0)
+        except ProcessLookupError:
+            return True
+        except OSError:
+            return False
+        return False
+
+    def _may_open(self, node_id: str) -> bool:
+        """Whether this instance may take the cell, when another one has it open.
+
+        The first press is refused and says whose the cell is. A press again within `LOCK_INSIST`
+        takes the claim over, because a claim that cannot be taken is a cell nobody can edit after a
+        crash on another machine.
+        """
+        holder = self._claim_holder()
+        if holder is None or holder[0] != node_id:
+            self._lock_insisted = None
+            return True
+        now = time.monotonic()
+        if (
+            self._lock_insisted is not None
+            and self._lock_insisted[0] == node_id
+            and now - self._lock_insisted[1] <= LOCK_INSIST
+        ):
+            self._lock_insisted = None
+            return True
+        self._lock_insisted = (node_id, now)
+        who = holder[1].partition(":")[0] or "another instance"
+        self.notify(f"open in {who}; press again to take it", severity="warning", timeout=NOTE)
+        return False
+
     def _adopt_from_disk(self) -> bool:
         """Take the file's version, merging the buffer into it when both sides wrote.
 
@@ -1887,6 +1975,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
 
     async def action_quit(self) -> None:
         """^X — nano's Exit: never throw away a modified buffer silently."""
+        # a claim left behind would keep the cell out of reach for whoever opens the map next
+        self._release_cell()
         if self.autosave and self.path is not None:
             if self.dirty and not self._autosave(quiet=True):
                 # autosave could not write, so the reader is asked rather than held here: the

@@ -51,6 +51,8 @@ class EditActions:
         node = self._live_node(node_id)
         if node is None:
             return
+        if not self._may_open(node_id):
+            return
         self._edit_id = node_id
         self._edit_fresh = fresh
         # Nothing goes into the history yet: a cell opened and closed again changes nothing, and a
@@ -78,6 +80,8 @@ class EditActions:
         # the picture is new to this cell, so the first synchronisation must rebuild it
         self._picture_key = None
         self._state_key = None
+        # the claim goes into the file, so another instance can see the cell is somebody's
+        self._claim_cell(node_id)
         self._sync_preview()
         self._sync_footer()
     def _sync_preview(self) -> None:
@@ -364,6 +368,7 @@ class EditActions:
                     self._stack_changed()
             self._sync_footer()
             self.view.refresh_map()
+            self._release_cell()
             return
 
         if node.text != text:
@@ -373,4 +378,6 @@ class EditActions:
         else:
             self.view.refresh_map()
         self._sync_footer()
+        # the visit is over: the claim comes out of the file, with the words it was holding
+        self._release_cell()
 
