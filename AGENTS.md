@@ -358,6 +358,46 @@ through `parse(text, known)`: a name that is not a setting and not a binding id,
 value that is not a chord (`is_chord`), is a leftover and is dropped, so a stale line
 cannot silently rebind a key and cannot be written back.
 
+## Two buffers, one file
+
+`hot_reload = true` makes a buffer follow its file: another instance, or vim, or a script writes it,
+and the screen takes the change without a question. It implies autosave, because a buffer that takes
+the file's changes and keeps its own to itself is the fork the setting exists to avoid.
+
+The look costs a stat: `(mtime_ns, size)` against `_disk_stamp` once a second, a read only when that
+moves, and the sha1 decides. A full read happens anyway every `HOT_RELOAD_BACKSTOP` seconds, because
+some filesystems stamp a modification time to the second and two writes inside one second that keep
+the size are invisible to the cheap half. A stat can never prove sameness, which is why it never
+decides.
+
+A clean buffer adopts the file. A buffer with work in it merges (`spoider.merge`), cell by cell over
+ids: the file where only it changed a cell, ours where only we did, ours where both did with the
+conflict named in the notice. Then the merged document goes back to the file, so the two agree
+afterwards; `self.dirty` is set from comparing the merge with the file, never from the merge alone.
+
+    cell in base   ours      theirs     answer
+    -------------  --------  ---------  ----------------------------------
+    changed        same      changed    theirs
+    changed        changed   same       ours
+    changed        changed   changed    conflict: ours kept, and said
+    absent         added     absent     ours
+    absent         absent    added      theirs
+    absent         added     added      both, ids are random
+    present        gone      changed    conflict: ours, the deletion, stands
+    present        changed   gone       conflict: ours, the cell, stands
+
+A reload is one undo step, the buffer as it stood before it and no older one, so `^Z` puts your
+version back once. Nothing is adopted while a cell is being typed into or a drawer is open:
+`_watch_disk` returns and the next tick tries again, because replacing the document under a caret
+takes the text away from it.
+
+With `hot_reload` on, `_ask_stale` never appears: `action_save` and `_autosave` call
+`_adopt_from_disk` instead of asking whether to overwrite. Same mechanism, different trigger.
+
+The cost worth knowing: a writer that saves constantly, another instance with autosave or a script in
+a loop, turns every tick into a merge, a write and a repaint. A second is invisible to a human
+typing; it is a slideshow for a chatty producer.
+
 ## Maps are `.spoider` files
 
 Content stays plain JSON — strict, round-trips exactly, one parser — and the extension is

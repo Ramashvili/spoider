@@ -63,6 +63,7 @@ from .keys import (
     resolve,
 )
 from .layout import Layout, label
+from .merge import conflicts_word, merge, mind_map_of
 from .model import MapFileError, MindMap, Node, marks_of
 from .nav import to_end, to_extreme_sibling, to_home
 from .screens import help_text
@@ -194,6 +195,15 @@ def editor_command() -> list[str]:
 #: A file larger than this is not a map, and is not worth reading to find out.
 _NOT_A_MAP_LIMIT = 64 * 1024 * 1024
 
+#: How often `hot_reload` looks at the file. One look is a stat unless the timestamps moved, so a
+#: second is cheap enough to be invisible and slow enough not to fight a writer for the disk.
+HOT_RELOAD_SECONDS = 1.0
+
+#: A full read of the file at least this often, whatever the stat says: some filesystems stamp a
+#: modification time to the second, and two writes inside one second that leave the size alone are
+#: then invisible to both parts of the cheap check.
+HOT_RELOAD_BACKSTOP = 10.0
+
 
 def _not_a_map(path: Path) -> str | None:
     """What is wrong with this existing file, phrased to follow its name, or None when it is
@@ -313,6 +323,16 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         #: meantime shows up as a mismatch, and a save that would bury that work asks first. A short
         #: hash on purpose: this compares one file with itself, and no one is forging collisions.
         self._seen: str | None = None
+        #: The watch that follows the file when `hot_reload` is on.
+        self._watcher: Timer | None = None
+        #: (mtime_ns, size) of the file as this buffer last read or wrote it: the cheap screen that
+        #: says whether a read is worth it.
+        self._disk_stamp: tuple[int, int] | None = None
+        #: The document as this buffer last saw the file, packed. The base a merge needs when both
+        #: sides changed, taken when the file is read or written rather than per keystroke.
+        self._base: bytes | None = None
+        self._hashed_at = 0.0
+        self._adopting = False
         self.path: Path | None = Path(path) if path is not None else None
         self.has_file = self.path is not None and self.path.exists()
         self.load_error: str | None = None
@@ -449,6 +469,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         # ten looks a second, and each one does nothing unless a cell is open and the caret is due to
         # change: the blink is worked out from the clock rather than kept as a counter
         self._blink_timer = self.set_interval(0.1, self._blink_caret)
+        if self.config.hot_reload:
+            self._watcher = self.set_interval(HOT_RELOAD_SECONDS, self._watch_disk)
         self.query_one(NoticeBar).on_change = self._place_bars
         self._place_bars()
         # A config is the reader's file: written once when it is missing, then only ever
@@ -780,8 +802,12 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
 
     @property
     def autosave(self) -> bool:
-        """Editor preference, not document state — written to the config file."""
-        return self.config.autosave
+        """Editor preference, not document state — written to the config file.
+
+        Following the file implies writing back: a buffer that takes the file's changes and keeps
+        its own to itself is the fork that `hot_reload` exists to avoid.
+        """
+        return self.config.autosave or self.config.hot_reload
 
     @property
     def keymap(self) -> dict[str, str]:
@@ -1194,10 +1220,15 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         if self.path is None:  # a new buffer has nowhere to go yet
             return False
         if self._disk_changed():
+            if self.config.hot_reload:
+                # a buffer that follows the file has already taken it in, or takes it in now
+                self._adopt_from_disk()
+                if not self.dirty:
+                    return True
             # the file is not the one this buffer has been editing, so a silent write would bury it.
             # Said every time it is tried: the reader is told on each change they make, not once and
             # then left to wonder why the buffer stays modified.
-            if not quiet:
+            if not quiet and not self.config.hot_reload:
                 self.notify(
                     "autosave failed: the file has been altered by another instance, save it yourself",
                     severity="error",
@@ -1228,14 +1259,42 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             self._autosave()  # one write per change, after the screen agrees
 
     def _remember_disk(self) -> None:
-        """Remember what the file holds, so a save that would bury another instance is seen."""
+        """Remember what the file holds, so a save that would bury another instance is seen.
+
+        Three things are kept, and each answers a different question: the hash says whether the
+        file is still the one this buffer is editing, the stamp says whether reading it again is
+        worth the disk, and the packed document is the base a later merge needs.
+        """
         self._seen = None
+        self._disk_stamp = None
+        self._base = self._pack()
         if self.path is None:
             return
         try:
             self._seen = hashlib.sha1(self.path.read_bytes()).hexdigest()
+            self._disk_stamp = self._file_stamp()
         except OSError:  # no file, or one that cannot be read: nothing to compare against
             self._seen = None
+            self._disk_stamp = None
+
+    def _file_stamp(self) -> tuple[int, int] | None:
+        """When the file was last written, and how big it is: the cheap half of the watch."""
+        if self.path is None:
+            return None
+        try:
+            info = self.path.stat()
+        except OSError:
+            return None
+        return (info.st_mtime_ns, info.st_size)
+
+    def _base_document(self) -> MindMap | None:
+        """The document this buffer last saw on disk, or None when it never saw one."""
+        if self._base is None:
+            return None
+        try:
+            return MindMap.from_dict(json.loads(zlib.decompress(self._base)), marks=self.mm.marks)
+        except (MapFileError, ValueError, zlib.error):  # a step that cannot be read is no base
+            return None
 
     def _disk_changed(self) -> bool:
         """Whether the file under this buffer is not the one it last read or wrote.
@@ -1250,8 +1309,133 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         except OSError:
             return True
 
-    def _write(self, path: Path) -> bool:
-        """Write the map, refusing to bury a file that is not one."""
+    # -- following the file ---------------------------------------------
+
+    def _watch_disk(self) -> None:
+        """One look at the file, for a buffer that follows it.
+
+        Nothing is adopted while a reader is in the middle of something: a document replaced under
+        an open prompt, or under a cell being typed into, would take the text away from the caret
+        that is in it. The look resumes on the next tick, so the change arrives when they are out.
+        """
+        if not self.config.hot_reload or self.path is None or self._adopting:
+            return
+        if self._mode != "keys" or self.editing or not self.is_mounted:
+            return
+        stamp = self._file_stamp()
+        now = time.monotonic()
+        if stamp is not None and stamp == self._disk_stamp:
+            if now - self._hashed_at < HOT_RELOAD_BACKSTOP:
+                return
+        self._hashed_at = now
+        if not self._disk_changed():
+            self._disk_stamp = stamp
+            return
+        self._adopt_from_disk()
+
+    def _adopt_from_disk(self) -> bool:
+        """Take the file's version, merging the buffer into it when both sides wrote.
+
+        A clean buffer adopts the file. A buffer with work in it merges: the cells only the file
+        changed come from the file, the cells only this buffer changed stay, and a cell both sides
+        touched keeps what the reader has in front of them and is named in the notice. The result
+        goes back to the file, because a buffer that follows the file and keeps its own changes to
+        itself is the fork this setting exists to prevent.
+        """
+        if self.path is None or self._adopting:
+            return False
+        self._adopting = True
+        try:
+            try:
+                theirs = MindMap.load(self.path, marks=self.config.marks_default)
+            except MapFileError:
+                # a writer caught mid-write, or a path that stopped being a map: say nothing and
+                # look again on the next tick, since a red line every second is worse than a wait
+                return False
+            was = self.mm
+            ours_changed = self.dirty
+            base = self._base_document() if ours_changed else None
+            conflicts: tuple[str, ...] = ()
+            taken = 0
+            if not ours_changed or base is None:
+                merged = theirs
+            else:
+                result = merge(base, was, theirs)
+                merged = mind_map_of(result.document)
+                conflicts = result.conflicts
+                taken = len(result.taken)
+            merged_document = merged.to_dict()
+            theirs_document = theirs.to_dict()
+            same_on_screen = merged_document == was.to_dict()
+            if same_on_screen and merged_document == theirs_document:
+                # the file said exactly what the buffer already had: nothing to redraw, nothing to
+                # say, and the hash remembers it so the next look is cheap
+                self._remember_disk()
+                return False
+            # one step back, and no older one: the buffer as it stood before the file was followed
+            step = Step(self._pack(), ())
+            self.mm = merged
+            self._undo = [step]
+            self._redo.clear()
+            self._filed.clear()
+            if not same_on_screen:
+                self._keep_cursor(was)
+                if self.stack_open and self._stack_doc().find(self.selected) is None:
+                    self._stack_open = False
+            self.mm.cursor = self.selected
+            # the buffer is in step with the file only when the merge is what the file holds; when
+            # ours won anywhere, the merged document is the one that has to go back
+            self.dirty = merged_document != theirs_document
+            self.revision += 1
+            self._remember_disk()
+            self._set_terminal_title()
+            self._refresh_chrome()
+            self.view.refresh_map()
+            name = clean(self.path.name)
+            if not self.dirty:
+                self.notify(f"reloaded {name} from disk", timeout=NOTE)
+                return True
+            if conflicts:
+                self.notify(
+                    f"{conflicts_word(len(conflicts))} changed on both sides, kept yours; "
+                    f"the rest came from {name}",
+                    severity="warning",
+                    timeout=FAILURE,
+                )
+            elif taken:
+                self.notify(f"merged {taken} cells from {name}", timeout=NOTE)
+            else:
+                self.notify(f"merged your changes into {name}", timeout=NOTE)
+            self._write(self.path, quiet=True)
+            return True
+        finally:
+            self._adopting = False
+
+    def _keep_cursor(self, was: MindMap) -> None:
+        """The cursor stays on its cell, or climbs to the nearest ancestor that survived.
+
+        A cell the other side deleted takes its id with it, so the chain the cursor came down is
+        the only thing that can place it: the deepest ancestor still in the document wins.
+        """
+        here = self.selected
+
+        def present(node_id: str) -> bool:
+            return self.mm.find(node_id) is not None or any(
+                node.id == node_id for entry in self.mm.cut_stack for node in entry.walk()
+            )
+
+        for node in reversed(was.path(here)):
+            if present(node.id):
+                self.selected = node.id
+                return
+        self.selected = self.mm.root.id
+
+    def _write(self, path: Path, *, quiet: bool = False) -> bool:
+        """Write the map, refusing to bury a file that is not one.
+
+        `quiet` is for a write the reader did not ask for, which is the write-back after a merge:
+        the notice for that already says what happened to their buffer.
+        """
         if path.exists() and path.is_file():
             reason = _not_a_map(path)
             if reason is not None:
@@ -1280,7 +1464,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             # the overlay is painted by the map, not by the chrome, and a save changes three of its
             # lines: the state, the size and the moment the file was written
             self.view.refresh_map()
-        self.notify(f"wrote {self.mm.count()} nodes to {clean(path.name)}", timeout=NOTE)
+        if not quiet:
+            self.notify(f"wrote {self.mm.count()} nodes to {clean(path.name)}", timeout=NOTE)
         return True
 
     def _ask_where_to_write(self, *, then_quit: bool = False) -> None:
@@ -1442,6 +1627,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
     def on_unmount(self) -> None:
         if self._blink_timer is not None:
             self._blink_timer.stop()
+        if self._watcher is not None:
+            self._watcher.stop()
 
     def _blink_caret(self) -> None:
         """The timer's tick: turn the caret over if the half it is in has changed."""
@@ -1680,6 +1867,10 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             self._ask_where_to_write()
             return
         if self._disk_changed():
+            if self.config.hot_reload:
+                # following the file leaves nothing to ask: merge with it, then write
+                self._adopt_from_disk()
+                return
             self._ask_stale()
             return
         self._write(self.path)

@@ -101,6 +101,10 @@ class Config:
     #: Whether the first-run question about registering .spoider with the desktop has
     #: been answered. Asking once is the point: a "no" is an answer, not a delay.
     desktop_asked: bool = False
+    #: Follow the file: when another instance or another program writes it, the screen takes the
+    #: change instead of asking whether to overwrite it. Implies autosave, since a buffer that
+    #: follows the file and does not write back is the fork this setting exists to avoid.
+    hot_reload: bool = False
     #: The spoider version that wrote this file, so a later one can tell whether the
     #: settings in it still mean what they meant. Empty in a file written by hand.
     created_by: str = ""
@@ -211,6 +215,8 @@ def parse(text: str, known: Collection[str] | None = None) -> Config:
             config.hide_footer = value.lower() in TRUE_WORDS
         elif name == "blink_cursor":
             config.blink_cursor = value.lower() in TRUE_WORDS
+        elif name == "hot_reload":
+            config.hot_reload = value.lower() in TRUE_WORDS
         elif name == "marks_default":
             marks = marks_of(value.split())
             if marks:
@@ -284,6 +290,9 @@ def render_config(config: Config, key_entries: Sequence[tuple[str, str, str]]) -
         f"hide_footer = {'true' if config.hide_footer else 'false'}",
         "# true or false: blink the caret once it has sat still in a cell for a moment",
         f"blink_cursor = {'true' if config.blink_cursor else 'false'}",
+        "# true or false: follow the file when another instance or another program writes it,",
+        "# merging what both sides changed and writing the result back; this also turns autosave on",
+        f"hot_reload = {'true' if config.hot_reload else 'false'}",
         "# true or false: whether the first-run question about .spoider was answered",
         f"desktop_asked = {'true' if config.desktop_asked else 'false'}",
         "",
