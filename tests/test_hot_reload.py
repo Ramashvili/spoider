@@ -169,6 +169,73 @@ async def test_nothing_is_adopted_while_a_cell_is_being_typed_into(tmp_path: Pat
         assert app.mm.find(cell).text == "from the file", "and the change lands once the edit is over"
 
 
+async def test_the_setting_can_be_turned_on_while_the_app_runs(tmp_path: Path):
+    """The watch is always there, because a config can be edited and reloaded while the app runs: a
+    timer created only for a setting that was on at the start would miss the change."""
+    path = tmp_path / "map.spoider"
+    mm = map_on_disk(path, "alpha")
+    cell = mm.root.children[0].id
+    config = tmp_path / "spoider.conf"
+    config.write_text("hot_reload = false\n")
+    app = SpoiderApp(path, demo=False, config_path=config)
+    async with app.run_test(size=(120, 30)) as pilot:
+        await pilot.pause()
+        assert app._watcher is not None, "the watch exists whatever the setting says"
+        another_instance(path, lambda other: setattr(other.find(cell), "text", "from the file"))
+        app._watch_disk()
+        await pilot.pause()
+        assert app.mm.find(cell).text == "alpha", "and does nothing while the setting is off"
+
+        app.config.hot_reload = True
+        app._watch_disk()
+        await pilot.pause()
+        assert app.mm.find(cell).text == "from the file", "turning it on is enough"
+
+
+async def test_the_map_keeps_up_while_the_help_is_on_screen(tmp_path: Path):
+    """Help draws its own rows and holds no text, so a reader reading it wants the map behind it to
+    keep up. A prompt does hold text, and that is the line the watch draws."""
+    path = tmp_path / "map.spoider"
+    mm = map_on_disk(path, "alpha")
+    cell = mm.root.children[0].id
+    app = SpoiderApp(path, demo=False, config_path=hot_config(tmp_path, hot_reload="true"))
+    async with app.run_test(size=(120, 30)) as pilot:
+        await pilot.pause()
+        await pilot.press("?")
+        await pilot.pause()
+        assert app.mode == "help"
+
+        another_instance(path, lambda other: setattr(other.find(cell), "text", "from the file"))
+        app._watch_disk()
+        await pilot.pause()
+
+        assert app.mm.find(cell).text == "from the file"
+
+
+async def test_a_prompt_on_screen_holds_the_watch_off(tmp_path: Path):
+    path = tmp_path / "map.spoider"
+    mm = map_on_disk(path, "alpha")
+    cell = mm.root.children[0].id
+    app = SpoiderApp(path, demo=False, config_path=hot_config(tmp_path, hot_reload="true"))
+    async with app.run_test(size=(120, 30)) as pilot:
+        await pilot.pause()
+        await pilot.press("ctrl+f")   # the search prompt
+        await pilot.pause()
+        assert app.mode == "search"
+
+        another_instance(path, lambda other: setattr(other.find(cell), "text", "from the file"))
+        app._watch_disk()
+        await pilot.pause()
+
+        assert app.mm.find(cell).text == "alpha", "the line in the prompt stays"
+
+        await pilot.press("escape")
+        await pilot.pause()
+        app._watch_disk()
+        await pilot.pause()
+        assert app.mm.find(cell).text == "from the file", "and it lands once the prompt is gone"
+
+
 async def test_following_the_file_turns_autosave_on(tmp_path: Path):
     """A buffer that takes the file's changes and keeps its own is the fork this prevents."""
     path = tmp_path / "map.spoider"

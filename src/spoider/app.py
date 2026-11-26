@@ -204,6 +204,11 @@ HOT_RELOAD_SECONDS = 1.0
 #: then invisible to both parts of the cheap check.
 HOT_RELOAD_BACKSTOP = 10.0
 
+#: Modes that hold text somebody is in the middle of. A document replaced under one of them would
+#: take the line away with it, so the watch waits. Help is not one of these: it draws its own rows
+#: and holds nothing, and a reader looking at it is exactly a reader who wants the map to keep up.
+HOLDING_MODES = ("search", "write", "marks", "justify", "ask")
+
 
 def _not_a_map(path: Path) -> str | None:
     """What is wrong with this existing file, phrased to follow its name, or None when it is
@@ -469,8 +474,9 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         # ten looks a second, and each one does nothing unless a cell is open and the caret is due to
         # change: the blink is worked out from the clock rather than kept as a counter
         self._blink_timer = self.set_interval(0.1, self._blink_caret)
-        if self.config.hot_reload:
-            self._watcher = self.set_interval(HOT_RELOAD_SECONDS, self._watch_disk)
+        # always: the setting can be turned on by a config the app reloads while it runs, and a
+        # timer that only exists when the setting was there at the start would never notice
+        self._watcher = self.set_interval(HOT_RELOAD_SECONDS, self._watch_disk)
         self.query_one(NoticeBar).on_change = self._place_bars
         self._place_bars()
         # A config is the reader's file: written once when it is missing, then only ever
@@ -1320,7 +1326,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         """
         if not self.config.hot_reload or self.path is None or self._adopting:
             return
-        if self._mode != "keys" or self.editing or not self.is_mounted:
+        if self._mode in HOLDING_MODES or self.editing or not self.is_mounted:
             return
         stamp = self._file_stamp()
         now = time.monotonic()
