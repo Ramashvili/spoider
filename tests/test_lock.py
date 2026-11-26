@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import socket
+import time
 from pathlib import Path
 
 from spoider.app import INSTANCE, SpoiderApp
@@ -20,6 +21,15 @@ def map_on_disk(path: Path, *names: str) -> MindMap:
     for name in names:
         mm.add_child(mm.root.id, name)
     mm.save(path)
+    return mm
+
+
+def MapWith(*names: str, mark: str | None = None) -> MindMap:
+    """A map in memory, for the drawing rules."""
+    mm = MindMap(Node("root"))
+    for name in names:
+        child = mm.add_child(mm.root.id, name)
+        child.mark = mark
     return mm
 
 
@@ -163,3 +173,114 @@ async def test_taking_the_claim_out_does_not_bury_a_change_made_meanwhile(tmp_pa
 
         assert claim_in(path) is None
         assert json.loads(path.read_text())["root"]["children"][1]["text"] == "written meanwhile"
+
+
+def test_the_claimed_cell_widens_to_hold_the_lock():
+    """The lock stands where the mark would, so the cell takes the room the wider of the two needs:
+    reserved whether or not it is showing, or the map would reflow as it blinked."""
+    from spoider.layout import LOCK, box_width, compute, mark_cells
+
+    mm = MapWith("alpha")
+    cell = mm.root.children[0].id
+    plain = box_width(mm.find(cell))
+    taken = box_width(mm.find(cell), taken=cell)
+
+    assert taken - plain == mark_cells(mm.find(cell), cell) - mark_cells(mm.find(cell))
+    assert taken - plain == 3, f"the lock takes {len(LOCK)} columns and the space after it"
+
+    emoji = MapWith("alpha", mark="⭐")
+    emoji_cell = emoji.root.children[0].id
+    assert box_width(emoji.find(emoji_cell), taken=emoji_cell) == box_width(
+        emoji.find(emoji_cell)
+    ), "an emoji mark already takes the room the lock needs"
+
+    letter = MapWith("alpha", mark="!")
+    letter_cell = letter.root.children[0].id
+    assert (
+        box_width(letter.find(letter_cell), taken=letter_cell)
+        == box_width(letter.find(letter_cell)) + 1
+    ), "a one-cell mark leaves the box a column short"
+
+    for layout in ("spider", "branch", "column", "pyramid"):
+        assert compute(mm.root, 0, layout, taken=cell).box(cell).w > compute(
+            mm.root, 0, layout
+        ).box(cell).w
+
+
+def test_the_lock_is_drawn_where_the_mark_would_be_and_blinks():
+    from spoider.layout import LOCK, compute
+    from spoider.render import build_grid
+
+    mm = MapWith("alpha", mark="⭐")
+    cell = mm.root.children[0].id
+    layout = compute(mm.root, 0, "branch", taken=cell)
+
+    lit = build_grid(layout, "", taken=cell, lock_visible=True)
+    dark = build_grid(layout, "", taken=cell, lock_visible=False)
+    plain = build_grid(layout, "")
+
+    assert LOCK in "".join(glyph for glyph, _ in lit.cells.values())
+    assert LOCK not in "".join(glyph for glyph, _ in dark.cells.values()), "the dark half"
+    assert "⭐" not in "".join(glyph for glyph, _ in lit.cells.values()), "the lock is over the mark"
+    assert "⭐" in "".join(glyph for glyph, _ in plain.cells.values()), "and the mark is back after"
+
+
+def test_a_picture_of_a_claimed_cell_keeps_its_columns_in_the_dark_half():
+    """The blink must not move anything: the same cells, one glyph missing."""
+    from spoider.layout import compute
+    from spoider.render import build_grid
+
+    mm = MapWith("alpha")
+    cell = mm.root.children[0].id
+    layout = compute(mm.root, 0, "branch", taken=cell)
+
+    lit = build_grid(layout, "", taken=cell, lock_visible=True)
+    dark = build_grid(layout, "", taken=cell, lock_visible=False)
+
+    assert lit.cells.keys() == dark.cells.keys()
+    assert sum(1 for at, (glyph, _) in lit.cells.items() if glyph != dark.cells[at][0]) <= 2
+
+
+async def test_the_screen_shows_the_lock_over_a_cell_another_instance_has_open(tmp_path: Path):
+    path = tmp_path / "map.spoider"
+    mm = map_on_disk(path, "alpha")
+    cell = mm.root.children[0].id
+    data = json.loads(path.read_text())
+    data["editing"] = {"cell": cell, "by": "elsewhere.example:1:0", "at": 1}
+    path.write_text(json.dumps(data))
+    app = SpoiderApp(path, demo=False, config_path=config(tmp_path, hot_reload="true"))
+    async with app.run_test(size=(100, 20)) as pilot:
+        await pilot.pause()
+        app._blink_lock(time.monotonic())
+        app.lock_visible = True
+        app.view.refresh_map()
+        await pilot.pause()
+
+        assert app.locked_cell == cell
+        shown = "".join(glyph for row in app.view.screen_cells() for glyph, _ in row)
+        assert "🔒" in shown, "the lock is on the screen"
+
+
+async def test_the_lock_blinks_without_this_instance_typing_anything(tmp_path: Path):
+    """The lock says what another instance is doing, which is exactly when this one has no cell
+    open: the tick that draws it must not wait for a caret that is not there."""
+    path = tmp_path / "map.spoider"
+    mm = map_on_disk(path, "alpha")
+    cell = mm.root.children[0].id
+    data = json.loads(path.read_text())
+    data["editing"] = {"cell": cell, "by": "elsewhere.example:1:0", "at": 1}
+    path.write_text(json.dumps(data))
+    app = SpoiderApp(path, demo=False, config_path=config(tmp_path, hot_reload="true"))
+    async with app.run_test(size=(100, 20)) as pilot:
+        await pilot.pause()
+        assert not app.editing, "nothing is open here"
+
+        app._blink_lock(1.0)   # the first half of a second: lit
+        assert app.lock_visible
+        shown = "".join(glyph for row in app.view.screen_cells() for glyph, _ in row)
+        assert "🔒" in shown
+
+        app._blink_lock(1.5)   # the second half: dark
+        assert not app.lock_visible
+        shown = "".join(glyph for row in app.view.screen_cells() for glyph, _ in row)
+        assert "🔒" not in shown, "and the cell is still as wide as it was"

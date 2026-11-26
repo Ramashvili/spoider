@@ -209,6 +209,9 @@ HOT_RELOAD_BACKSTOP = 10.0
 #: by a process that is gone can be told apart from one that is merely on another machine.
 INSTANCE = f"{socket.gethostname()}:{os.getpid()}:{int(time.time())}"
 
+#: How fast the lock over a cell somebody else has open blinks, in seconds on and off.
+LOCK_BLINK = 0.5
+
 #: A second press on a cell somebody else has open is a reader insisting: within this many seconds it
 #: takes the claim over instead of refusing again.
 LOCK_INSIST = 5.0
@@ -350,6 +353,11 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         #: (cell, when) of a press refused because another instance has the cell open: a press soon
         #: after it takes the claim over.
         self._lock_insisted: tuple[str, float] | None = None
+        #: The cell another instance has open, as the picture last knew it, and whether its lock is
+        #: in the lit half of the blink. The view reads both.
+        self._lock_cell: str | None = None
+        self.lock_visible = True
+        self._claim_read_at = 0.0
         self.path: Path | None = Path(path) if path is not None else None
         self.has_file = self.path is not None and self.path.exists()
         self.load_error: str | None = None
@@ -1724,15 +1732,53 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         if self._watcher is not None:
             self._watcher.stop()
 
+    def _blink_lock(self, now: float) -> None:
+        """Keep the claim read for the picture, and blink the lock it wears.
+
+        The claim is looked at once a second rather than every tick, because reading it asks whether
+        the other instance is still alive, and the lock blinks at `LOCK_BLINK` from the clock rather
+        than from a counter.
+        """
+        if not self.is_mounted:
+            return
+        if now - self._claim_read_at >= 1.0:
+            self._claim_read_at = now
+            holder = self._claim_holder()
+            was = self._lock_cell
+            self._lock_cell = holder[0] if holder is not None else None
+            if self._lock_cell != was:
+                try:
+                    self.view.refresh_map()
+                except NoMatches:
+                    return
+        want = self._lock_cell is not None and int(now / LOCK_BLINK) % 2 == 0
+        if want != self.lock_visible:
+            self.lock_visible = want
+            try:
+                self.view.refresh_lock()
+            except NoMatches:
+                return
+
+    @property
+    def locked_cell(self) -> str | None:
+        """The cell another instance has open, which wears the lock while it does."""
+        return self._lock_cell
+
     def _blink_caret(self) -> None:
-        """The timer's tick: turn the caret over if the half it is in has changed."""
+        """The timer's tick: turn the caret over if the half it is in has changed.
+
+        The lock is looked at first and without a cell of our own: it says what another instance is
+        doing, which is exactly the state in which this one is not editing anything.
+        """
+        now = time.monotonic()
+        self._blink_lock(now)
         if not self.editing or not self.is_mounted:
             return
         try:
             view = self.view
         except NoMatches:
             return  # the screen is coming down under the timer
-        want = self._caret_should_show(time.monotonic())
+        want = self._caret_should_show(now)
         if want != view.caret_visible:
             view.caret_visible = want
             view.refresh_caret()

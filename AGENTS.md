@@ -411,6 +411,14 @@ claim from a pid that is gone, on this host, is ignored outright (`_claim_dead`)
 written only when `hot_reload` is on: with no follower there is nobody to read it, and two writes a
 visit are not worth nothing. `merge` treats `editing` as a setting, ours wherever we moved it.
 
+The claim is drawn, not just recorded: the cell wears `LOCK` (🔒) where its mark would stand, in the
+link colour, blinking at `LOCK_BLINK` (half a second). The layout reserves the columns whether the
+lock is lit or not (`Gaps.taken`, threaded through `mark_cells`, `box_width` and `compute`), because a
+box that widened and narrowed twice a second would reflow the map as it blinked. A cell whose mark is
+an emoji already has the room; one whose mark is a letter grows a column. The blink is worked out from
+the clock in the same tick as the caret, and it runs whether or not this instance is typing, since a
+lock is exactly the state of a buffer with nothing open in it.
+
 ## Maps are `.spoider` files
 
 Content stays plain JSON — strict, round-trips exactly, one parser — and the extension is

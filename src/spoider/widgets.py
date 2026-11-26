@@ -254,6 +254,11 @@ class MindMapView(Widget, can_focus=True):
         self._forget()
         self._touch([self.spoider.selected])
 
+    def refresh_lock(self) -> None:
+        """Only the lock blinked: the arrangement stands, and the rows are drawn again."""
+        self._forget()
+        self.refresh()
+
     def refresh_selection(self, was: str | None) -> None:
         """The cursor moved: the two cells it left and reached changed colour, nothing else."""
         self._forget()
@@ -362,7 +367,9 @@ class MindMapView(Widget, can_focus=True):
     def layout_(self) -> Layout:
         if self._layout is None:
             mm = self.spoider.mm
-            self._layout = compute(mm.root, mm.spacing, mm.layout)
+            self._layout = compute(
+                mm.root, mm.spacing, mm.layout, taken=self.spoider.locked_cell
+            )
         return self._layout
 
     def caret_row(self, layout, focus) -> int | None:
@@ -430,6 +437,8 @@ class MindMapView(Widget, can_focus=True):
             self.spoider.stack_open,
             self.spoider.mode,
             self.spoider.show_properties,
+            self.spoider.locked_cell,
+            self.spoider.lock_visible,
         )
         if key == self._settled_for:
             return
@@ -516,6 +525,8 @@ class MindMapView(Widget, can_focus=True):
             lead=self.spoider.selected if len(chosen) > 1 else None,
             colours=self.spoider.mm.colours,
             window=cache_window(self._offset_x, self._offset_y, self._field, height),
+            taken=self.spoider.locked_cell,
+            lock_visible=self.spoider.lock_visible,
         )
         if panel is not None:
             grid = self._with_stack(grid, panel, width, height)
