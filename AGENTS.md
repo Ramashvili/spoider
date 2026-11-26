@@ -421,6 +421,13 @@ an emoji already has the room; one whose mark is a letter grows a column. The bl
 the clock in the same tick as the caret, and it runs whether or not this instance is typing, since a
 lock is exactly the state of a buffer with nothing open in it.
 
+The panel draws the same claims: `compute_stack` takes `taken` the way `compute` does, `stack_layout`
+keys its memo on the set, and `_with_stack` passes it into the panel's own picture, so an entry
+somebody else is editing wears the lock where the map's cells do. And a reload leaves the reader where
+they were: an adoption does not touch `stack_open`, `_stay_in_the_stack` keeps the cursor on its entry
+and moves it to the cell now standing where it stood when that entry went, and the panel closes only
+when the stack itself is empty and there is nothing left to show.
+
 ## Maps are `.spoider` files
 
 Content stays plain JSON — strict, round-trips exactly, one parser — and the extension is

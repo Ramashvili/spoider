@@ -396,7 +396,9 @@ def compute_with(root: Node, gaps: Gaps, layout: str = DEFAULT_LAYOUT) -> Layout
     return Layout(boxes, width, height, families_of(root), walls=gaps.walls, bands=bands)
 
 
-def compute_stack(entries: Sequence[Node], spacing: int = 0) -> Layout:
+def compute_stack(
+    entries: Sequence[Node], spacing: int = 0, taken: Collection[str] = ()
+) -> Layout:
     """The cut stack as a picture: newest at the top, one blank row between
     entries, and each entry's branch hanging to the right of it.
 
@@ -409,7 +411,7 @@ def compute_stack(entries: Sequence[Node], spacing: int = 0) -> Layout:
     width = 0
     height = 0
     for entry in entries:
-        layer = compute(entry, spacing, "branch")
+        layer = compute(entry, spacing, "branch", taken)
         for box in layer.boxes.values():
             boxes[box.node.id] = Placed(
                 box.node, box.x, box.y + height, box.w, box.h, box.depth, 1, RIGHT

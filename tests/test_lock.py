@@ -317,3 +317,85 @@ async def test_our_own_visit_leaves_another_instances_lock_where_it_is(tmp_path:
 
         assert claim_in(path) == {"elsewhere.example:1:0": {"cell": theirs, "at": 1}}
         assert app.locked_cells == frozenset({theirs}), "and the lock is still on their cell"
+
+
+async def test_a_cut_stack_entry_wears_the_lock_too(tmp_path: Path):
+    """The panel is a document of its own, drawn by the same picture: a claim on an entry shows
+    there exactly as it shows on the map."""
+    path = tmp_path / "map.spoider"
+    mm = MindMap(Node("root"))
+    mm.add_child(mm.root.id, "alpha")
+    entry = mm.add_child(mm.root.id, "cut here")
+    mm.cut_stack.append(entry)
+    mm.save(path)
+    data = json.loads(path.read_text())
+    data["editing"] = {"elsewhere.example:1:0": {"cell": entry.id, "at": 1}}
+    path.write_text(json.dumps(data))
+    app = SpoiderApp(path, demo=False, config_path=config(tmp_path, hot_reload="true"))
+    async with app.run_test(size=(110, 24)) as pilot:
+        await pilot.pause()
+        if app._blink_timer is not None:
+            app._blink_timer.stop()
+        await pilot.press("p")
+        await pilot.pause()
+        assert app.stack_open
+        app._blink_lock(1.0)
+        app.lock_visible = True
+        app.view.refresh_map()
+        await pilot.pause()
+
+        assert entry.id in app.locked_cells
+        shown = "".join(glyph for row in app.view.screen_cells() for glyph, _ in row)
+        assert "🔒" in shown, "the lock is in the panel, not only on the map"
+
+
+async def test_a_reload_leaves_the_reader_in_the_panel(tmp_path: Path):
+    """The panel is a place somebody went to; a file that arrives while they are in it does not
+    throw them back onto the map."""
+    path = tmp_path / "map.spoider"
+    mm = MindMap(Node("root"))
+    keep = mm.add_child(mm.root.id, "alpha")
+    entry = mm.add_child(mm.root.id, "cut here")
+    mm.cut_stack.append(entry)
+    mm.save(path)
+    app = SpoiderApp(path, demo=False, config_path=config(tmp_path, hot_reload="true"))
+    async with app.run_test(size=(110, 24)) as pilot:
+        await pilot.pause()
+        await pilot.press("p")
+        await pilot.pause()
+        assert app.stack_open
+        app.select(entry.id)
+
+        other = MindMap.load(path)
+        other.find(keep.id).text = "written meanwhile"
+        other.save(path)
+        app._watch_disk()
+        await pilot.pause()
+
+        assert app.stack_open, "still in the panel"
+        assert app.mm.find(entry.id) is not None, "the entry is still there"
+        assert app.selected == entry.id, "with the cursor where it was"
+
+
+async def test_a_reload_that_empties_the_stack_closes_the_panel(tmp_path: Path):
+    path = tmp_path / "map.spoider"
+    mm = MindMap(Node("root"))
+    mm.add_child(mm.root.id, "alpha")
+    entry = mm.add_child(mm.root.id, "cut here")
+    mm.cut_stack.append(entry)
+    mm.save(path)
+    app = SpoiderApp(path, demo=False, config_path=config(tmp_path, hot_reload="true"))
+    async with app.run_test(size=(110, 24)) as pilot:
+        await pilot.pause()
+        await pilot.press("p")
+        await pilot.pause()
+        app.select(entry.id)
+
+        other = MindMap.load(path)
+        other.cut_stack.clear()
+        other.save(path)
+        app._watch_disk()
+        await pilot.pause()
+
+        assert not app.stack_open, "there is nothing left to show"
+        assert app.selected == app.mm.root.id

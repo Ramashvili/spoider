@@ -679,6 +679,8 @@ class MindMapView(Widget, can_focus=True):
             colours="depth",
             depth_shift=DEPTH_COLORS.index(STACK_START) + 1,
             window=cache_window(shift, 1 - top, inner + 1, height - 2),
+            taken=self.spoider.locked_cells,
+            lock_visible=self.spoider.lock_visible,
         )
         for (x, y), cell in art.cells.items():
             row = top + y

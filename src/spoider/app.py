@@ -1496,8 +1496,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             self._filed.clear()
             if not same_on_screen:
                 self._keep_cursor(was)
-                if self.stack_open and self._stack_doc().find(self.selected) is None:
-                    self._stack_open = False
+            if self.stack_open:
+                self._stay_in_the_stack(was)
             self.mm.cursor = self.selected
             # the buffer is in step with the file only when the merge is what the file holds; when
             # ours won anywhere, the merged document is the one that has to go back
@@ -1526,6 +1526,26 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             return True
         finally:
             self._adopting = False
+
+    def _stay_in_the_stack(self, was: MindMap) -> None:
+        """A reload does not take the reader out of the panel.
+
+        The panel is a place they went on purpose and are still reading, so the reload leaves them
+        there: the cursor keeps its cell when that survived, takes the cell that now stands where it
+        stood when it did not, and the panel closes only when the stack itself is empty and there is
+        nothing left to show.
+        """
+        entries = self._stack_entries()
+        if not entries:
+            self._stack_open = False
+            self.selected = self.mm.root.id
+            return
+        shown = [node.id for entry in entries for node in entry.walk()]
+        if self.selected in shown:
+            return
+        before = [node.id for entry in was.cut_stack for node in entry.walk()]
+        index = before.index(self.selected) if self.selected in before else 0
+        self.selected = shown[min(index, len(shown) - 1)]
 
     def _keep_cursor(self, was: MindMap) -> None:
         """The cursor stays on its cell, or climbs to the nearest ancestor that survived.

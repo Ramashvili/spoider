@@ -124,9 +124,12 @@ class StackActions:
         """
         if not self.stack_open:
             return None
-        key = (self.revision, self.mm.spacing)
+        # the claim can widen an entry, so it is part of what the arrangement is keyed on
+        key = (self.revision, self.mm.spacing, self.locked_cells)
         if self._stack_layout_key != key:
-            self._stack_layout = compute_stack(self._stack_entries(), self.mm.spacing)
+            self._stack_layout = compute_stack(
+                self._stack_entries(), self.mm.spacing, self.locked_cells
+            )
             self._stack_layout_key = key
         return self._stack_layout
     def _stack_doc(self) -> MindMap:
