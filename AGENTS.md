@@ -364,8 +364,8 @@ cannot silently rebind a key and cannot be written back.
 and the screen takes the change without a question. It implies autosave, because a buffer that takes
 the file's changes and keeps its own to itself is the fork the setting exists to avoid.
 
-The look costs a stat: `(mtime_ns, size)` against `_disk_stamp` once a second, a read only when that
-moves, and the sha1 decides. A full read happens anyway every `HOT_RELOAD_BACKSTOP` seconds, because
+The look costs a stat: `(mtime_ns, size)` against `_disk_stamp` four times a second
+(`HOT_RELOAD_SECONDS`), a read only when that moves, and the sha1 decides. A full read happens anyway every `HOT_RELOAD_BACKSTOP` seconds, because
 some filesystems stamp a modification time to the second and two writes inside one second that keep
 the size are invisible to the cheap half. A stat can never prove sameness, which is why it never
 decides.

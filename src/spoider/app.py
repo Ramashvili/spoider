@@ -196,9 +196,10 @@ def editor_command() -> list[str]:
 #: A file larger than this is not a map, and is not worth reading to find out.
 _NOT_A_MAP_LIMIT = 64 * 1024 * 1024
 
-#: How often `hot_reload` looks at the file. One look is a stat unless the timestamps moved, so a
-#: second is cheap enough to be invisible and slow enough not to fight a writer for the disk.
-HOT_RELOAD_SECONDS = 1.0
+#: How often `hot_reload` looks at the file: four times a second. A look is a stat unless the
+#: timestamps moved, so a quarter of a second costs four stats and no reading, and a change shows up
+#: about as fast as an eye can miss it.
+HOT_RELOAD_SECONDS = 0.25
 
 #: A full read of the file at least this often, whatever the stat says: some filesystems stamp a
 #: modification time to the second, and two writes inside one second that leave the size alone are

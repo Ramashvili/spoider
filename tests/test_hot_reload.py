@@ -275,3 +275,11 @@ async def test_nothing_is_adopted_when_the_file_is_not_a_map(tmp_path: Path):
         await pilot.pause()
 
         assert [child.text for child in app.mm.root.children] == ["alpha"], "the buffer is untouched"
+
+
+def test_the_watch_looks_four_times_a_second():
+    """A look is a stat unless the timestamps moved, so the rate is about how quickly a change
+    shows, not about how much work each look does."""
+    from spoider.app import HOT_RELOAD_SECONDS
+
+    assert HOT_RELOAD_SECONDS == 0.25
