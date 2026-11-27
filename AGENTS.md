@@ -365,7 +365,7 @@ and the screen takes the change without a question. It implies autosave, because
 the file's changes and keeps its own to itself is the fork the setting exists to avoid.
 
 The look costs a stat: `(mtime_ns, size)` against `_disk_stamp` four times a second
-(`HOT_RELOAD_SECONDS`), a read only when that moves, and the sha1 decides. A full read happens anyway every `HOT_RELOAD_BACKSTOP` seconds, because
+(`HOT_RELOAD_SECONDS`), a read only when that moves, and the blake2b digest decides. A full read happens anyway every `HOT_RELOAD_BACKSTOP` seconds, because
 some filesystems stamp a modification time to the second and two writes inside one second that keep
 the size are invisible to the cheap half. A stat can never prove sameness, which is why it never
 decides.
@@ -974,6 +974,6 @@ file the reader moves or replaces. `--install-desktop` still registers when aske
 - A prompt holds 512 characters, so a path longer than that cannot be typed or pasted into
   one.
 - Autosave is off by default and there is no backup file.
-- No file locking, but no silent burying either: `_seen` holds the sha1 of the file as the buffer
+- No file locking, but no silent burying either: `_seen` holds a 16-byte blake2b of the file as the buffer
   last read or wrote it, so a ^S over a file another instance wrote asks before overwriting, and an
   autosave over one refuses and says so. Two editors can still take turns; the second one is told.
