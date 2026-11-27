@@ -219,7 +219,7 @@ def _places(mm: MindMap) -> tuple[dict[str, tuple[str | None, int, tuple, tuple[
 
 def write_claim(
     path: Path, instance: str, claim: dict[str, object] | None
-) -> bool:
+) -> dict | None:
     """Put one instance's claim in a map file, or take it out, without touching the rest.
 
     Only this instance's key moves: another instance's claim is somebody else's line, and opening a
@@ -231,14 +231,16 @@ def write_claim(
     document instead would answer "who has this cell" by burying whatever the other side wrote while
     this one was typing.
 
-    Returns whether the file was written: one that cannot be read, or is not a map, is left alone.
+    Returns the document as it was written, so the caller can see whether the write carried anything
+    besides its own line, or None when there was nothing to write: a file that cannot be read, or is
+    not a map, is left alone.
     """
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return False
+        return None
     if not isinstance(data, dict) or not isinstance(data.get("root"), dict):
-        return False
+        return None
     claims = data.get("editing")
     if not isinstance(claims, dict):
         claims = {}
@@ -252,8 +254,8 @@ def write_claim(
     try:
         write_atomic(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     except OSError:
-        return False
-    return True
+        return None
+    return data
 
 
 class MindMap:

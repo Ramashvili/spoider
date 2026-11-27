@@ -1375,7 +1375,9 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             # does not need two extra writes for a claim no one will read
             return
         self.mm.editing[INSTANCE] = {"cell": node_id, "at": int(time.time())}
-        write_claim(self.path, INSTANCE, self.mm.editing[INSTANCE])
+        written = write_claim(self.path, INSTANCE, self.mm.editing[INSTANCE])
+        if written is not None:
+            self._own_write(written)
 
     def _release_cell(self) -> None:
         """Take this instance's claim out of the file, leaving every other instance's where it is."""
@@ -1383,7 +1385,25 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             return
         del self.mm.editing[INSTANCE]
         if self.path is not None:
-            write_claim(self.path, INSTANCE, None)
+            written = write_claim(self.path, INSTANCE, None)
+            if written is not None:
+                self._own_write(written)
+
+    def _own_write(self, written: dict) -> None:
+        """A claim write is this instance's own line, unless the file says more than the buffer does.
+
+        The claim is written by rewriting the file, so the write can carry a change another instance
+        made in the moment between its read and its write. When the file says exactly what this
+        buffer says apart from the claims, it is this instance's own doing, and remembering it keeps
+        the watch from reading it as somebody's edit and adopting a document it already had, which
+        was taking the undo history with it every time a cell was opened. When it says more, nothing
+        is remembered, so the watch follows the file in its own time.
+        """
+        ours = self.mm.to_dict()
+        if {key: value for key, value in written.items() if key != "editing"} == {
+            key: value for key, value in ours.items() if key != "editing"
+        }:
+            self._remember_disk()
 
     def _claim_holders(self) -> dict[str, str]:
         """Cell -> instance, for every cell another live instance has open."""
@@ -1684,12 +1704,35 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             self.exit()
 
     def _drawn(self, node_id: str) -> bool:
-        """Whether a pane draws this cell: the map always does, the cut stack while it is open.
+        """Whether the pane in front draws this cell.
 
-        An undo that leaves the cursor on a stack entry with the panel shut hides the cursor: no
-        pane draws it, and every key after that acts on something the reader cannot see.
+        With the panel open that pane is the stack, so a map cell is not where the cursor can be
+        seen; with it shut the map is, and a cell that only the stack holds is invisible there. An
+        undo that leaves the cursor on a cell no pane draws hides it, and every key after that acts
+        on something the reader cannot see.
         """
-        return self.mm.find(node_id) is not None or self.stack_open
+        if self.stack_open:
+            return any(node.id == node_id for entry in self.mm.cut_stack for node in entry.walk())
+        return self.mm.find(node_id) is not None
+
+    def _cursor_home(self) -> None:
+        """Put the cursor on a cell the pane in front holds, whatever just happened.
+
+        One cursor serves two documents, and undo, a reload, a cut, a paste or a delete can move or
+        remove the cell it stands on. So every path that changes either document ends here: the
+        panel closes itself when its stack is empty, the cursor is taken when it has none, and it is
+        the map's root when even that is gone. Nothing leaves without the cursor somewhere real.
+        """
+        if self.stack_open:
+            if not self._stack_entries():
+                self._close_stack()  # nothing left to show: the map, and its cursor
+                return
+            held = {node.id for entry in self.mm.cut_stack for node in entry.walk()}
+            if self.selected not in held:
+                self.selected, self.anchor = self._stack_entries()[0].id, None
+            return
+        if self.selected is None or self.mm.find(self.selected) is None:
+            self.selected, self.anchor = self.mm.root.id, None
 
     def _restore(self, step: Step, *, forward: bool) -> None:
         was = self.mm
@@ -1710,6 +1753,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             self.selected = self.mm.root.id
         # the anchor belongs to the document we just replaced
         self.anchor = None
+        # and the cell it stands on has to survive somewhere, in whichever document is in front
+        self._cursor_home()
         self._move_cell_histories(step.cells, forward=forward)
         self._mark_dirty()
 
