@@ -851,6 +851,11 @@ hand silently resets everything it does not know about. A name that spells no ce
 sentence rather than opening at the root, and so does an id that is already taken, because a quiet
 repair would tell a caller a lie it cannot see.
 
+`--edit` refuses a cell the file says another instance has open, and says so; `--add-child-to` does
+not, because a new child changes the parent's list of children, which merges without a conflict,
+while a change to the cell's own text is reverted by the other instance's next save. The lock is read
+from the file and nothing else: a claim left by an instance that died is still a claim to a script.
+
 ## Navigating the map from a script
 
 Driving spoider from a key sequence is how the tour video and its checks are built, and

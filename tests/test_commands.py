@@ -283,3 +283,80 @@ def test_a_map_that_is_not_there_is_a_sentence_and_a_code(tmp_path: Path, capsys
         module.main([str(tmp_path / "missing.spoider"), "--print", "0"])
     assert gone.value.code == 2
     assert "cannot read" in capsys.readouterr().err
+
+
+# -- the lock another instance writes into the file -----------------------
+
+
+def _claimed(tmp_path: Path, node_id: str) -> tuple[Path, MindMap]:
+    path, mm = a_map(tmp_path)
+    mm.editing = {"elsewhere:4242:1795717962": {"cell": node_id, "at": 1795717966}}
+    mm.save(path)
+    return path, MindMap.load(path)
+
+
+def test_editing_a_locked_cell_is_refused(tmp_path: Path):
+    path, mm = _claimed(tmp_path, "000000000000")
+    alpha = mm.root.children[0]
+    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": 1}}
+    mm.save(path)
+    loaded = MindMap.load(path)
+
+    with pytest.raises(CommandError, match=f"cell {alpha.id} is locked by another instance"):
+        edit(loaded, alpha.id, text="under their hands")
+
+    assert MindMap.load(path).root.children[0].text == "alpha", "nothing was written"
+
+
+def test_a_child_can_be_added_under_a_locked_cell(tmp_path: Path):
+    path, mm = a_map(tmp_path)
+    alpha = mm.root.children[0]
+    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": 1}}
+    mm.save(path)
+
+    run_cli([str(path), "--add-child-to", alpha.id, "--text", "while they type"])
+
+    loaded = MindMap.load(path)
+    assert loaded.root.children[0].children[-1].text == "while they type"
+
+
+def test_reading_a_locked_cell_is_allowed(tmp_path: Path, capsys):
+    path, mm = a_map(tmp_path)
+    alpha = mm.root.children[0]
+    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": 1}}
+    mm.save(path)
+
+    run_cli([str(path), "--print", alpha.id])
+
+    assert json.loads(capsys.readouterr().out)["text"] == "alpha"
+
+
+def test_a_lock_on_one_cell_does_not_refuse_another(tmp_path: Path):
+    path, mm = a_map(tmp_path)
+    alpha = mm.root.children[0]
+    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": 1}}
+    mm.save(path)
+
+    loaded = MindMap.load(path)
+    edit(loaded, "0", text="the root is nobody's")
+    loaded.save(path)
+
+    assert MindMap.load(path).root.text == "the root is nobody's"
+
+
+def test_the_refusal_says_which_cell_and_whose(tmp_path: Path, capsys):
+    path, mm = a_map(tmp_path)
+    alpha = mm.root.children[0]
+    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": 1}}
+    mm.save(path)
+
+    try:
+        module.main([str(path), "--edit", alpha.id, "--text", "x"])
+    except SystemExit as exit_code:
+        assert exit_code.code == 2
+    else:
+        raise AssertionError("a locked cell should be refused")
+
+    said = capsys.readouterr().err
+    assert f"cell {alpha.id} is locked by another instance" in said
+    assert "4242" not in said, "the pid is nobody's business"

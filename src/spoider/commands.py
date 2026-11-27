@@ -72,6 +72,21 @@ def _checked_id(mm: MindMap, wanted: str | None) -> str:
     return wanted
 
 
+def locked(mm: MindMap, node_id: str) -> bool:
+    """Whether the file says another instance has this cell open.
+
+    The claim is in the file, so a script reads the same line the editor reads, and no pid check is
+    made here: a claim left behind by an instance that died is a claim until something clears it.
+    Only an edit of the cell itself is refused. Adding a child changes the parent's list of
+    children, which merges without a conflict, while a change to the cell's own text would be
+    reverted by the other instance's next save, since that save takes its side of the cell.
+    """
+    for claim in (mm.editing or {}).values():
+        if isinstance(claim, dict) and claim.get("cell") == node_id:
+            return True
+    return False
+
+
 def _made(
     mm: MindMap,
     *,
@@ -127,8 +142,15 @@ def edit(
     mark: str | None = None,
     collapsed: str | None = None,
 ) -> Node:
-    """Change what was given and leave the rest alone."""
+    """Change what was given and leave the rest alone.
+
+    Refused while another instance has the cell open: its next save takes its own side of that
+    cell, so an edit written here would be reverted, and a caller that is told nothing would
+    believe it worked.
+    """
     node, _on_stack = one_cell(mm, where)
+    if locked(mm, node.id):
+        raise CommandError(f"cell {node.id} is locked by another instance")
     if text is not None:
         node.text = clean_text(text)
     if mark is not None:
