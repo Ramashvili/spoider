@@ -184,7 +184,10 @@ could not.
 | `layout.py` | places every visible node on a character grid |
 | `render.py` | grid → styled cells (boxes, connectors, the two colourings) → `rich.Text` |
 | `nav.py` | selection movement rules |
-| `addressing.py` | reading `-p/--position`: a path of 1-based children, `s` for the stack |
+| `addressing.py` | naming a cell: an address of 1-based children (`7.4.9`, `s2.1` for the
+  stack) or an id, in either document |
+| `commands.py` | `--print` and the three edits: one cell, named either way, changed through
+  the model |
 | `properties.py` | the `,` info overlay: the file's own values, the cursor's address and id |
 | `widgets.py` | `MindMapView`: camera, hit-testing, the stack column, clicks |
 | `editing.py` | `Buffer`: the text inside a cell or a prompt, its caret, its selection,
@@ -831,6 +834,22 @@ recomputing (`compute()` is 9.2 ms on 500 cells, 1.7 on 100) and a patch that re
 inside the shared character grid (about 2 ms, and it has to re-merge the connectors that meet
 the box's walls). Both pay off only on the very large maps, which are the rare ones, and both
 live where the last two drawing bugs lived.
+
+## Working on a map from a script
+
+`--cursor`, `--print`, `--add-child-to`, `--add-to-cut-stack` and `--edit` all name a cell the same
+two ways: an address (`0`, `7.4.9`, `s2.1`) or an id. `addressing.find` decides, address first,
+because ids are twelve hex characters, so anything that parses and resolves is an address and an
+address that names nothing falls through to the id lookup. A cell on the cut stack is found by
+walking the stack: `MindMap.find` indexes the tree only, so an id sitting on the stack is invisible
+to it.
+
+The three edits load through `MindMap`, change it, and `save` it, which is what keeps `spacing`,
+`layout`, `colours`, `marks`, `justify`, `cursor` and other instances' claims intact. That is the
+reason these verbs exist instead of a file format for writers: a program that rewrites the JSON by
+hand silently resets everything it does not know about. A name that spells no cell exits 2 with a
+sentence rather than opening at the root, and so does an id that is already taken, because a quiet
+repair would tell a caller a lie it cannot see.
 
 ## Navigating the map from a script
 

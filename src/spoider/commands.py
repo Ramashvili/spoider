@@ -1,0 +1,162 @@
+"""The verbs that work on a map without opening the editor: `--print` and the three edits.
+
+Everything here goes through `MindMap`: the file is loaded, changed, and saved by the model, so
+the document's own state survives an edit made from a script. A program that rewrites the JSON
+by hand loses what it does not know about, which is `spacing`, `layout`, `colours`, `marks`,
+`justify`, `cursor`, and the claims other instances have written.
+
+A cell can be named either way, the same as `--cursor`: an address (`0`, `7.4.9`, `s2.1`) or an
+id. Omission keeps what is there; an empty `--text` or `--mark` clears the field it names.
+"""
+
+from __future__ import annotations
+
+from .addressing import address_of, cell, find
+from .model import MindMap, Node, new_id
+from .text import clean_text
+
+
+class CommandError(Exception):
+    """What was asked for cannot be done: `main` prints the sentence and exits 2."""
+
+
+TRUE_WORDS = ("true", "1")
+FALSE_WORDS = ("false", "0")
+CLEAR_WORDS = ("", "none")
+
+
+def flag_collapsed(text: str) -> bool:
+    """`true`/`1` or `false`/`0`, the two ways the same switch is typed."""
+    word = text.strip().lower()
+    if word in TRUE_WORDS:
+        return True
+    if word in FALSE_WORDS:
+        return False
+    raise CommandError(f"--collapsed takes true or false, not {text!r}")
+
+
+def flag_justify(text: str) -> int | None:
+    """A width from 1 to 4000, or `none` to clear it, which is what the field already means."""
+    word = text.strip().lower()
+    if word in CLEAR_WORDS:
+        return None
+    try:
+        number = int(word)
+    except ValueError:
+        raise CommandError(f"--justify takes a width from 1 to 4000, or none, not {text!r}") from None
+    if not 1 <= number <= 4000:
+        raise CommandError(f"--justify takes a width from 1 to 4000, or none, not {number}")
+    return number
+
+
+def one_cell(mm: MindMap, where: str) -> tuple[Node, bool]:
+    """The cell `where` names, or a sentence saying it names none."""
+    found = find(mm, where)
+    if found is None:
+        raise CommandError(f"the map has no cell at {where!r}")
+    return found
+
+
+def _checked_id(mm: MindMap, wanted: str | None) -> str:
+    """The id a new cell wears: the one asked for, or a fresh one.
+
+    A wanted id that is already in use is an error rather than a quiet repair: a script that
+    asked for one id and got another would be told a lie it cannot see.
+    """
+    if wanted is None:
+        return new_id()
+    if not wanted.strip() or any(character.isspace() for character in wanted):
+        raise CommandError(f"an id cannot be {wanted!r}")
+    if cell(mm, wanted) is not None:
+        raise CommandError(f"the map already has a cell with id {wanted!r}")
+    return wanted
+
+
+def _made(
+    mm: MindMap,
+    *,
+    set_id: str | None,
+    text: str | None,
+    mark: str | None,
+    collapsed: str | None,
+) -> Node:
+    """A cell from the flags, with the omissions meaning what the document already says."""
+    return Node(
+        text=clean_text(text or ""),
+        id=_checked_id(mm, set_id),
+        mark=mark or None,
+        collapsed=flag_collapsed(collapsed) if collapsed is not None else False,
+    )
+
+
+def add_child(
+    mm: MindMap,
+    parent_where: str,
+    *,
+    set_id: str | None = None,
+    text: str | None = None,
+    mark: str | None = None,
+    collapsed: str | None = None,
+) -> Node:
+    """Put a new cell under an existing one, as its last child."""
+    parent, _on_stack = one_cell(mm, parent_where)
+    node = _made(mm, set_id=set_id, text=text, mark=mark, collapsed=collapsed)
+    mm.insert(parent, node)
+    return node
+
+
+def add_to_cut_stack(
+    mm: MindMap,
+    *,
+    set_id: str | None = None,
+    text: str | None = None,
+    mark: str | None = None,
+    collapsed: str | None = None,
+) -> Node:
+    """Put a new cell on top of the cut stack: no parent, waiting to be pasted."""
+    node = _made(mm, set_id=set_id, text=text, mark=mark, collapsed=collapsed)
+    mm.push_cut([node])
+    return node
+
+
+def edit(
+    mm: MindMap,
+    where: str,
+    *,
+    text: str | None = None,
+    mark: str | None = None,
+    collapsed: str | None = None,
+) -> Node:
+    """Change what was given and leave the rest alone."""
+    node, _on_stack = one_cell(mm, where)
+    if text is not None:
+        node.text = clean_text(text)
+    if mark is not None:
+        node.mark = mark or None
+    if collapsed is not None:
+        node.collapsed = flag_collapsed(collapsed)
+    return node
+
+
+def describe(mm: MindMap, where: str) -> dict[str, object]:
+    """One cell as a script wants it: what it says, what it wears, where it sits, what hangs off it.
+
+    `parent` says which of the two documents holds it rather than a cell id, because a cell on the
+    cut stack has no parent in the map while the root's parent is the map itself.
+    """
+    node, on_stack = one_cell(mm, where)
+    if on_stack:
+        parent = "none - on stack"
+    elif node is mm.root:
+        parent = "none - root cell"
+    else:
+        holder = mm.parent(node.id)
+        parent = holder.id if holder is not None else "none - root cell"
+    return {
+        "id": node.id,
+        "mark": node.mark,
+        "text": node.text,
+        "parent": parent,
+        "path": address_of(mm, node.id),
+        "children": [child.id for child in node.children],
+    }

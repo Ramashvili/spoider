@@ -28,8 +28,7 @@ from textual.timer import Timer
 from .actions_edit import EditActions
 from .actions_map import MapActions
 from .actions_stack import StackActions
-from .addressing import parse as parse_address
-from .addressing import resolve as resolve_address
+from .addressing import find as find_cell
 from .build import version_string
 from .chrome import (
     FAILURE,
@@ -312,7 +311,7 @@ def edit_in_editor(path: Path) -> None:
 
 
 class UnknownCell(Exception):
-    """`--id` named a cell the map does not hold.
+    """`--cursor` named a cell the map does not hold.
 
     A program that launches a map wants to know that, so this leaves the process with a
     non-zero code rather than opening the file at the root.
@@ -339,8 +338,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         *,
         demo: bool = False,
         config_path: Path | None = None,
-        position: str | None = None,
-        cell_id: str | None = None,
+        cursor: str | None = None,
     ) -> None:
         super().__init__()
         self.config_path = Path(config_path) if config_path is not None else default_config_path()
@@ -391,15 +389,16 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             self.mm = MindMap.demo() if demo else MindMap(marks=self.config.marks_default)
         self._remember_disk()
         self.selected: str = self.mm.root.id
-        #: Where `--position` asked the cursor to start; resolved once the screen exists.
-        self.start_position = position
-        #: The cell `--id` named, in the map or on the cut stack. Checked before the
-        #: screen exists, so a wrong id never opens a window.
-        self.start_id = cell_id
-        if cell_id is not None:
-            found, _in_stack = self._find_saved_cursor(cell_id)
-            if found is None:
-                raise UnknownCell(f"{cell_id} is not a cell in this map")
+        #: Where `--cursor` asked the cursor to start: the cell, and which of the two documents
+        #: holds it. An address or an id, resolved here so a name that spells no cell is refused
+        #: before the screen exists rather than quietly opening the map at its root.
+        self.start_at: tuple[str, bool] | None = None
+        if cursor is not None:
+            asked = find_cell(self.mm, cursor)
+            if asked is None:
+                raise UnknownCell(f"{clean(cursor)} is not a cell in this map")
+            node, in_stack = asked
+            self.start_at = (node.id, in_stack)
         #: The properties overlay: off by default, a debugging aid rather than furniture.
         self.show_properties = False
         #: When the caret last moved, on the monotonic clock: the blink is measured from here, so a
@@ -573,13 +572,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         """
         found: str | None = None
         in_stack = False
-        if self.start_id is not None:
-            found, in_stack = self._find_saved_cursor(self.start_id)
-        elif self.start_position is not None:
-            address = parse_address(self.start_position)
-            if address is not None:
-                found = resolve_address(self.mm, address)
-                in_stack = address.stack
+        if self.start_at is not None:
+            found, in_stack = self.start_at
         elif self.mm.cursor:
             found, in_stack = self._find_saved_cursor(self.mm.cursor)
         if not found:
@@ -2141,20 +2135,74 @@ def main(argv: list[str] | None = None) -> None:
 
     opening = parser.add_argument_group("opening a map at a cell")
     opening.add_argument(
-        "-p",
-        "--position",
+        "--cursor",
         default=None,
-        metavar="ADDRESS",
+        metavar="ADDRESS|ID",
         help="open the map with the cursor on this cell: 0 is the root, 9 the ninth child, "
-        "7.4.9 a path down, s2 or s2.1 a cell on the cut stack; anything else starts at the root",
+        "7.4.9 a path down, s2 or s2.1 a cell on the cut stack, or the id of a cell; a name "
+        "that spells no cell exits 2",
     )
-    opening.add_argument(
-        "--id",
-        dest="cell_id",
+
+    reading = parser.add_argument_group("reading a map without opening it")
+    reading.add_argument(
+        "--print",
+        dest="print_cell",
+        default=None,
+        metavar="ADDRESS|ID",
+        help="print one cell as JSON and exit: its id, mark, text, parent, path and children",
+    )
+
+    editing = parser.add_argument_group("editing a map without opening it")
+    editing.add_argument(
+        "--add-child-to",
+        dest="add_child_to",
+        default=None,
+        metavar="ADDRESS|ID",
+        help="add a cell under this one as its last child, print its id and exit",
+    )
+    editing.add_argument(
+        "--add-to-cut-stack",
+        dest="add_stack",
+        action="store_true",
+        help="add a cell on top of the cut stack, print its id and exit",
+    )
+    editing.add_argument(
+        "--edit",
+        dest="edit_cell",
+        default=None,
+        metavar="ADDRESS|ID",
+        help="change a cell where it is, print its id and exit",
+    )
+    editing.add_argument(
+        "--set-id",
+        dest="set_id",
         default=None,
         metavar="ID",
-        help="open the map with the cursor on the cell with this id; a cut's id opens the cut "
-        "stack",
+        help="the id a new cell wears; one is made when this is left out",
+    )
+    editing.add_argument(
+        "--text",
+        default=None,
+        metavar="TEXT",
+        help="what the cell says; an empty value clears it, leaving it out keeps what is there",
+    )
+    editing.add_argument(
+        "--mark",
+        default=None,
+        metavar="MARK",
+        help="the mark the cell wears; an empty value clears it",
+    )
+    editing.add_argument(
+        "--collapsed",
+        default=None,
+        metavar="true|false",
+        help="whether the cell is folded: true or 1, false or 0; false when left out",
+    )
+    editing.add_argument(
+        "--justify",
+        default=None,
+        metavar="WIDTH",
+        help="wrap the document at this width, 1 to 4000, or none to clear it",
     )
 
     exporting = parser.add_argument_group("exporting a map")
@@ -2209,12 +2257,37 @@ def main(argv: list[str] | None = None) -> None:
         help="register .spoider files with the desktop, then exit",
     )
     args = parser.parse_args(argv)
-    if args.position is not None and not args.position.strip():
-        parser.error("-p/--position needs an address: 0 for the root, 7.4.9 for a path")
-    if args.cell_id is not None and not args.cell_id.strip():
-        parser.error("--id needs a cell id")
-    if args.position is not None and args.cell_id is not None:
-        parser.error("choose --position or --id, not both")
+    if args.cursor is not None and not args.cursor.strip():
+        parser.error("--cursor needs a cell: 0 for the root, 7.4.9 for a path, or an id")
+    verbs = [args.add_child_to is not None, args.add_stack, args.edit_cell is not None]
+    editing_asked = any(verbs)
+    if sum(verbs) > 1:
+        parser.error("one of --add-child-to, --add-to-cut-stack or --edit at a time")
+    knobs = (
+        ("--set-id", args.set_id),
+        ("--text", args.text),
+        ("--mark", args.mark),
+        ("--collapsed", args.collapsed),
+        ("--justify", args.justify),
+    )
+    named = [name for name, value in knobs if value is not None]
+    if named and not editing_asked:
+        verb = "belongs" if len(named) == 1 else "belong"
+        parser.error(
+            f"{', '.join(named)} {verb} to an edit: "
+            "name --add-child-to, --add-to-cut-stack or --edit"
+        )
+    if args.set_id is not None and args.edit_cell is not None:
+        parser.error("--set-id names a new cell; it goes with --add-child-to or --add-to-cut-stack")
+    if editing_asked and args.print_cell is not None:
+        parser.error("choose --print or an edit, not both")
+    if (editing_asked or args.print_cell is not None) and args.export:
+        parser.error("choose --print or an edit, or --export, not both")
+    if editing_asked or args.print_cell is not None:
+        if args.demo:
+            parser.error("--print and the edits work on a map file: no --demo")
+        if args.cursor is not None:
+            parser.error("--cursor opens the map; it does not go with --print or an edit")
     if args.output is not None and not args.export:
         parser.error("-o names where a map is written; use it with --export svg")
     if args.export and args.output is None and args.export not in TEXT_FORMATS:
@@ -2222,6 +2295,64 @@ def main(argv: list[str] | None = None) -> None:
     if args.install_desktop:
         raise SystemExit(install_desktop())
     path = Path(args.path).expanduser() if args.path else None
+    if args.print_cell is not None or editing_asked:
+        from .commands import (
+            CommandError,
+            add_child,
+            add_to_cut_stack,
+            describe,
+            edit,
+            flag_justify,
+        )
+
+        if path is None:
+            parser.error("--print and the edits need a map to read")
+        try:
+            document = MindMap.load(path)
+        except MapFileError as exc:
+            print(f"spoider: {exc}", file=sys.stderr)
+            raise SystemExit(2) from None
+        try:
+            if args.print_cell is not None:
+                print(json.dumps(describe(document, args.print_cell), ensure_ascii=False, indent=2))
+                raise SystemExit(0)
+            if args.add_child_to is not None:
+                made = add_child(
+                    document,
+                    args.add_child_to,
+                    set_id=args.set_id,
+                    text=args.text,
+                    mark=args.mark,
+                    collapsed=args.collapsed,
+                )
+            elif args.add_stack:
+                made = add_to_cut_stack(
+                    document,
+                    set_id=args.set_id,
+                    text=args.text,
+                    mark=args.mark,
+                    collapsed=args.collapsed,
+                )
+            else:
+                assert args.edit_cell is not None  # one of the three verbs was named
+                made = edit(
+                    document,
+                    args.edit_cell,
+                    text=args.text,
+                    mark=args.mark,
+                    collapsed=args.collapsed,
+                )
+            if args.justify is not None:
+                document.justify = flag_justify(args.justify)
+            document.save(path)
+        except CommandError as exc:
+            print(f"spoider: {exc}", file=sys.stderr)
+            raise SystemExit(2) from None
+        except OSError as exc:
+            print(f"spoider: cannot write {path}: {exc.strerror or exc}", file=sys.stderr)
+            raise SystemExit(2) from None
+        print(made.id)
+        raise SystemExit(0)
     if args.export:
         from .formats import ExportError
 
@@ -2276,7 +2407,7 @@ def main(argv: list[str] | None = None) -> None:
         print(f"wrote {written} ({caption})")
         raise SystemExit(0)
     try:
-        app = SpoiderApp(path, demo=args.demo, position=args.position, cell_id=args.cell_id)
+        app = SpoiderApp(path, demo=args.demo, cursor=args.cursor)
     except UnknownCell as exc:
         # a program that launched this map asked for a cell that is not there; say so
         # on stderr and leave with a code it can test

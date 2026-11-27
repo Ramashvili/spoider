@@ -378,6 +378,12 @@ class MindMap:
 
     # -- mutation -------------------------------------------------------
 
+    def insert(self, parent: Node, node: Node) -> None:
+        """Put a cell under `parent` as its last child, and keep the index honest."""
+        parent.children.append(node)
+        parent.collapsed = False
+        self._reindex()
+
     def add_child(self, parent_id: str, text: str = "") -> Node:
         parent = self.find(parent_id) or self.root
         node = Node(text=clean_text(text))

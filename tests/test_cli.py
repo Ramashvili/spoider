@@ -20,13 +20,11 @@ def _run(monkeypatch, argv: list[str]) -> dict:
             self,
             path: Path | None,
             demo: bool = False,
-            position: str | None = None,
-            cell_id: str | None = None,
+            cursor: str | None = None,
         ) -> None:
             seen["path"] = path
             seen["demo"] = demo
-            seen["position"] = position
-            seen["cell_id"] = cell_id
+            seen["cursor"] = cursor
             # an app whose config already holds the desktop answer, so no question
             self.config = Config(desktop_asked=True)
             self.load_error = None
@@ -56,11 +54,12 @@ def test_no_argument_starts_a_new_buffer(monkeypatch):
     assert seen["demo"] is False
 
 
-def test_the_position_flag_is_handed_to_the_app(monkeypatch):
-    assert _run(monkeypatch, [])["position"] is None, "the file's own cursor, when nothing is asked"
-    assert _run(monkeypatch, ["-p", "7.4.9"])["position"] == "7.4.9"
-    assert _run(monkeypatch, ["--position", "s2.1"])["position"] == "s2.1"
-    assert _run(monkeypatch, ["-p7.4"])["position"] == "7.4"
+def test_the_cursor_flag_is_handed_to_the_app(monkeypatch):
+    assert _run(monkeypatch, [])["cursor"] is None, "the file's own cursor, when nothing is asked"
+    assert _run(monkeypatch, ["--cursor", "7.4.9"])["cursor"] == "7.4.9"
+    assert _run(monkeypatch, ["--cursor", "s2.1"])["cursor"] == "s2.1"
+    assert _run(monkeypatch, ["--cursor=7.4"])["cursor"] == "7.4"
+    assert _run(monkeypatch, ["--cursor", "037a6ad4a54d"])["cursor"] == "037a6ad4a54d"
 
 
 def test_the_demo_flag_has_a_short_form(monkeypatch):
@@ -70,7 +69,13 @@ def test_the_demo_flag_has_a_short_form(monkeypatch):
 
 def test_the_help_lists_the_options(monkeypatch, capsys):
     printed = _help(monkeypatch, capsys)
-    for option in ("-d, --demo", "-p ADDRESS", "--install-desktop"):
+    for option in (
+        "-d, --demo",
+        "--cursor ADDRESS|ID",
+        "--print ADDRESS|ID",
+        "--add-child-to ADDRESS|ID",
+        "--install-desktop",
+    ):
         assert option in printed, option
 
 
@@ -83,14 +88,22 @@ def _help(monkeypatch, capsys) -> str:
 
 
 def test_the_help_sorts_the_options_into_sections(monkeypatch, capsys):
-    """Three jobs, three places: start the program, open a map at a cell, export one."""
+    """Five jobs, five places: start it, open a map at a cell, read one, edit one, export one."""
     printed = _help(monkeypatch, capsys)
 
-    assert "opening a map at a cell:" in printed
-    assert "exporting a map:" in printed
-    assert printed.index("-d, --demo") < printed.index("opening a map at a cell:")
-    assert printed.index("opening a map at a cell:") < printed.index("exporting a map:")
-    assert printed.count("open the map with the cursor on") == 2, "both say they open a map"
+    sections = (
+        "opening a map at a cell:",
+        "reading a map without opening it:",
+        "editing a map without opening it:",
+        "exporting a map:",
+    )
+    for heading in sections:
+        assert heading in printed, heading
+    assert printed.index("-d, --demo") < printed.index(sections[0])
+    assert [printed.index(heading) for heading in sections] == sorted(
+        printed.index(heading) for heading in sections
+    ), "the sections run in the order a program uses them"
+    assert printed.count("open the map with the cursor on") == 1, "one flag opens a map at a cell"
 
     exporting = printed.index("exporting a map:")
     # the long name, because the short one is written differently by 3.11 ("-o PATH, --output
@@ -126,25 +139,15 @@ def test_a_tilde_in_the_path_is_the_home_directory(monkeypatch):
     assert seen["path"] == Path.home() / "maps" / "one.json"
 
 
-def test_an_empty_position_is_refused(monkeypatch, capsys):
+def test_an_empty_cursor_is_refused(monkeypatch, capsys):
     """Quoting nothing must not silently throw away the cursor the file remembers."""
     try:
-        module.main(["-p", ""])
+        module.main(["--cursor", ""])
     except SystemExit as exit_code:
         assert exit_code.code == 2
     else:
-        raise AssertionError("an empty address should be refused")
-    assert "needs an address" in capsys.readouterr().err
-
-
-def test_an_empty_id_is_refused(capsys):
-    try:
-        module.main(["--id", ""])
-    except SystemExit as exit_code:
-        assert exit_code.code == 2
-    else:
-        raise AssertionError("an empty id should be refused")
-    assert "--id needs a cell id" in capsys.readouterr().err
+        raise AssertionError("an empty name should be refused")
+    assert "--cursor needs a cell" in capsys.readouterr().err
 
 
 def test_the_version_flag_names_the_build(capsys):
@@ -193,29 +196,43 @@ def test_a_picture_still_needs_a_file(tmp_path, capsys):
     assert "name the file" in capsys.readouterr().err
 
 
-def test_position_and_id_together_are_refused(tmp_path, capsys):
-    path = tmp_path / "map.spoider"
-    MindMap(Node("root")).save(path)
-    try:
-        module.main(["-p", "0", "--id", "abc", str(path)])
-    except SystemExit as exit_code:
-        assert exit_code.code == 2
-    else:
-        raise AssertionError("two ways to place the cursor should be refused")
-    assert "not both" in capsys.readouterr().err
-
-
-def test_an_id_that_is_not_in_the_map_is_refused(tmp_path, capsys):
+def test_a_cell_that_is_not_in_the_map_is_refused(tmp_path, capsys):
     """A program launching a map wants a code it can test, not a map in the wrong place."""
     path = tmp_path / "map.spoider"
     MindMap(Node("root")).save(path)
+    for asked in ("nosuchcell", "9.9"):
+        try:
+            module.main(["--cursor", asked, str(path)])
+        except SystemExit as exit_code:
+            assert exit_code.code == 2, "the refusal must be visible to a caller"
+        else:
+            raise AssertionError(f"{asked} should be refused")
+        assert "not a cell in this map" in capsys.readouterr().err
+
+
+def test_a_knob_without_a_verb_is_refused(tmp_path, capsys):
+    """`--text` on its own changes nothing: it says what an edit is about."""
+    path = tmp_path / "map.spoider"
+    MindMap(Node("root")).save(path)
     try:
-        module.main(["--id", "nosuchcell", str(path)])
+        module.main(["--text", "hello", str(path)])
     except SystemExit as exit_code:
-        assert exit_code.code == 2, "the refusal must be visible to a caller"
+        assert exit_code.code == 2
     else:
-        raise AssertionError("an unknown id should be refused")
-    assert "not a cell in this map" in capsys.readouterr().err
+        raise AssertionError("a knob without a verb should be refused")
+    assert "to an edit" in capsys.readouterr().err
+
+
+def test_printing_and_editing_together_are_refused(tmp_path, capsys):
+    path = tmp_path / "map.spoider"
+    MindMap(Node("root")).save(path)
+    try:
+        module.main(["--print", "0", "--edit", "0", "--text", "x", str(path)])
+    except SystemExit as exit_code:
+        assert exit_code.code == 2
+    else:
+        raise AssertionError("reading and writing at once should be refused")
+    assert "not both" in capsys.readouterr().err
 
 
 # -- the desktop question, before the screen exists ------------------------
