@@ -188,6 +188,8 @@ could not.
   stack) or an id, in either document |
 | `commands.py` | `--print` and the three edits: one cell, named either way, changed through
   the model |
+| `claims.py` | who has which cell open: `host:pid:started`, liveness on this machine, and the
+  sweep that keeps a dead claim out of the next save |
 | `properties.py` | the `,` info overlay: the file's own values, the cursor's address and id |
 | `widgets.py` | `MindMapView`: camera, hit-testing, the stack column, clicks |
 | `editing.py` | `Buffer`: the text inside a cell or a prompt, its caret, its selection,
@@ -854,7 +856,16 @@ repair would tell a caller a lie it cannot see.
 `--edit` refuses a cell the file says another instance has open, and says so; `--add-child-to` does
 not, because a new child changes the parent's list of children, which merges without a conflict,
 while a change to the cell's own text is reverted by the other instance's next save. The lock is read
-from the file and nothing else: a claim left by an instance that died is still a claim to a script.
+from the file and nothing else, so a claim left by an instance that died is still a claim here; that
+is why the app sweeps dead claims out of the document before it saves, and why `claims.py` is the one
+authority on what "dead" means (`host:pid:started`, and `os.kill(pid, 0)` on this machine only).
+
+`--justify` is a reflow of the cell's text, not a setting of the document: `editing.reflow` fills it
+to the width the way `^J` does, adding and removing line breaks, and the map's own `justify` field is
+left exactly as it was. The width is the editor's range, 10 to 400, and a number outside it is
+refused rather than clamped, since nobody typed it at a prompt. A verb also refuses to write when the
+file changed between its read and its save: `files.digest` of the bytes it read is compared just
+before the save, and two scripts on one map therefore take turns instead of burying each other.
 
 ## Navigating the map from a script
 

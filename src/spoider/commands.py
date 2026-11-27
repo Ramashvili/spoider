@@ -12,6 +12,7 @@ id. Omission keeps what is there; an empty `--text` or `--mark` clears the field
 from __future__ import annotations
 
 from .addressing import address_of, cell, find
+from .editing import reflow
 from .model import MindMap, Node, new_id
 from .text import clean_text
 
@@ -22,7 +23,11 @@ class CommandError(Exception):
 
 TRUE_WORDS = ("true", "1")
 FALSE_WORDS = ("false", "0")
-CLEAR_WORDS = ("", "none")
+
+#: The widths a reflow is allowed to use, the same ones `^J` clamps to. Outside them the caller is
+#: told rather than quietly given a different number.
+JUSTIFY_MIN = 10
+JUSTIFY_MAX = 400
 
 
 def flag_collapsed(text: str) -> bool:
@@ -35,17 +40,18 @@ def flag_collapsed(text: str) -> bool:
     raise CommandError(f"--collapsed takes true or false, not {text!r}")
 
 
-def flag_justify(text: str) -> int | None:
-    """A width from 1 to 4000, or `none` to clear it, which is what the field already means."""
-    word = text.strip().lower()
-    if word in CLEAR_WORDS:
-        return None
+def flag_justify(text: str) -> int:
+    """The width to reflow a cell's text to, the same range `^J` offers."""
     try:
-        number = int(word)
+        number = int(text.strip())
     except ValueError:
-        raise CommandError(f"--justify takes a width from 1 to 4000, or none, not {text!r}") from None
-    if not 1 <= number <= 4000:
-        raise CommandError(f"--justify takes a width from 1 to 4000, or none, not {number}")
+        raise CommandError(
+            f"--justify takes a width from {JUSTIFY_MIN} to {JUSTIFY_MAX}, not {text!r}"
+        ) from None
+    if not JUSTIFY_MIN <= number <= JUSTIFY_MAX:
+        raise CommandError(
+            f"--justify takes a width from {JUSTIFY_MIN} to {JUSTIFY_MAX}, not {number}"
+        )
     return number
 
 
@@ -87,6 +93,13 @@ def locked(mm: MindMap, node_id: str) -> bool:
     return False
 
 
+def _wrapped(text: str, justify: str | None) -> str:
+    """The cell's text, reflowed when a width was asked for, exactly as `^J` would leave it."""
+    if justify is None:
+        return text
+    return reflow(text, flag_justify(justify))
+
+
 def _made(
     mm: MindMap,
     *,
@@ -94,10 +107,11 @@ def _made(
     text: str | None,
     mark: str | None,
     collapsed: str | None,
+    justify: str | None,
 ) -> Node:
     """A cell from the flags, with the omissions meaning what the document already says."""
     return Node(
-        text=clean_text(text or ""),
+        text=_wrapped(clean_text(text or ""), justify),
         id=_checked_id(mm, set_id),
         mark=mark or None,
         collapsed=flag_collapsed(collapsed) if collapsed is not None else False,
@@ -112,10 +126,13 @@ def add_child(
     text: str | None = None,
     mark: str | None = None,
     collapsed: str | None = None,
+    justify: str | None = None,
 ) -> Node:
     """Put a new cell under an existing one, as its last child."""
     parent, _on_stack = one_cell(mm, parent_where)
-    node = _made(mm, set_id=set_id, text=text, mark=mark, collapsed=collapsed)
+    node = _made(
+        mm, set_id=set_id, text=text, mark=mark, collapsed=collapsed, justify=justify
+    )
     mm.insert(parent, node)
     return node
 
@@ -127,9 +144,12 @@ def add_to_cut_stack(
     text: str | None = None,
     mark: str | None = None,
     collapsed: str | None = None,
+    justify: str | None = None,
 ) -> Node:
     """Put a new cell on top of the cut stack: no parent, waiting to be pasted."""
-    node = _made(mm, set_id=set_id, text=text, mark=mark, collapsed=collapsed)
+    node = _made(
+        mm, set_id=set_id, text=text, mark=mark, collapsed=collapsed, justify=justify
+    )
     mm.push_cut([node])
     return node
 
@@ -141,6 +161,7 @@ def edit(
     text: str | None = None,
     mark: str | None = None,
     collapsed: str | None = None,
+    justify: str | None = None,
 ) -> Node:
     """Change what was given and leave the rest alone.
 
@@ -151,8 +172,8 @@ def edit(
     node, _on_stack = one_cell(mm, where)
     if locked(mm, node.id):
         raise CommandError(f"cell {node.id} is locked by another instance")
-    if text is not None:
-        node.text = clean_text(text)
+    if text is not None or justify is not None:
+        node.text = _wrapped(clean_text(text if text is not None else node.text), justify)
     if mark is not None:
         node.mark = mark or None
     if collapsed is not None:

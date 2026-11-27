@@ -228,12 +228,12 @@ def test_collapsed_takes_the_two_ways_it_is_written():
         flag_collapsed("maybe")
 
 
-def test_justify_takes_a_width_or_none():
+def test_justify_takes_a_width_the_editor_would_offer():
     assert flag_justify("60") == 60
-    assert flag_justify("none") is None
-    assert flag_justify("") is None
-    for bad in ("0", "4001", "wide"):
-        with pytest.raises(CommandError, match="1 to 4000"):
+    assert flag_justify("10") == 10
+    assert flag_justify("400") == 400
+    for bad in ("0", "9", "401", "4001", "wide", "none", ""):
+        with pytest.raises(CommandError, match="10 to 400"):
             flag_justify(bad)
 
 
@@ -255,7 +255,7 @@ def test_an_edit_prints_the_id_it_touched_and_keeps_the_rest_of_the_file(tmp_pat
     mm.cursor = mm.root.children[0].id
     mm.save(path)
 
-    run_cli([str(path), "--add-child-to", "0", "--text", "written by a script", "--justify", "60"])
+    run_cli([str(path), "--add-child-to", "0", "--text", "written by a script"])
     made = capsys.readouterr().out.strip()
     assert len(made) == 12
 
@@ -264,18 +264,45 @@ def test_an_edit_prints_the_id_it_touched_and_keeps_the_rest_of_the_file(tmp_pat
     assert again.colours == "family"
     assert list(again.marks) == ["one", "two"]
     assert again.cursor == mm.root.children[0].id
-    assert again.justify == 60
+    assert again.justify is None, "a cell is not the document"
     assert again.root.children[-1].id == made
 
 
-def test_justify_none_clears_it(tmp_path: Path):
+def test_justify_reflows_the_text_the_cell_is_given(tmp_path: Path):
     path, _mm = a_map(tmp_path)
-    recorded = MindMap.load(path)
-    recorded.justify = 60
-    recorded.save(path)
+    words = "one two three four five six seven eight nine ten eleven twelve"
 
-    run_cli([str(path), "--edit", "1", "--justify", "none"])
-    assert MindMap.load(path).justify is None
+    run_cli([str(path), "--add-child-to", "0", "--text", words, "--justify", "20"])
+    made = MindMap.load(path).root.children[-1]
+
+    assert "\n" in made.text, "the width came as line breaks"
+    assert max(len(line) for line in made.text.splitlines()) <= 20
+    assert made.text.replace("\n", " ") == words, "the words are kept, only the breaks move"
+
+
+def test_justify_rewraps_text_that_is_already_there(tmp_path: Path):
+    path, _mm = a_map(tmp_path)
+    loaded = MindMap.load(path)
+    loaded.root.children[0].text = "alpha beta gamma delta epsilon zeta"
+    loaded.justify = 42
+    loaded.save(path)
+
+    run_cli([str(path), "--edit", "1", "--justify", "12"])
+    after = MindMap.load(path)
+
+    assert after.root.children[0].text.splitlines()[0] == "alpha beta"
+    assert after.justify == 42, "the map's own width is nobody's business here"
+
+
+def test_a_width_outside_the_range_is_refused(tmp_path: Path, capsys):
+    path, _mm = a_map(tmp_path)
+    try:
+        module.main([str(path), "--edit", "1", "--justify", "500"])
+    except SystemExit as exit_code:
+        assert exit_code.code == 2
+    else:
+        raise AssertionError("a width the editor would never offer should be refused")
+    assert "10 to 400" in capsys.readouterr().err
 
 
 def test_a_map_that_is_not_there_is_a_sentence_and_a_code(tmp_path: Path, capsys):
@@ -360,3 +387,30 @@ def test_the_refusal_says_which_cell_and_whose(tmp_path: Path, capsys):
     said = capsys.readouterr().err
     assert f"cell {alpha.id} is locked by another instance" in said
     assert "4242" not in said, "the pid is nobody's business"
+
+
+# -- the file moving under a verb -----------------------------------------
+
+
+def test_a_file_that_changed_meanwhile_is_not_written_over(tmp_path: Path, capsys, monkeypatch):
+    """Two scripts on one map: the second must not bury what the first just wrote."""
+    path, _mm = a_map(tmp_path)
+    real_load = MindMap.load.__func__
+
+    def load_then_another_writes(cls, target, marks=None):
+        document = real_load(cls, target, marks)
+        other = real_load(cls, target, marks)
+        other.root.children[0].text = "written by the other script"
+        other.save(target)
+        return document
+
+    monkeypatch.setattr(MindMap, "load", classmethod(load_then_another_writes))
+    try:
+        module.main([str(path), "--edit", "1", "--text", "ours"])
+    except SystemExit as exit_code:
+        assert exit_code.code == 2
+    else:
+        raise AssertionError("a file that moved should not be written over")
+    assert "changed while this was being written" in capsys.readouterr().err
+    monkeypatch.undo()
+    assert MindMap.load(path).root.children[0].text == "written by the other script"

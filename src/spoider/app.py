@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import shlex
@@ -42,6 +41,8 @@ from .chrome import (
     help_chunks,
     prompt_chunks,
 )
+from .claims import holders as claim_holders
+from .claims import prune as prune_claims
 from .config import (
     Config,
     default_config_path,
@@ -52,7 +53,7 @@ from .config import (
 from .desktop import desktop_available, install_desktop
 from .drawers import AskBar, ErrorBar, NoticeBar, PanelBar, PromptBar
 from .editing import MAX_UNDO, Buffer
-from .files import SUFFIX
+from .files import SUFFIX, digest
 from .formats import EXPORT_FORMATS, TEXT_FORMATS
 from .history import CellSteps, Step
 from .keys import (
@@ -220,18 +221,6 @@ LOCK_INSIST = 5.0
 #: take the line away with it, so the watch waits. Help is not one of these: it draws its own rows
 #: and holds nothing, and a reader looking at it is exactly a reader who wants the map to keep up.
 HOLDING_MODES = ("search", "write", "marks", "justify", "ask")
-
-
-#: How many bytes of blake2b the buffer keeps of the file it is editing. A fingerprint of a local
-#: map: no one is forging one, so 128 bits is plenty, and it is the size the same call gives a keyed
-#: MAC if the file ever stops being trusted. Measured against sha1 at 40 kB, the speed is identical
-#: (1.04 against 1.07 GB/s); the difference is that sha1 is the one being taken out of the ecosystem.
-DIGEST_BYTES = 16
-
-
-def _digest(data: bytes) -> str:
-    """What the buffer remembers of the file: a short blake2b of its bytes."""
-    return hashlib.blake2b(data, digest_size=DIGEST_BYTES).hexdigest()
 
 
 def _not_a_map(path: Path) -> str | None:
@@ -1273,6 +1262,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
                     timeout=FAILURE,
                 )
             return False
+        prune_claims(self.mm)  # a dead instance's claim is not a fact worth writing back
         try:
             self.mm.save(self.path)
         except OSError as exc:
@@ -1309,7 +1299,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         if self.path is None:
             return
         try:
-            self._seen = _digest(self.path.read_bytes())
+            self._seen = digest(self.path.read_bytes())
             self._disk_stamp = self._file_stamp()
         except OSError:  # no file, or one that cannot be read: nothing to compare against
             self._seen = None
@@ -1343,7 +1333,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         if self.path is None or self._seen is None:
             return False
         try:
-            return _digest(self.path.read_bytes()) != self._seen
+            return digest(self.path.read_bytes()) != self._seen
         except OSError:
             return True
 
@@ -1397,14 +1387,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
 
     def _claim_holders(self) -> dict[str, str]:
         """Cell -> instance, for every cell another live instance has open."""
-        held: dict[str, str] = {}
-        for instance, claim in self.mm.editing.items():
-            if instance == INSTANCE or self._claim_dead(instance):
-                continue
-            cell = claim.get("cell")
-            if isinstance(cell, str):
-                held[cell] = instance
-        return held
+        return claim_holders(self.mm, mine=INSTANCE)
 
     def _claim_holder(self) -> tuple[str, str] | None:
         """(cell, who) for one cell another instance has open, or None when none is."""
@@ -1413,23 +1396,6 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             return None
         cell = next(iter(held))
         return (cell, held[cell])
-
-    @staticmethod
-    def _claim_dead(by: str) -> bool:
-        """A claim from a process on this machine that is no longer running is nobody's."""
-        host, _, rest = by.partition(":")
-        if host != socket.gethostname():
-            return False  # another machine: only the reader can say
-        pid_text = rest.partition(":")[0]
-        if not pid_text.isdigit():
-            return False
-        try:
-            os.kill(int(pid_text), 0)
-        except ProcessLookupError:
-            return True
-        except OSError:
-            return False
-        return False
 
     def _may_open(self, node_id: str) -> bool:
         """Whether this instance may take the cell, when another one has it open.
@@ -1589,6 +1555,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
                 return False
         # the file remembers where the cursor was, so opening it returns there
         self.mm.cursor = self.selected
+        prune_claims(self.mm)  # a dead instance's claim is not a fact worth writing back
         try:
             self.mm.save(path)
         except (OSError, ValueError) as exc:
@@ -2202,7 +2169,8 @@ def main(argv: list[str] | None = None) -> None:
         "--justify",
         default=None,
         metavar="WIDTH",
-        help="wrap the document at this width, 1 to 4000, or none to clear it",
+        help="reflow the cell's text to this width, 10 to 400, adding or removing line breaks "
+        "the way ^J does; the map's own width is left alone",
     )
 
     exporting = parser.add_argument_group("exporting a map")
@@ -2302,15 +2270,18 @@ def main(argv: list[str] | None = None) -> None:
             add_to_cut_stack,
             describe,
             edit,
-            flag_justify,
         )
 
         if path is None:
             parser.error("--print and the edits need a map to read")
         try:
+            before = digest(path.read_bytes())
             document = MindMap.load(path)
         except MapFileError as exc:
             print(f"spoider: {exc}", file=sys.stderr)
+            raise SystemExit(2) from None
+        except OSError as exc:
+            print(f"spoider: cannot read {path}: {exc.strerror or exc}", file=sys.stderr)
             raise SystemExit(2) from None
         try:
             if args.print_cell is not None:
@@ -2324,6 +2295,7 @@ def main(argv: list[str] | None = None) -> None:
                     text=args.text,
                     mark=args.mark,
                     collapsed=args.collapsed,
+                    justify=args.justify,
                 )
             elif args.add_stack:
                 made = add_to_cut_stack(
@@ -2332,6 +2304,7 @@ def main(argv: list[str] | None = None) -> None:
                     text=args.text,
                     mark=args.mark,
                     collapsed=args.collapsed,
+                    justify=args.justify,
                 )
             else:
                 assert args.edit_cell is not None  # one of the three verbs was named
@@ -2341,9 +2314,14 @@ def main(argv: list[str] | None = None) -> None:
                     text=args.text,
                     mark=args.mark,
                     collapsed=args.collapsed,
+                    justify=args.justify,
                 )
-            if args.justify is not None:
-                document.justify = flag_justify(args.justify)
+            if digest(path.read_bytes()) != before:
+                # another script, or the editor, wrote between the read and this line: its work is
+                # newer than the change this verb would make, so nothing is written
+                raise CommandError(
+                    "the map changed while this was being written: nothing was saved"
+                )
             document.save(path)
         except CommandError as exc:
             print(f"spoider: {exc}", file=sys.stderr)
