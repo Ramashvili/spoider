@@ -882,6 +882,22 @@ its history still filed under the id: ids are random and never reused.
    before it builds anything, so a mismatch costs a red run and nothing else.
 2. Tag it signed and push it: `git tag -s vX.Y.Z -m "spoider X.Y.Z"`, then `git push
    --follow-tags`. No assistant pushes, and a tag that was pushed is not moved onto later work.
+
+   The annotation is the release page, and git splits an annotation at its **first blank line**:
+   what comes before it is the subject, and `%(contents:body)` is everything after. The release job
+   reads the body, so a notes file starts with the version line, then a blank line, then the notes:
+
+   ```
+   0.6.1
+
+   Bug fixes
+   - a cell's marks come from the config when the map records none
+   ```
+
+   Without that blank line the entire message counts as the subject, the body is empty, and the
+   release page publishes blank. `release.yml` now refuses an annotation whose body is empty, the
+   same way it refuses one whose signature leaked into the notes, so the mistake costs a red run
+   rather than a published page with no words on it.
 3. The tag push runs `release.yml`: it builds the archive from the tag, attests it and puts it in a
    **draft** release whose notes are the tag's annotation and nothing else. Nothing publishes itself.
 4. The draft is the handover. A build of the same tag elsewhere has to produce the same hash (that

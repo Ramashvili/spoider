@@ -88,6 +88,15 @@ jobs:
               echo "the tag's signature reached the notes; write the notes from the body alone" >&2
               exit 1
           fi
+          # git splits an annotation at its first blank line: everything before it is the subject and
+          # `%(contents:body)` is everything after. Notes written without that blank line read as one
+          # long subject, so the body is empty and the release page publishes blank, which nothing
+          # downstream notices. A release with nothing to say is a mistake, not a release.
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+              echo "the tag's annotation has no body: put a blank line after the version line," >&2
+              echo "so the notes are the body rather than the subject" >&2
+              exit 1
+          fi
           gh release create "$GITHUB_REF_NAME" dist/spoider-*-pyc.pyz \
               --draft --verify-tag --title "spoider ${GITHUB_REF_NAME#v}" \
               --notes-file "$RUNNER_TEMP/notes.md"
