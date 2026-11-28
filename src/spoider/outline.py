@@ -27,6 +27,7 @@ from pathlib import Path
 from .files import write_atomic
 from .formats import EXPORT_FORMATS, ExportError
 from .model import MindMap, Node
+from .text import counted
 
 #: One level in plain text.
 TAB = "\t"
@@ -214,9 +215,9 @@ def document_of(
     else:
         raise ExportError(f"no such form: {form}; there is {', '.join(EXPORT_FORMATS)}")
 
-    summary = f"{document.count()} cells"
+    summary = counted(document.count(), "cell")
     if form != "mermaid" and with_stack and document.cut_stack:
-        summary += f", {len(document.cut_stack)} cuts"
+        summary += ", " + counted(len(document.cut_stack), "cut")
     return body, summary
 
 

@@ -169,3 +169,12 @@ def find_all(haystack: str, needle: str) -> list[tuple[int, int]]:
     if not needle:
         return []
     return [(hit.start(), hit.end()) for hit in re.finditer(re.escape(needle), haystack, re.IGNORECASE)]
+
+
+def counted(number: int, word: str) -> str:
+    """`1 cut`, `2 cuts`: a sentence that says "1 cuts" reads like a bug.
+
+    The export summaries and the picture's caption both count cells and cuts, and they had a copy
+    each: the caption got it right and the document said "1 cuts".
+    """
+    return f"{number} {word}" if number == 1 else f"{number} {word}s"

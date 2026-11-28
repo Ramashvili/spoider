@@ -345,3 +345,25 @@ def test_a_document_export_refuses_a_directory_and_does_not_offer_force(tmp_path
     assert f"{folder} is a directory" in said
     assert "--force" not in said, "a flag that cannot work is not offered"
     assert folder.is_dir()
+
+
+def test_one_cut_is_one_cut_in_a_summary(tmp_path: Path):
+    """A summary that says "1 cuts" reads like a bug, and it was one."""
+    source = tmp_path / "withcut.spoider"
+    mm = MindMap(Node("root"))
+    mm.add_child(mm.root.id, "alpha")
+    mm.cut_stack.append(Node("parked"))
+    mm.save(source)
+
+    _target, summary = export_document(source, form="markdown", output=tmp_path / "one.md")
+
+    assert summary == "2 cells, 1 cut", summary
+
+
+def test_one_cell_is_one_cell_in_a_summary(tmp_path: Path):
+    source = tmp_path / "single.spoider"
+    MindMap(Node("only")).save(source)
+
+    _target, summary = export_document(source, form="markdown", output=tmp_path / "one.md")
+
+    assert summary == "1 cell", summary

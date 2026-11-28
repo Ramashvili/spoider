@@ -32,7 +32,7 @@ from .palettes import (
     metrics,
 )
 from .render import Grid, build_grid
-from .text import cell_len
+from .text import cell_len, counted
 
 #: Cell size in multiples of the type size, used only when a face will not say. A face that
 #: does say gets its own advance and line height, so the boxes and the text agree.
@@ -106,11 +106,6 @@ def _paste(target: Grid, source: Grid, at_x: int, at_y: int) -> None:
     target.wide.update((at_x + x, at_y + y) for x, y in source.wide)
 
 
-def _count(number: int, word: str) -> str:
-    """`1 cut`, `2 cuts`: a caption that says "1 cuts" reads like a bug."""
-    return f"{number} {word}" if number == 1 else f"{number} {word}s"
-
-
 def compose(*, document: MindMap, palette: Palette, font: Font, with_stack: bool = True) -> Sheet:
     """The map, the stack beside it when asked for, and a caption counting what it holds.
 
@@ -132,8 +127,8 @@ def compose(*, document: MindMap, palette: Palette, font: Font, with_stack: bool
     )
 
     width = MARGIN * 2 + main.width + (GAP + panel.width if panel is not None else 0)
-    caption = _count(document.count(), "cell") + (
-        f", {_count(len(entries), 'cut')}" if panel is not None else ""
+    caption = counted(document.count(), "cell") + (
+        f", {counted(len(entries), 'cut')}" if panel is not None else ""
     )
     picture = Grid(width=width, height=main.height + MARGIN * 3)
 
