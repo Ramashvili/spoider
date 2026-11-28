@@ -6,6 +6,7 @@ import json
 import uuid
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
+from importlib.resources import files
 from pathlib import Path
 
 from .files import write_atomic
@@ -670,16 +671,28 @@ class MindMap:
             raise MapFileError(f"cannot read {clean(path.name)}: {exc.strerror or exc}") from exc
         except UnicodeDecodeError as exc:
             raise MapFileError(f"{clean(path.name)} is not UTF-8 text") from exc
+        return cls.of_text(raw, marks=marks, name=path.name)
+
+    @classmethod
+    def of_text(
+        cls, raw: str, marks: Sequence[str] | None = None, *, name: str = "the map"
+    ) -> MindMap:
+        """A map from the text of a map file, with the refusals `load` gives.
+
+        The text is all `load` needs once it has read the bytes, and the manual that `--demo`
+        opens is not a file at all: it ships inside the package, and inside the archive the
+        package is a zip. So both go through here rather than through a path.
+        """
         try:
             data = json.loads(raw)
         except RecursionError as exc:
-            raise MapFileError(f"{clean(path.name)} is nested far too deeply") from exc
+            raise MapFileError(f"{clean(name)} is nested far too deeply") from exc
         except ValueError as exc:
-            raise MapFileError(f"{clean(path.name)} is not valid JSON: {exc}") from exc
+            raise MapFileError(f"{clean(name)} is not valid JSON: {exc}") from exc
         try:
             return cls.from_dict(data, marks=marks)
         except RecursionError as exc:  # belt and braces: _build is bounded too
-            raise MapFileError(f"{clean(path.name)} is nested far too deeply") from exc
+            raise MapFileError(f"{clean(name)} is nested far too deeply") from exc
 
     # -- fixtures -------------------------------------------------------
 
@@ -689,6 +702,8 @@ class MindMap:
 
         It ships inside the package, at `data/manual.spoider`, so `--demo` works the same
         from a wheel as from a checkout, and it is edited like any other map rather than
-        built by hand in code.
+        built by hand in code. Read as a resource rather than as a path: in the archive the
+        package is a zip, and a zip member has no path a reader can open.
         """
-        return cls.load(Path(__file__).resolve().parent / "data" / "manual.spoider")
+        manual = files("spoider").joinpath("data", "manual.spoider")
+        return cls.of_text(manual.read_text(encoding="utf-8"), name="manual.spoider")
