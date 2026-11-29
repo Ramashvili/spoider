@@ -109,6 +109,25 @@ def _write_icons(source, icon_root: Path) -> list[Path]:
     return written
 
 
+def planned() -> tuple[str, ...]:
+    """What a registration writes, in the order it writes it, for a reader about to answer.
+
+    The icons are one line and their sizes rather than seven paths: seven would be longer than the
+    question they belong to, and a reader who wants them counted reads the count.
+    """
+    home = data_home()
+    first, rest = ICON_SIZES[0], ", ".join(str(size) for size in ICON_SIZES[1:])
+    return (
+        "Your desktop can also learn that a .spoider file opens in spoider.",
+        f"That needs two files created, and an icon in {len(ICON_SIZES)} sizes for menus and launchers:",
+        "",
+        f"  {_shown(home / 'mime' / 'packages' / 'x-spoider.xml')}",
+        f"  {_shown(home / 'applications' / 'spoider.desktop')}",
+        f"  {_shown(home / 'icons' / 'hicolor' / f'{first}x{first}' / 'apps' / f'{ICON_NAME}.png')}",
+        f"    and the same icon at {rest} px",
+    )
+
+
 def install_desktop() -> int:
     """Register `.spoider` with the desktop: the MIME type, the entry, the default.
 

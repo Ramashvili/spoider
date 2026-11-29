@@ -6610,6 +6610,54 @@ def test_the_packaging_tells_the_desktop_what_a_map_is():
     assert "Terminal=true" in desktop, "spoider is a terminal program"
 
 
+def test_the_install_says_it_writes_icons_before_it_does(monkeypatch, capsys):
+    """`--install-desktop` creates an icon in seven sizes, so the run says so before writing it."""
+    from spoider import app as module
+
+    monkeypatch.setattr("spoider.app.desktop_available", lambda: True)
+    monkeypatch.setattr("spoider.desktop.desktop_available", lambda: True)
+    monkeypatch.setattr("spoider.desktop._run_tool", lambda argv: True)
+    monkeypatch.setenv("XDG_DATA_HOME", "/tmp/never-written")
+    monkeypatch.setattr(module, "install_desktop", lambda: 0)
+
+    with pytest.raises(SystemExit) as stop:
+        module.main(["--install-desktop"])
+    assert stop.value.code == 0
+
+    out = capsys.readouterr().out
+    assert "hicolor" in out and "spoider.png" in out, "the icon is named"
+    assert " 7 sizes" in out
+    assert "wrote " not in out, "the plan is said before anything is written"
+
+
+def test_the_first_run_question_names_the_icons_before_the_answer(
+    tmp_path: Path, monkeypatch, capsys
+):
+    """A yes also copies the icon, so the answer is given with that in front of the reader."""
+    from spoider.app import ask_desktop
+    from spoider.config import Config
+
+    monkeypatch.setattr("spoider.app.desktop_available", lambda: True)
+    monkeypatch.setattr("spoider.app.from_archive", lambda: False)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("spoider.app.install_desktop", lambda: 0)
+
+    # what the reader has in front of them at the moment the question is put
+    shown_before_the_answer: list[str] = []
+
+    def typed(_prompt: str) -> str:
+        shown_before_the_answer.append(capsys.readouterr().out)
+        return "n"
+
+    monkeypatch.setattr("builtins.input", typed)
+
+    assert ask_desktop(Config(), tmp_path / "c.conf", []) is True
+
+    screen = shown_before_the_answer[0]
+    assert "hicolor" in screen and "spoider.png" in screen, "the icon is named before the question"
+    assert "7 sizes" in screen, "and how many of it"
+
+
 def test_install_desktop_names_the_files_it_wrote(tmp_path: Path, monkeypatch, capsys):
     """A reader who has to remove them, or explain why the desktop still balks, needs
     the two paths rather than a sentence."""
