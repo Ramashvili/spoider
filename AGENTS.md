@@ -465,6 +465,13 @@ cache rebuilders and sets the default. It writes nothing unless asked, and it re
 `Exec=` to the real binary path because a desktop session does not always have `~/.local/bin` on
 PATH.
 
+**The ask counts what is already there.** `desktop.plan()` lists the files a registration writes,
+each marked `exists` (green) or `missing` (red), and a partly gone icon set says `missing 3 of 7`
+rather than sending the reader after a file that is not wrong. Any of them present turns the
+question into `Reinstall? [y/N]`. The two colours are palette slots 32 and 31 and are dropped when
+stdout is not a terminal or `NO_COLOR` is set; the reset is `39`, which puts the foreground back
+without stripping what the line was wearing.
+
 - **An icon is a name the theme resolves**, never a path: `Icon=spoider` in the entry and
   `<icon name="spoider"/>` on the MIME type, with `spoider.png` installed at each size in
   `~/.local/share/icons/hicolor/<size>/apps/`. `ICON_SIZES` in `desktop.py` is the list, and the

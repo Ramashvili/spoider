@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from importlib import resources
 from pathlib import Path
 
@@ -109,23 +110,65 @@ def _write_icons(source, icon_root: Path) -> list[Path]:
     return written
 
 
-def planned() -> tuple[str, ...]:
-    """What a registration writes, in the order it writes it, for a reader about to answer.
+#: The palette slots that answer "this is already on the machine" and "this is not": green and
+#: red, asked of the terminal rather than fixed here.
+GREEN, RED = 32, 31
 
-    The icons are one line and their sizes rather than seven paths: seven would be longer than the
-    question they belong to, and a reader who wants them counted reads the count.
+
+def _painted(word: str, colour: int) -> str:
+    """A word in the terminal's own green or red, plain when the output is not a terminal.
+
+    The plan is also read from a pipe and from a log, where escape codes are noise, and `NO_COLOR`
+    means the reader has said so for their whole session.
+    """
+    if not sys.stdout.isatty() or os.environ.get("NO_COLOR"):
+        return word
+    # 39 puts the foreground back and leaves anything else the line was wearing alone
+    return f"\033[{colour}m{word}\033[39m"
+
+
+def _mark(found: int, total: int) -> str:
+    """What stands beside one item: exists, missing, or how much of a set is missing.
+
+    A partial icon set is a state of its own: saying "missing" of seven files of which five are
+    there would send the reader looking for something that is not wrong.
+    """
+    if found == total:
+        return _painted("exists", GREEN)
+    if not found:
+        return _painted("missing", RED)
+    return _painted(f"missing {total - found} of {total}", RED)
+
+
+def plan() -> tuple[tuple[str, ...], bool]:
+    """The files a registration writes, in the order it writes them, each marked present or not.
+
+    The second value is whether any of them is there at all, which is what decides between
+    "Install?" and "Reinstall?".
     """
     home = data_home()
-    first, rest = ICON_SIZES[0], ", ".join(str(size) for size in ICON_SIZES[1:])
-    return (
+    mime = home / "mime" / "packages" / "x-spoider.xml"
+    entry = home / "applications" / "spoider.desktop"
+    icons = [
+        home / "icons" / "hicolor" / f"{size}x{size}" / "apps" / f"{ICON_NAME}.png"
+        for size in ICON_SIZES
+    ]
+    rest = ", ".join(str(size) for size in ICON_SIZES[1:])
+    # one column for the marks, so they are read as a column
+    column = max(len(_shown(path)) for path in (mime, entry, icons[0])) + 3
+
+    lines = [
         "Your desktop can also learn that a .spoider file opens in spoider.",
         f"That needs two files created, and an icon in {len(ICON_SIZES)} sizes for menus and launchers:",
         "",
-        f"  {_shown(home / 'mime' / 'packages' / 'x-spoider.xml')}",
-        f"  {_shown(home / 'applications' / 'spoider.desktop')}",
-        f"  {_shown(home / 'icons' / 'hicolor' / f'{first}x{first}' / 'apps' / f'{ICON_NAME}.png')}",
+        f"  {_shown(mime).ljust(column)}{_mark(int(mime.exists()), 1)}",
+        f"  {_shown(entry).ljust(column)}{_mark(int(entry.exists()), 1)}",
+        f"  {_shown(icons[0]).ljust(column)}"
+        f"{_mark(sum(1 for path in icons if path.exists()), len(icons))}",
         f"    and the same icon at {rest} px",
-    )
+    ]
+    present = mime.exists() or entry.exists() or any(path.exists() for path in icons)
+    return tuple(lines), present
 
 
 def install_desktop() -> int:

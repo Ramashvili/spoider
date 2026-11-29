@@ -6642,20 +6642,90 @@ def test_the_first_run_question_names_the_icons_before_the_answer(
     monkeypatch.setattr("sys.stdin.isatty", lambda: True)
     monkeypatch.setattr("spoider.app.install_desktop", lambda: 0)
 
-    # what the reader has in front of them at the moment the question is put
-    shown_before_the_answer: list[str] = []
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
 
-    def typed(_prompt: str) -> str:
-        shown_before_the_answer.append(capsys.readouterr().out)
+    # what the reader has in front of them at the moment the question is put, and what it asks
+    shown_before_the_answer: list[tuple[str, str]] = []
+
+    def typed(prompt: str) -> str:
+        shown_before_the_answer.append((prompt, capsys.readouterr().out))
         return "n"
 
     monkeypatch.setattr("builtins.input", typed)
 
     assert ask_desktop(Config(), tmp_path / "c.conf", []) is True
 
-    screen = shown_before_the_answer[0]
+    prompt, screen = shown_before_the_answer[0]
     assert "hicolor" in screen and "spoider.png" in screen, "the icon is named before the question"
     assert "7 sizes" in screen, "and how many of it"
+    assert "missing" in screen, "nothing is installed on a scratch data home"
+    assert prompt == "Install? [y/N] ", "nothing there to replace"
+
+
+def test_the_plan_marks_what_is_already_there(tmp_path: Path, monkeypatch):
+    """Each item says whether it is on the machine, and a partial icon set says how much is gone."""
+    from spoider.desktop import install_desktop, plan
+
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "share"))
+    monkeypatch.setattr("spoider.desktop.desktop_available", lambda: True)
+    monkeypatch.setattr("spoider.desktop._run_tool", lambda argv: True)
+    assert install_desktop() == 0
+
+    lines, present = plan()
+    assert present is True
+    assert sum("exists" in line for line in lines) == 3, "both files and the whole icon set"
+
+    for size in (32, 64, 128):
+        (tmp_path / "share" / "icons" / "hicolor" / f"{size}x{size}" / "apps" / "spoider.png").unlink()
+    lines, present = plan()
+    assert "missing 3 of 7" in lines[5], lines[5]
+    assert present is True, "five icons are still there"
+
+
+def test_the_question_offers_a_reinstall_when_anything_is_there(
+    tmp_path: Path, monkeypatch, capsys
+):
+    """Half a registration is still something to replace, so the word changes on any of it."""
+    from spoider.app import ask_desktop
+    from spoider.config import Config
+
+    share = tmp_path / "share"
+    (share / "mime" / "packages").mkdir(parents=True)
+    (share / "mime" / "packages" / "x-spoider.xml").write_text("<mime/>", encoding="utf-8")
+
+    monkeypatch.setenv("XDG_DATA_HOME", str(share))
+    monkeypatch.setattr("spoider.app.desktop_available", lambda: True)
+    monkeypatch.setattr("spoider.app.from_archive", lambda: False)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: True)
+    monkeypatch.setattr("spoider.app.install_desktop", lambda: 0)
+    asked: list[str] = []
+    monkeypatch.setattr("builtins.input", lambda prompt: asked.append(prompt) or "n")
+
+    assert ask_desktop(Config(), tmp_path / "c.conf", []) is True
+
+    assert asked == ["Reinstall? [y/N] "]
+    out = capsys.readouterr().out
+    assert "exists" in out, "and the plan says what is there"
+
+
+def test_the_marks_are_coloured_only_where_a_terminal_reads_them(monkeypatch):
+    """Green and red from the terminal's own palette, plain text down a pipe."""
+    from spoider.desktop import _mark
+
+    assert _mark(1, 1) == "exists", "captured output carries no escape codes"
+    assert _mark(0, 1) == "missing"
+
+    class Tty:
+        def isatty(self) -> bool:
+            return True
+
+    monkeypatch.setattr("spoider.desktop.sys.stdout", Tty())
+    assert _mark(1, 1) == "\033[32mexists\033[39m"
+    assert _mark(0, 1) == "\033[31mmissing\033[39m"
+    assert _mark(5, 7) == "\033[31mmissing 2 of 7\033[39m"
+
+    monkeypatch.setenv("NO_COLOR", "1")
+    assert _mark(1, 1) == "exists", "NO_COLOR means the reader has said no"
 
 
 def test_install_desktop_names_the_files_it_wrote(tmp_path: Path, monkeypatch, capsys):

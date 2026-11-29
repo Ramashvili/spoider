@@ -51,7 +51,7 @@ from .config import (
     write_config,
 )
 from .desktop import desktop_available, install_desktop
-from .desktop import planned as desktop_planned
+from .desktop import plan as desktop_plan
 from .drawers import AskBar, ErrorBar, NoticeBar, PanelBar, PromptBar
 from .editing import MAX_UNDO, Buffer
 from .files import SUFFIX, digest
@@ -257,7 +257,7 @@ def desktop_notes(config_path: Path) -> tuple[str, ...]:
         "spoider wrote its settings to",
         f"  {config_path}",
         "",
-        *desktop_planned(),
+        *desktop_plan()[0],
     )
 
 
@@ -288,8 +288,12 @@ def ask_desktop(
     if config.desktop_asked or not sys.stdin.isatty() or not desktop_available() or from_archive():
         return False
     print("\n".join(desktop_notes(config_path)))
+    # the word says which answer is being given: nothing there is an install, anything there is a
+    # reinstall over what the machine already has
+    _, any_present = desktop_plan()
+    ask = "Reinstall? [y/N] " if any_present else "Install? [y/N] "
     try:
-        reply = input("Do it now? [y/N] ")
+        reply = input(ask)
     except EOFError:
         return False
     if not config_path.exists():
@@ -2329,7 +2333,7 @@ def main(argv: list[str] | None = None) -> None:
         parser.error(f"{args.export} is a picture: name the file with -o/--output")
     if args.install_desktop:
         # say what will be created before creating it: an icon in seven sizes is part of the answer
-        print("\n".join(desktop_planned()))
+        print("\n".join(desktop_plan()[0]))
         raise SystemExit(install_desktop())
     path = Path(args.path).expanduser() if args.path else None
     if args.print_cell is not None or editing_asked:
