@@ -546,11 +546,18 @@ bare comma would be read as the separator. The separate ids that used to carry t
 aliases (`edit_alt`, `left_vim`, `delete_key`, …) are gone, and a config that still
 names one has that line dropped as unknown.
 
-**Every binding is named after its action.** `go_left` moves the cursor left, `go_up`
-walks to the previous sibling, `go_end` goes to the deepest cell. The two used to
-disagree (`left` was `go_left`, `prev` was `prev`), which made the file read
-`left = left` and left the reader guessing which of the two names a line takes; a test
-now asserts `binding.id == binding.action` for every binding, so they cannot drift.
+**Every binding is named after its action, and after what it acts on when two modes
+could both claim it.** `go_left` moves the cursor left, `go_up` walks to the previous
+sibling, `go_end` goes to the deepest cell. The pair that used to disagree (`left` was
+`go_left`, `prev` was `prev`) made the file read `left = left`; a test now asserts the id
+is the action, alone or followed by its situation (`cut_cell`, `undo_map`,
+`cut_selected_text`), so neither can drift.
+
+**`action_chords` is keyed by action; `chords_by_id` is keyed by id.** Textual's keymap,
+the config line and the help all name an id, so anything the reader sees goes through
+`chords_by_id`; `action_chords` exists for `action_for`, which answers with the action to
+run. Mixing the two is a KeyError, and the ids diverged from the action names the moment
+the two modes split.
 
 **The keymap is keyed by binding id**, because that is what `App.set_keymap` and
 `BindingsMap.apply_keymap` look a binding up by (`keymap.get(binding.id)`) and what the

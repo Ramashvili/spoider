@@ -13,7 +13,7 @@ from rich.cells import cell_len
 from rich.text import Text
 
 from .chrome import key_cap
-from .keys import action_chords
+from .keys import chords_by_id
 
 if TYPE_CHECKING:
     from .app import SpoiderApp
@@ -50,8 +50,8 @@ HELP: tuple[HelpSection, ...] = (
             (("add_sibling",), "add a sibling after the selection"),
             (("edit",), "rename the selected cell in place"),
             (("delete",), "delete the cell and everything under it"),
-            (("copy",), "copy the cell's text to the clipboard"),
-            (("justify",), "reflow the cell's text to a width you type"),
+            (("copy_cell",), "copy the cell's text to the clipboard"),
+            (("justify_cell",), "reflow the cell's text to a width you type"),
         ),
     ),
     (
@@ -74,7 +74,7 @@ HELP: tuple[HelpSection, ...] = (
                 "hold shift and an arrow: select a run of siblings",
             ),
             (("clear_selection",), "back to a single cell, without moving"),
-            (("select_all",), "select every sibling of the selected cell"),
+            (("select_all_cells",), "select every sibling of the selected cell"),
             (("go_home",), "the main cell of this tree"),
             (("go_end",), "the deepest cell below this one"),
             (("top_sibling",), "the first sibling under the same parent"),
@@ -101,8 +101,8 @@ HELP: tuple[HelpSection, ...] = (
     (
         "The cut stack",
         (
-            (("cut",), "cut the cells into a LIFO stack, to paste back anywhere"),
-            (("paste",), "paste the newest cut; the older ones stay on the stack"),
+            (("cut_cell",), "cut the cells into a LIFO stack, to paste back anywhere"),
+            (("paste_cell",), "paste the newest cut; the older ones stay on the stack"),
             (("toggle_stack",), "open the cut stack: its keys are the map's own"),
         ),
     ),
@@ -117,8 +117,8 @@ HELP: tuple[HelpSection, ...] = (
     (
         "History",
         (
-            (("undo",), "undo the last edit"),
-            (("redo",), "redo the last undone edit"),
+            (("undo_map",), "undo the last edit"),
+            (("redo_map",), "redo the last undone edit"),
         ),
     ),
     (
@@ -175,7 +175,10 @@ def keys_for(app: SpoiderApp, actions: tuple[str, ...]) -> str:
     """
     # both tables: an input id is as real a line in the help as a command one, and the ids are
     # unique across the modes, so one lookup answers for either
-    chords = {**action_chords(app.config.keys), **action_chords(app.config.keys, mode="input")}
+    chords = {
+        **chords_by_id(app.config.keys),
+        **chords_by_id(app.config.keys, mode="input"),
+    }
     caps: list[str] = []
     for action in actions:
         listed = chords.get(action) or []

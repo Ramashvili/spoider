@@ -58,9 +58,9 @@ from .history import CellSteps, Step
 from .keys import (
     BINDINGS,
     TABLES,
-    action_chords,
     build_binding_keymap,
     build_keymap,
+    chords_by_id,
     resolve,
 )
 from .layout import Layout, label
@@ -820,19 +820,20 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         """
         from .screens import describe_action
 
-        chords = action_chords(mode=mode)
+        chords = chords_by_id(self.config.keys, mode=mode)
         entries: list[tuple[str, str, str]] = []
         seen: set[str] = set()
         for binding in TABLES[mode]:
-            if not binding.id or binding.action in seen:
+            if not binding.id or binding.id in seen:
                 continue
-            seen.add(binding.action)
-            if not chords[binding.action]:
+            seen.add(binding.id)
+            listed = chords.get(binding.id) or []
+            if not listed:
                 continue  # refused by a collision, so it has no chord to offer
             entries.append(
                 (
                     binding.id,
-                    " ".join(chords[binding.action]),
+                    " ".join(listed),
                     describe_action(binding.action, binding.description),
                 )
             )

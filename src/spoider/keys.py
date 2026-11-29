@@ -13,10 +13,10 @@ BINDINGS: list[Binding] = [
     # tab needs priority to beat Textual's focus-next binding.
     Binding("tab", "add_child", "child", priority=True, id="add_child"),
     # ^A selects: the whole text while typing, every sibling on the map
-    Binding("ctrl+a", "select_all", show=False, id="select_all"),
+    Binding("ctrl+a", "select_all", show=False, id="select_all_cells"),
     Binding("enter", "add_sibling", "sib", id="add_sibling"),
-    Binding("ctrl+j", "justify", "justify", id="justify"),
-    Binding("alt+6", "copy", "copy", id="copy"),
+    Binding("ctrl+j", "justify", "justify", id="justify_cell"),
+    Binding("alt+6", "copy", "copy", id="copy_cell"),
     # Seven of these have earned a bare key: they are reached for constantly and
     # collide with nothing, since h/j/k/l are the only bare letters spoken for. The
     # stack is `p` because ^I is Tab on a terminal without the kitty protocol.
@@ -26,8 +26,8 @@ BINDINGS: list[Binding] = [
     # itself, which is also why the punctuation keys are spelled by name here — a
     # bare comma would read as a separator.
     Binding("e,ctrl+e", "edit", "edit", id="edit"),
-    Binding("ctrl+k", "cut", "cut", id="cut"),
-    Binding("ctrl+u", "paste", "paste", id="paste"),
+    Binding("ctrl+k", "cut", "cut", id="cut_cell"),
+    Binding("ctrl+u", "paste", "paste", id="paste_cell"),
     Binding("p", "toggle_stack", "show stack", id="toggle_stack"),
     Binding("ctrl+d,delete", "delete", "del", id="delete"),
     # the label matches the help screen, which has always called this the file's properties:
@@ -85,8 +85,8 @@ BINDINGS: list[Binding] = [
     Binding("ctrl+s,f2", "save", "save", id="save"),
     Binding("ctrl+o,f12", "write", "write", id="write"),
     Binding("ctrl+x,f10", "quit", "quit", id="quit"),
-    Binding("ctrl+z,f3", "undo", "undo", id="undo"),
-    Binding("ctrl+r", "redo", "redo", id="redo"),
+    Binding("ctrl+z,f3", "undo", "undo", id="undo_map"),
+    Binding("ctrl+r", "redo", "redo", id="redo_map"),
     # Last on purpose: the bar drops its tail on a narrow terminal, and a shape
     # toggle matters less than saving or quitting. Help still lists it.
     Binding("ctrl+l", "layout", "layout", id="layout"),
@@ -316,6 +316,26 @@ def resolve(
             owner.setdefault(chord, action)
         chords[action] = kept
     return chords, clashes
+def chords_by_id(
+    overrides: dict[str, str] | None = None, *, mode: str = "command"
+) -> dict[str, list[str]]:
+    """id -> every chord that action answers to.
+
+    What the config file, the help screen and the panel bar read. Ids are named after the action
+    and the situation it acts on (`cut_cell`, `cut_selected_text`), so this is the only lookup that
+    may be keyed by id: `action_chords` stays keyed by action because Textual's keymap is.
+    """
+    chords = action_chords(overrides, mode=mode)
+    by_id: dict[str, list[str]] = {}
+    for binding in TABLES[mode]:
+        if not binding.id:
+            continue
+        by_id[binding.id] = chords.get(binding.action) or [
+            part.strip() for part in binding.key.split(",") if part.strip()
+        ]
+    return by_id
+
+
 def input_action(key: str, overrides: dict[str, str] | None = None) -> str | None:
     """Which input action a pressed key belongs to, or None while the key belongs to nobody.
 
