@@ -122,17 +122,26 @@ HELP: tuple[HelpSection, ...] = (
         ),
     ),
     (
-        "While typing",
+        "Input mode: applies to all places where user edits text",
         (
-            (Literal("⏎  esc"), "done: keep the text and leave the cell"),
-            (Literal("^C"), "cancel: leave the cell without the change"),
-            (Literal("S-⏎"), "start a new line"),
-            (Literal("^J"), "justify to a width you type; the width is remembered"),
-            (Literal("^K  M-6  ^U"), "cut, copy and paste the text"),
-            (Literal("ins"), "overwrite: typing replaces the character under the caret"),
-            (Literal("M-⌫  M-d"), "delete a word back, or forward"),
-            (Literal("S-←↑↓→"), "select text; home and end keep to the line"),
-            (Literal("^A"), "select all the text in the cell"),
+            (("finish_cell", "leave_cell"), "done: keep the text and leave the cell"),
+            (("discard_cell",), "cancel: leave the cell without the change"),
+            (("insert_line_break",), "start a new line"),
+            (("insert_tab",), "type a tab"),
+            (("justify_text",), "justify to a width you type; the width is remembered"),
+            (("cut_selected_text", "copy_selected_text", "paste_text"), "cut, copy and paste the text"),
+            (("undo_text", "redo_text"), "undo and redo the typing"),
+            (("toggle_overwrite",), "overwrite: typing replaces the character under the caret"),
+            (("delete_char_back", "delete_char_forward"), "erase a character back, or forward"),
+            (("delete_word_back", "delete_word_forward"), "erase a word back, or forward"),
+            (("caret_left", "caret_right", "caret_up", "caret_down"), "move the caret"),
+            (("caret_home", "caret_end", "caret_page_up", "caret_page_down",
+              "caret_document_home", "caret_document_end"), "jump: line ends, a page, or the text"),
+            (("caret_word_left", "caret_word_right"), "move by a word"),
+            (("select_left", "select_right", "select_up", "select_down", "select_home",
+              "select_end", "select_page_up", "select_page_down", "select_word_left",
+              "select_word_right"), "select text: by character, word or page"),
+            (("select_all_text",), "select all the text"),
         ),
     ),
 )
@@ -164,7 +173,9 @@ def keys_for(app: SpoiderApp, actions: tuple[str, ...]) -> str:
     and `go_left` reads `←  ^B  h` with the arrow still leading. A binding whose chords
     were all refused says `none` rather than showing a key it no longer has.
     """
-    chords = action_chords(app.config.keys)
+    # both tables: an input id is as real a line in the help as a command one, and the ids are
+    # unique across the modes, so one lookup answers for either
+    chords = {**action_chords(app.config.keys), **action_chords(app.config.keys, mode="input")}
     caps: list[str] = []
     for action in actions:
         listed = chords.get(action) or []

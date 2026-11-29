@@ -25,6 +25,14 @@ from .model import MARKS, marks_of
 
 TRUE_WORDS = frozenset({"1", "true", "yes", "on"})
 
+#: The vim keymap for text being typed, written commented out like the other block. Vim's insert
+#: mode keeps a few emacs keys; the letters themselves have to type themselves, so they are absent.
+VIM_INPUT_BINDS: tuple[tuple[str, str], ...] = (
+    ("delete_char_back", "ctrl+h backspace"),
+    ("caret_left", "ctrl+b left"),
+    ("caret_right", "ctrl+f right"),
+)
+
 #: The vim keymap, written into the file commented out so switching is a matter of
 #: uncommenting a block. The arrow keys stay on the movement lines: they are not a
 #: vim or a nano convention but what every keyboard has, and dropping them would
@@ -254,7 +262,11 @@ def load_config(path: Path | None = None, known: Collection[str] | None = None) 
     return parse(text, known)
 
 
-def render_config(config: Config, key_entries: Sequence[tuple[str, str, str]]) -> str:
+def render_config(
+    config: Config,
+    key_entries: Sequence[tuple[str, str, str]],
+    input_entries: Sequence[tuple[str, str, str]] = (),
+) -> str:
     """The file as the user reads it: overrides live, everything else commented."""
     from . import __version__
 
@@ -287,8 +299,9 @@ def render_config(config: Config, key_entries: Sequence[tuple[str, str, str]]) -
         "# true or false: whether the first-run question about .spoider was answered",
         f"desktop_asked = {'true' if config.desktop_asked else 'false'}",
         "",
-        "# Chords. An action can have more than one chord: they are separated by a",
-        "# space. Uncomment a line to change it.",
+        "# Command mode: overview navigation and cell manipulation",
+        "# An action can have more than one chord: they are separated by a space.",
+        "# Uncomment a line to change it.",
     ]
     for ident, default, description in key_entries:
         lines.append("")
@@ -300,6 +313,20 @@ def render_config(config: Config, key_entries: Sequence[tuple[str, str, str]]) -
     lines.append("")
     lines.append("# --- vim binds: uncomment these to switch ---")
     lines.extend(f"# {ident} = {chords}" for ident, chords in VIM_BINDS)
+
+    lines.append("")
+    lines.append("# Input mode: applies to all places where user edits text")
+    lines.append("# The same rule: space-separated chords, and a line left commented keeps its default.")
+    for ident, default, description in input_entries:
+        lines.append("")
+        lines.append(f"# {description}")
+        if ident in config.keys:
+            lines.append(f"{ident} = {config.keys[ident]}")
+        else:
+            lines.append(f"# {ident} = {default}")
+    lines.append("")
+    lines.append("# --- vim binds for typing: uncomment these to switch ---")
+    lines.extend(f"# {ident} = {chords}" for ident, chords in VIM_INPUT_BINDS)
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -307,9 +334,10 @@ def write_config(
     config: Config,
     path: Path | None = None,
     key_entries: Sequence[tuple[str, str, str]] = (),
+    input_entries: Sequence[tuple[str, str, str]] = (),
 ) -> None:
     path = Path(path) if path is not None else default_config_path()
-    write_atomic(path, render_config(config, key_entries))
+    write_atomic(path, render_config(config, key_entries, input_entries))
 
 
 def update_config(path: Path, changes: dict[str, str]) -> None:

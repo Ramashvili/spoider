@@ -11,6 +11,7 @@ from textual import events
 
 from .chrome import FAILURE, NOTE, QUICK
 from .editing import Buffer, reflow
+from .keys import input_action
 from .layout import box_height, box_width
 from .model import MAX_CELL_CHARS
 from .text import clean_text
@@ -45,6 +46,45 @@ PUNCTUATION = {
     "space": " ",
 }
 
+
+
+#: The moves an input action makes, as the buffer method that makes it and whether it drags the
+#: selection with it: `caret_left` moves, `select_left` moves and grows the run.
+TEXT_MOVES: dict[str, tuple[str, bool]] = {
+    "caret_left": ("left", False),
+    "caret_right": ("right", False),
+    "caret_up": ("up", False),
+    "caret_down": ("down", False),
+    "caret_home": ("home", False),
+    "caret_end": ("end", False),
+    "caret_page_up": ("page_up", False),
+    "caret_page_down": ("page_down", False),
+    "caret_document_home": ("document_home", False),
+    "caret_document_end": ("document_end", False),
+    "caret_word_left": ("word_left", False),
+    "caret_word_right": ("word_right", False),
+    "select_left": ("left", True),
+    "select_right": ("right", True),
+    "select_up": ("up", True),
+    "select_down": ("down", True),
+    "select_home": ("home", True),
+    "select_end": ("end", True),
+    "select_page_up": ("page_up", True),
+    "select_page_down": ("page_down", True),
+    "select_word_left": ("word_left", True),
+    "select_word_right": ("word_right", True),
+}
+
+#: The input actions that are one buffer step rather than a move.
+TEXT_STEPS: dict[str, str] = {
+    "delete_char_back": "backspace",
+    "delete_char_forward": "delete",
+    "delete_word_back": "delete_word_before",
+    "delete_word_forward": "delete_word_after",
+    "select_all_text": "select_all",
+    "undo_text": "undo",
+    "redo_text": "redo",
+}
 
 class EditActions:
     def begin_edit(self, node_id: str, *, fresh: bool = False) -> None:
@@ -152,91 +192,68 @@ class EditActions:
     def handle_edit_key(self, key: str, character: str | None) -> bool:
         """Every keystroke while typing into a cell. Returns True if consumed.
 
-        The cell is a small text editor, so these are a text editor's keys: lines,
-        a selection dragged out with shift, word deletes, an overwrite mode, cut
-        and copy through the clipboard, and ^J to reflow the text. Enter keeps its
-        meaning here, which is to finish the cell; a line break is its own key.
+        The cell is a small text editor, so these are a text editor's keys, and which key does what
+        is `INPUT_BINDINGS`: the config's input section, not a chain of string comparisons. A key no
+        input action claims types its own character if it has one, and is swallowed otherwise, since
+        a text field that lets the map's keys through is not a text field.
         """
         if not self.editing or self._buffer is None:
             return False
         buffer = self._buffer
-        if key == "enter":
-            self.finish_edit(commit=True)
-            return True
-        if key == "tab":
-            # A cell is a text field, so Tab types a tab; making a child is what Tab
-            # does on the map, where Return already covers the same ground
-            buffer.insert("\t")
+        action = input_action(key, self.config.keys)
+        if action is None:
+            if character and character.isprintable():
+                buffer.insert(character)
+            elif key in PUNCTUATION:
+                # Some terminals send a character key by name, with no character of its own.
+                # A cell still has to be able to end a sentence.
+                buffer.insert(PUNCTUATION[key])
             self._sync_preview()
             return True
-        if key == "escape":
+        self._run_input_action(action, buffer)
+        return True
+
+    def _run_input_action(self, action: str, buffer: Buffer) -> None:
+        """Do what one input action says, on the text being edited."""
+        if action in TEXT_MOVES:
+            method, extend = TEXT_MOVES[action]
+            getattr(buffer, method)(extend=extend)
+        elif action in TEXT_STEPS:
+            getattr(buffer, TEXT_STEPS[action])()
+        elif action == "finish_cell":
+            self.finish_edit(commit=True)
+            return
+        elif action == "leave_cell":
             # esc finishes the cell the way enter does: the text is what you typed, and ^Z is
             # the way back if it was not what you meant. A new cell nobody typed into is the one
             # exception: there is nothing to keep, so it goes as it always did.
             typed = (buffer.text or "").strip()
             self.finish_edit(commit=bool(typed) or not self._edit_fresh)
-            return True
-        if key == "ctrl+c":
+            return
+        elif action == "discard_cell":
             self.finish_edit(commit=False)
-            return True
-
-        base = key.removeprefix("shift+")
-        extend = base != key
-        moves = {
-            "left": buffer.left,
-            "right": buffer.right,
-            "up": buffer.up,
-            "down": buffer.down,
-            "home": buffer.home,
-            "end": buffer.end,
-            "ctrl+e": buffer.end,
-            "ctrl+home": buffer.document_home,
-            "ctrl+end": buffer.document_end,
-            "pageup": buffer.page_up,
-            "pagedown": buffer.page_down,
-            "ctrl+left": buffer.word_left,
-            "ctrl+right": buffer.word_right,
-        }
-        if base in moves:
-            moves[base](extend=extend)
-        elif key == "shift+enter":
+            return
+        elif action == "insert_line_break":
             buffer.insert("\n")
-        elif key == "backspace":
-            buffer.backspace()
-        elif key == "delete":
-            buffer.delete()
-        elif key in ("alt+backspace", "ctrl+w"):
-            buffer.delete_word_before()
-        elif key in ("alt+d", "alt+delete"):
-            buffer.delete_word_after()
-        elif self._action_for(key) == "select_all":
-            buffer.select_all()
-        elif key == "insert":
+        elif action == "insert_tab":
+            # A cell is a text field, so Tab types a tab; making a child is what Tab does on the
+            # map, where Return already covers the same ground
+            buffer.insert("\t")
+        elif action == "toggle_overwrite":
             buffer.overwrite = not buffer.overwrite
-        elif self._action_for(key) == "cut":
+        elif action == "cut_selected_text":
             self._cut_or_copy(cut=True)
-        elif self._action_for(key) == "copy":
+        elif action == "copy_selected_text":
             self._cut_or_copy(cut=False)
-        elif self._action_for(key) == "paste":
+        elif action == "paste_text":
             if not self._text_clip:
-                # a key that would do nothing says it did nothing: silence reads as a lost key
                 self.notify("nothing to paste", severity="warning", timeout=NOTE)
             else:
                 self._insert_and_warn(buffer, self._text_clip)
-        elif self._action_for(key) == "justify":
+        elif action == "justify_text":
             self.action_justify()
-        elif self._action_for(key) == "undo":
-            buffer.undo()
-        elif self._action_for(key) == "redo":
-            buffer.redo()
-        elif character and character.isprintable():
-            buffer.insert(character)
-        elif key in PUNCTUATION:
-            # Some terminals send a character key by name, with no character of its own.
-            # A cell still has to be able to end a sentence.
-            buffer.insert(PUNCTUATION[key])
         self._sync_preview()
-        return True
+
     def action_copy(self) -> None:
         """M-6 — copy text: the selection while typing, else the selected cell's."""
         if self.editing:

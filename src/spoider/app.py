@@ -57,6 +57,7 @@ from .formats import EXPORT_FORMATS, TEXT_FORMATS
 from .history import CellSteps, Step
 from .keys import (
     BINDINGS,
+    TABLES,
     action_chords,
     build_binding_keymap,
     build_keymap,
@@ -246,7 +247,12 @@ def from_archive() -> bool:
     return isinstance(getattr(module, "__loader__", None), zipimporter)
 
 
-def ask_desktop(config: Config, config_path: Path, key_entries: list[tuple[str, str, str]]) -> bool:
+def ask_desktop(
+    config: Config,
+    config_path: Path,
+    key_entries: list[tuple[str, str, str]],
+    input_entries: list[tuple[str, str, str]] | None = None,
+) -> bool:
     """Ask, before the screen exists, whether to register .spoider with the desktop.
 
     Nothing is written to a terminal that is not one: a program launching a map gets no
@@ -262,7 +268,7 @@ def ask_desktop(config: Config, config_path: Path, key_entries: list[tuple[str, 
     except EOFError:
         return False
     if not config_path.exists():
-        write_config(config, config_path, key_entries)
+        write_config(config, config_path, key_entries, input_entries or ())
     if reply.strip().lower() in ("y", "yes"):
         install_desktop()
     update_config(config_path, {"desktop_asked": "true"})
@@ -457,7 +463,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         # A config is the reader's file: written once when it is missing, then only ever
         # edited line by line. Deleting it brings the commented template back.
         self._save_config()
-        self.set_keymap(build_binding_keymap(self.config.keys))
+        self._apply_keymap()
         self._report_clashes()
         if self.load_error is not None:
             # the file is not a map: there is nothing to edit, so there is no canvas,
@@ -791,23 +797,33 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         """binding id -> chord(s) in force: the defaults with the config on top."""
         return build_keymap(self.config.keys)
 
+    def _apply_keymap(self) -> None:
+        """Put the command chords on Textual's bindings, and keep the input ones for the buffer.
+
+        Two tables, one config: the ids are unique across the modes, so one flat file names both and
+        this is the only place either is built.
+        """
+        self.set_keymap(build_binding_keymap(self.config.keys))
+        self.input_keymap = build_keymap(self.config.keys, mode="input")
+
     @staticmethod
     def _binding_ids() -> set[str]:
-        """Every id the config file may name: the chords this build can bind."""
-        return {binding.id for binding in BINDINGS if binding.id}
+        """Every id the config file may name: the chords this build can bind, in both modes."""
+        return {binding.id for table in TABLES.values() for binding in table if binding.id}
 
-    def _key_entries(self) -> list[tuple[str, str, str]]:
+    def _key_entries(self, mode: str = "command") -> list[tuple[str, str, str]]:
         """(id, every chord that action answers to, what it does), one line each.
 
         Aliases share their action's line: two entries saying the same thing would
-        be two places to keep in step.
+        be two places to keep in step. `mode` picks the table, so the config can be written as the
+        two sections it is read as.
         """
         from .screens import describe_action
 
-        chords = action_chords()
+        chords = action_chords(mode=mode)
         entries: list[tuple[str, str, str]] = []
         seen: set[str] = set()
-        for binding in BINDINGS:
+        for binding in TABLES[mode]:
             if not binding.id or binding.action in seen:
                 continue
             seen.add(binding.action)
@@ -848,7 +864,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         """
         self.config = load_config(self.config_path, self._binding_ids())
         set_tab_width(self.config.tab_width)  # a new tab stop redraws the map
-        self.set_keymap(build_binding_keymap(self.config.keys))  # new chords at once
+        self._apply_keymap()  # new chords at once
         complained = self._report_clashes()
         # hide_footer is a decision _sync_footer makes about the bar's box, so a reload
         # that skips it leaves the bar standing until the next mode change
@@ -878,7 +894,12 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         """Write the template where the file is missing; an existing one is the reader's."""
         try:
             if not self.config_path.exists():
-                write_config(self.config, self.config_path, self._key_entries())
+                write_config(
+                    self.config,
+                    self.config_path,
+                    self._key_entries(),
+                    self._key_entries("input"),
+                )
         except OSError as exc:
             self.notify(f"could not write config: {exc}", severity="error", timeout=FAILURE)
 
@@ -1527,8 +1548,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             footer.mode = "custom"
             footer.custom = prompt_chunks(
                 "save" if mode == "marks" else mode,
-                self.keymap.get("undo", ""),
-                self.keymap.get("redo", ""),
+                self.input_keymap.get("undo_text", ""),
+                self.input_keymap.get("redo_text", ""),
             )
         elif mode == "ask":
             footer.mode = "custom"
@@ -1932,7 +1953,7 @@ def main(argv: list[str] | None = None) -> None:
         # on stderr and leave with a code it can test
         print(f"spoider: {exc}", file=sys.stderr)
         raise SystemExit(2) from None
-    ask_desktop(app.config, app.config_path, app._key_entries())
+    ask_desktop(app.config, app.config_path, app._key_entries(), app._key_entries("input"))
     app.run(mouse=False)
     if app.load_error is not None:
         # a program that launched this map gets a code it can test, as with a bad --id
