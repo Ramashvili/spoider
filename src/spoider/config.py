@@ -208,8 +208,30 @@ def render_config(
     key_entries: Sequence[tuple[str, str, str]],
     input_entries: Sequence[tuple[str, str, str]] = (),
 ) -> str:
-    """The file as the user reads it: overrides live, everything else commented."""
+    """The file as the user reads it: overrides live, everything else commented.
+
+    Ordered by how often a reader reaches for it, with one comment over each run of lines that
+    answer the same question. A note above a single line is kept only where it says something the
+    group heading cannot, which for the keys is nothing: the help screen describes every one.
+    """
     from . import __version__
+
+    def yes(value: bool) -> str:
+        return "true" if value else "false"
+
+    def key_lines(entries: Sequence[tuple[str, str, str]]) -> list[str]:
+        lines: list[str] = []
+        shown = ""
+        for ident, default, group in entries:
+            if group != shown:
+                lines.append("")
+                lines.append(f"# {group}")
+                shown = group
+            if ident in config.keys:
+                lines.append(f"{ident} = {config.keys[ident]}")
+            else:
+                lines.append(f"# {ident} = {default}")
+        return lines
 
     lines = [
         "# spoider — editor settings",
@@ -217,53 +239,53 @@ def render_config(
         "# One setting per line. Text after # is a comment, so a line that starts",
         "# with # is doing nothing.",
         "",
-        "# the version of spoider that wrote this file; do not edit, a migration reads it",
-        "# to tell what these settings meant",
-        f"created_by = {config.created_by or __version__}",
+        "# how it saves",
         "",
         "# true or false: save after every edit, and when quitting",
-        f"autosave = {'true' if config.autosave else 'false'}",
-        "# the marks a new map starts with, in order: up to 64 of them, each up to 16",
-        "# characters long, separated by spaces; a saved map keeps its own, which set_marks",
-        "# (^W by default) sets in the editor",
-        "marks_default = " + " ".join(config.marks_default),
-        "# the column width ^J wraps to by default; a whole number, 10 to 400",
-        f"justify_width_default = {config.justify_width_default}",
+        f"autosave = {yes(config.autosave)}",
+        "# true or false: follow the file when another instance or another program writes it,",
+        "# merging what both sides changed and writing the result back; this also turns autosave on",
+        f"hot_reload = {yes(config.hot_reload)}",
+        "",
+        "# how it looks",
+        "",
+        "# true or false: hide the bar of keys along the bottom",
+        f"hide_footer = {yes(config.hide_footer)}",
+        "# true or false: blink the caret once it has sat still in a cell for a moment",
+        f"blink_cursor = {yes(config.blink_cursor)}",
+        "",
+        "# how text behaves",
+        "",
         "# how wide a tab is drawn in a cell: the next stop of this many cells; 1 to 16",
         f"tab_width = {config.tab_width}",
         "# how far PgUp and PgDn move inside a cell; a whole number, 1 to 200",
         f"page_lines = {config.page_lines}",
-        "# true or false: hide the bar of keys along the bottom",
-        f"hide_footer = {'true' if config.hide_footer else 'false'}",
-        "# true or false: blink the caret once it has sat still in a cell for a moment",
-        f"blink_cursor = {'true' if config.blink_cursor else 'false'}",
-        "# true or false: follow the file when another instance or another program writes it,",
-        "# merging what both sides changed and writing the result back; this also turns autosave on",
-        f"hot_reload = {'true' if config.hot_reload else 'false'}",
+        "# the column width ^J wraps to by default; a whole number, 10 to 400",
+        f"justify_width_default = {config.justify_width_default}",
+        "",
+        "# the marks",
+        "",
+        "# up to 64 of them, each up to 16 characters long, separated by spaces; a saved map",
+        "# keeps its own, which set_marks (^W by default) sets in the editor",
+        "marks_default = " + " ".join(config.marks_default),
+        "",
+        "# bookkeeping",
+        "",
+        "# the version of spoider that wrote this file; do not edit, a migration reads it",
+        "# to tell what these settings meant",
+        f"created_by = {config.created_by or __version__}",
         "# true or false: whether the first-run question about .spoider was answered",
-        f"desktop_asked = {'true' if config.desktop_asked else 'false'}",
+        f"desktop_asked = {yes(config.desktop_asked)}",
         "",
         "# Command mode: overview navigation and cell manipulation",
         "# An action can have more than one chord: they are separated by a space.",
         "# Uncomment a line to change it.",
     ]
-    for ident, default, description in key_entries:
-        lines.append("")
-        lines.append(f"# {description}")
-        if ident in config.keys:
-            lines.append(f"{ident} = {config.keys[ident]}")
-        else:
-            lines.append(f"# {ident} = {default}")
+    lines += key_lines(key_entries)
     lines.append("")
     lines.append("# Input mode: applies to all places where user edits text")
     lines.append("# The same rule: space-separated chords, and a line left commented keeps its default.")
-    for ident, default, description in input_entries:
-        lines.append("")
-        lines.append(f"# {description}")
-        if ident in config.keys:
-            lines.append(f"{ident} = {config.keys[ident]}")
-        else:
-            lines.append(f"# {ident} = {default}")
+    lines += key_lines(input_entries)
     return "\n".join(lines).rstrip() + "\n"
 
 
