@@ -44,8 +44,12 @@ from .chrome import (
 )
 from .config import (
     Config,
+    Migration,
+    config_entries,
+    config_sections,
     default_config_path,
     load_config,
+    migrate,
     update_config,
     write_config,
 )
@@ -58,11 +62,9 @@ from .formats import EXPORT_FORMATS, TEXT_FORMATS
 from .history import CellSteps, Step
 from .keys import (
     BINDINGS,
-    GROUPS,
     TABLES,
     build_binding_keymap,
     build_keymap,
-    chords_by_id,
     resolve,
 )
 from .layout import Layout, label
@@ -228,29 +230,6 @@ def binding_ids() -> set[str]:
     return {binding.id for table in TABLES.values() for binding in table if binding.id}
 
 
-def config_entries(config: Config, mode: str = "command") -> list[tuple[str, str, str]]:
-    """(id, every chord it answers to, the words that group it), in the order the file reads.
-
-    `mode` picks the table. The third element is the sentence shared by neighbouring lines, so the
-    file says once what a run of lines is for: forty-three separate sentences is a wall, and most of
-    them only repeated the label. The order is `keys.GROUPS`, most used first.
-    """
-    chords = chords_by_id(config.keys, mode=mode)
-    entries: list[tuple[str, str, str]] = []
-    for group, members in GROUPS[mode]:
-        for ident in members:
-            listed = chords.get(ident) or []
-            if not listed:
-                continue  # refused by a collision, so it has no chord to offer
-            entries.append((ident, " ".join(listed), group))
-    return entries
-
-
-def config_sections(config: Config) -> dict[str, list[tuple[str, str, str]]]:
-    """The three sections of the file, in the order it reads them."""
-    return {mode: config_entries(config, mode) for mode in ("shared", "command", "input")}
-
-
 def settings_file(
     config: Config,
     config_path: Path,
@@ -290,7 +269,7 @@ def from_archive() -> bool:
     return isinstance(getattr(module, "__loader__", None), zipimporter)
 
 
-def ask_desktop(config: Config, config_path: Path) -> bool:
+def ask_desktop(config: Config, config_path: Path, *, replace_asked: bool = True) -> bool:
     """Ask, before the screen exists, whether to register .spoider with the desktop.
 
     The settings file comes first and is settled before the question: it is written whether the
@@ -304,7 +283,7 @@ def ask_desktop(config: Config, config_path: Path) -> bool:
     """
     if config.desktop_asked or not sys.stdin.isatty() or not desktop_available() or from_archive():
         return False
-    settings_file(config, config_path, replace_asked=True)
+    settings_file(config, config_path, replace_asked=replace_asked)
     # the word says which answer is being given: nothing there is an install, anything there is a
     # reinstall over what the machine already has
     lines, any_present = desktop_plan()
@@ -353,11 +332,13 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         *,
         demo: bool = False,
         config_path: Path | None = None,
+        migration: Migration | None = None,
         position: str | None = None,
         cell_id: str | None = None,
     ) -> None:
         super().__init__()
         self.config_path = Path(config_path) if config_path is not None else default_config_path()
+        self.migration = migration
         self.config: Config = load_config(self.config_path, self._binding_ids())
         set_tab_width(self.config.tab_width)
         self.theme = "textual-ansi"
@@ -508,6 +489,14 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         # A config is the reader's file: written once when it is missing, then only ever
         # edited line by line. Deleting it brings the commented template back.
         self._save_config()
+        if self.migration is not None:
+            # said here as well as on the command line: the command line's line is gone once the
+            # screen takes the terminal, and a file rewritten under the reader should not be silent.
+            # After the first refresh, because a notification posted while the screen is still
+            # being built is cleared before anyone can read it.
+            self.call_after_refresh(
+                self.notify, self.migration.said(), timeout=NOTE
+            )
         self._apply_keymap()
         self._report_clashes()
         if self.load_error is not None:
@@ -1966,14 +1955,22 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(2) from None
         print(f"wrote {written} ({caption})")
         raise SystemExit(0)
+    # before the editor reads it: a file from an older build is brought to this one's shape, and
+    # says so, while the terminal is still a terminal
+    migration = migrate()
+    if migration is not None:
+        print(f"spoider: {migration.said()}: {default_config_path()}")
     try:
-        app = SpoiderApp(path, demo=args.demo, position=args.position, cell_id=args.cell_id)
+        app = SpoiderApp(
+            path, demo=args.demo, position=args.position, cell_id=args.cell_id, migration=migration
+        )
     except UnknownCell as exc:
         # a program that launched this map asked for a cell that is not there; say so
         # on stderr and leave with a code it can test
         print(f"spoider: {exc}", file=sys.stderr)
         raise SystemExit(2) from None
-    ask_desktop(app.config, app.config_path)
+    # a file this run has just rewritten is not one to ask about replacing
+    ask_desktop(app.config, app.config_path, replace_asked=migration is None)
     app.run(mouse=False)
     if app.load_error is not None:
         # a program that launched this map gets a code it can test, as with a bad --id

@@ -197,6 +197,125 @@ def load_config(path: Path | None = None, known: Collection[str] | None = None) 
     return parse(text, known)
 
 
+#: Settings that changed their name, oldest first: a line under an old name is carried to the
+#: current one when the file is migrated. `justify` was a *setting* before ^J became a key, so a
+#: number there is a width, not a chord, and `justify_width` was the name between the two.
+RENAMED_SETTINGS: tuple[tuple[str, str], ...] = (
+    ("justify", "justify_width_default"),
+    ("justify_width", "justify_width_default"),
+)
+
+
+@dataclass(frozen=True)
+class Migration:
+    """What a rewrite of the settings file changed: the version it carried, and the one it got."""
+
+    was: str
+    now: str
+
+    def said(self) -> str:
+        """The sentence the command line prints, and the one the editor says after it starts."""
+        return f"settings migrated from {self.was or 'an older build'} to {self.now}"
+
+
+def version_key(text: str) -> tuple[int, ...]:
+    """`0.6.1+8be4af7` and `0.6.1` compare alike; anything unreadable sorts below every release.
+
+    Only the numbers up to the first thing that is not one: a build's suffix names a commit, not an
+    order of releases.
+    """
+    numbers: list[int] = []
+    for part in text.split("+")[0].split("."):
+        if not part.isdigit():
+            break
+        numbers.append(int(part))
+    return tuple(numbers)
+
+
+def config_entries(config: Config, mode: str = "command") -> list[tuple[str, str, str]]:
+    """(id, every chord it answers to, the words that group it), in the order the file reads.
+
+    `mode` picks the table. The third element is the sentence shared by neighbouring lines, so the
+    file says once what a run of lines is for: forty-three separate sentences is a wall, and most of
+    them only repeated the label. The order is `keys.GROUPS`, most used first.
+    """
+    from .keys import GROUPS, chords_by_id
+
+    chords = chords_by_id(config.keys, mode=mode)
+    entries: list[tuple[str, str, str]] = []
+    for group, members in GROUPS[mode]:
+        for ident in members:
+            listed = chords.get(ident) or []
+            if not listed:
+                continue  # refused by a collision, so it has no chord to offer
+            entries.append((ident, " ".join(listed), group))
+    return entries
+
+
+def config_sections(config: Config) -> dict[str, list[tuple[str, str, str]]]:
+    """The three sections of the file, in the order it reads them."""
+    return {mode: config_entries(config, mode) for mode in ("shared", "command", "input")}
+
+
+def _carry_old_settings(path: Path, config: Config) -> None:
+    """A line under a name a setting used to have is read as the setting it became.
+
+    Only a number is taken: `justify = ctrl+g` is a chord for the key that now carries the name, and
+    guessing a width from it would be inventing a setting nobody wrote.
+    """
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return
+    named = {
+        _without_comment(line).partition("=")[0].strip() for line in text.splitlines()
+    }
+    for old, new in RENAMED_SETTINGS:
+        if new in named or old not in named:
+            continue
+        for line in text.splitlines():
+            name, _, value = _without_comment(line).partition("=")
+            if name.strip() != old:
+                continue
+            try:
+                number = int(value.strip())
+            except ValueError:
+                continue
+            if new == "justify_width_default":
+                config.justify_width_default = max(10, min(number, 400))
+            return
+
+
+def migrate(
+    path: Path | None = None, known: Collection[str] | None = None
+) -> Migration | None:
+    """Rewrite an older settings file in the shape this build writes, or leave it alone.
+
+    A file is migrated when the version in it is older than this build, or when it carries none: a
+    file written by hand is as old as it gets. A file from a *newer* build is left untouched, because
+    this build cannot tell what its lines meant. The rewrite is the ordinary template with the
+    reader's live lines carried into it, an old setting name moved to the current one, and
+    `created_by` stamped with this build. A line nothing recognises is dropped, which is what it was
+    doing all along.
+    """
+    from . import __version__
+
+    path = Path(path) if path is not None else default_config_path()
+    if not path.exists():
+        return None
+    config = load_config(path, known)
+    if config.unreadable is not None:
+        return None
+    if config.created_by and version_key(config.created_by) >= version_key(__version__):
+        return None
+
+    was = config.created_by
+    _carry_old_settings(path, config)
+    config.created_by = __version__
+    write_config(config, path)
+    return Migration(was=was, now=__version__)
+
+
 def render_config(
     config: Config,
     entries: Mapping[str, Sequence[tuple[str, str, str]]],
@@ -289,7 +408,7 @@ def write_config(
     entries: Mapping[str, Sequence[tuple[str, str, str]]] | None = None,
 ) -> None:
     path = Path(path) if path is not None else default_config_path()
-    write_atomic(path, render_config(config, entries or {}))
+    write_atomic(path, render_config(config, entries if entries is not None else config_sections(config)))
 
 
 def update_config(path: Path, changes: dict[str, str]) -> None:

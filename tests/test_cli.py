@@ -22,6 +22,7 @@ def _run(monkeypatch, argv: list[str]) -> dict:
             demo: bool = False,
             position: str | None = None,
             cell_id: str | None = None,
+            migration: object = None,
         ) -> None:
             seen["path"] = path
             seen["demo"] = demo
@@ -289,7 +290,13 @@ def test_a_config_that_holds_the_answer_is_not_asked(monkeypatch, tmp_path: Path
     config.write_text("desktop_asked = true\n", encoding="utf-8")
     seen = _launch(monkeypatch, tmp_path, [])
     assert seen["installed"] == 0
-    assert config.read_text(encoding="utf-8") == "desktop_asked = true\n"
+    # a file with no version in it is as old as it gets, so it is rewritten in this build's shape
+    # once; the answer it carries survives the rewrite, and the next start leaves it alone
+    text = config.read_text(encoding="utf-8")
+    assert "desktop_asked = true" in text
+    assert "created_by = " in text
+    _launch(monkeypatch, tmp_path, [])
+    assert config.read_text(encoding="utf-8") == text
 
 
 def test_deleting_the_config_brings_the_question_back(monkeypatch, tmp_path: Path):

@@ -8691,3 +8691,148 @@ def test_a_line_answers_to_the_group_above_it(tmp_path: Path):
     for group, members in GROUPS["command"]:
         inside = [line for line in blocks[group] if line.startswith("# ")]
         assert len(inside) == len(members), (group, inside)
+
+
+# -- migrating a settings file from an older build -------------------------
+
+
+def app_binding_ids() -> set[str]:
+    """The ids a config may name, as the app reads them: both modes and the shared ones."""
+    from spoider.app import binding_ids
+
+    return binding_ids()
+
+
+def test_an_older_settings_file_is_rewritten_in_this_builds_shape(tmp_path: Path):
+    """The live lines survive, the old setting name moves, and the shape is the one we write now."""
+    from spoider import __version__
+    from spoider.config import default_config_path, load_config, migrate
+
+    path = tmp_path / "spoider" / "spoider.conf"
+    path.parent.mkdir(parents=True)
+    path.write_text(
+        "# my settings, hand written\n"
+        "created_by = 0.4.13\n"
+        "\n"
+        "autosave = true\n"
+        "justify = 24\n"
+        "tab_width = 2\n"
+        "hide_footer = true\n"
+        "\n"
+        "# my own chord\n"
+        "go_up = w up\n"
+        "\n"
+        "# a line from a version nobody remembers\n"
+        "left = left\n",
+        encoding="utf-8",
+    )
+
+    migration = migrate(path, app_binding_ids())
+
+    assert migration is not None
+    assert migration.was == "0.4.13" and migration.now == __version__
+    text = path.read_text()
+    assert "created_by = " + __version__ in text
+    assert "justify_width_default = 24" in text, "the old setting name moved"
+    assert "justify = 24" not in text
+    assert "autosave = true" in text and "tab_width = 2" in text and "hide_footer = true" in text
+    assert "go_up = w up" in text, "a chord the reader chose is carried live"
+    assert "\nleft = left\n" not in text, "a line nothing knows is dropped, as it was already"
+    assert text.index("# shared by both modes") < text.index("# Command mode")
+
+    again = load_config(path)
+    assert again.autosave is True and again.tab_width == 2 and again.justify_width_default == 24
+    assert again.keys["go_up"] == "w up"
+    assert default_config_path()  # the path the app would use is the one this test wrote
+
+
+def test_a_file_from_this_build_or_a_newer_one_is_left_alone(tmp_path: Path):
+    from spoider import __version__
+    from spoider.config import migrate
+
+    current = tmp_path / "current.conf"
+    current.write_text(f"created_by = {__version__}\nautosave = true\n", encoding="utf-8")
+    before = current.read_bytes()
+    assert migrate(current, app_binding_ids()) is None
+    assert current.read_bytes() == before
+
+    newer = tmp_path / "newer.conf"
+    newer.write_text("created_by = 99.0.1\nautosave = true\n", encoding="utf-8")
+    before = newer.read_bytes()
+    assert migrate(newer, app_binding_ids()) is None, "a build cannot guess a newer file"
+    assert newer.read_bytes() == before
+
+
+def test_a_missing_settings_file_is_not_a_migration(tmp_path: Path):
+    from spoider.config import migrate
+
+    assert migrate(tmp_path / "nowhere.conf", app_binding_ids()) is None
+    assert not (tmp_path / "nowhere.conf").exists(), "nothing invented on the way past"
+
+
+def test_a_chord_under_an_old_setting_name_is_not_read_as_a_width(tmp_path: Path):
+    """`justify = ctrl+g` is the key that carries that name now, not a width in disguise."""
+    from spoider.config import migrate
+
+    path = tmp_path / "c.conf"
+    path.write_text("created_by = 0.4.13\njustify = ctrl+g\n", encoding="utf-8")
+
+    assert migrate(path, app_binding_ids()) is not None
+    text = path.read_text()
+    assert "justify = ctrl+g" in text, "the chord is carried as the shared key it now means"
+    assert "justify_width_default = 12" not in text
+
+
+def test_the_command_line_says_the_settings_were_migrated(tmp_path: Path, monkeypatch, capsys):
+    """The line is printed before the screen takes the terminal, so it can be read."""
+    from spoider import app as module
+    from spoider.config import Migration
+
+    seen: dict[str, object] = {}
+
+    class Stub:
+        config = object()
+        config_path = tmp_path / "c.conf"
+        load_error = None
+
+        def __init__(self, *args, **kwargs) -> None:
+            seen.update(kwargs)
+
+        def _key_entries(self, mode: str = "command"):
+            return []
+
+        def run(self, **kwargs) -> None:
+            seen["ran"] = True
+
+    monkeypatch.setattr(module, "migrate", lambda: Migration(was="0.4.13", now="9.9.9"))
+    monkeypatch.setattr(module, "SpoiderApp", Stub)
+    monkeypatch.setattr(module, "ask_desktop", lambda *a, **k: None)
+
+    module.main([str(tmp_path / "map.spoider")])
+
+    out = capsys.readouterr().out
+    assert "settings migrated from 0.4.13 to 9.9.9" in out
+    assert seen.get("migration") is not None, "the editor is told as well"
+    assert seen.get("ran") is True
+
+
+async def test_the_editor_says_the_settings_were_migrated(tmp_path: Path):
+    """The command line's line is gone once the screen takes the terminal, so the app says it too."""
+    from spoider.config import Migration
+
+    app = SpoiderApp(
+        tmp_path / "map.json",
+        demo=False,
+        config_path=tmp_path / "c.conf",
+        migration=Migration(was="0.4.13", now="9.9.9"),
+    )
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        assert _notice(app).message == "settings migrated from 0.4.13 to 9.9.9"
+
+
+async def test_an_ordinary_start_says_nothing_about_migration(tmp_path: Path):
+    app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=tmp_path / "c.conf")
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        assert "migrated" not in _notice(app).message
