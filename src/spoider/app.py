@@ -50,6 +50,7 @@ from .config import (
     write_config,
 )
 from .desktop import desktop_available, install_desktop
+from .desktop import planned as desktop_planned
 from .drawers import AskBar, ErrorBar, NoticeBar, PanelBar, PromptBar
 from .editing import MAX_UNDO, Buffer
 from .files import SUFFIX
@@ -228,11 +229,7 @@ def desktop_notes(config_path: Path) -> tuple[str, ...]:
         "spoider wrote its settings to",
         f"  {config_path}",
         "",
-        "Your system can also learn to recognise that a .spoider file should always open in spoider.",
-        "That needs two files created:",
-        "",
-        "  ~/.local/share/mime/packages/x-spoider.xml",
-        "  ~/.local/share/applications/spoider.desktop",
+        *desktop_planned(),
     )
 
 
@@ -1892,6 +1889,8 @@ def main(argv: list[str] | None = None) -> None:
     if args.export and args.output is None and args.export not in TEXT_FORMATS:
         parser.error(f"{args.export} is a picture: name the file with -o/--output")
     if args.install_desktop:
+        # say what will be created before creating it: an icon in seven sizes is part of the answer
+        print("\n".join(desktop_planned()))
         raise SystemExit(install_desktop())
     path = Path(args.path).expanduser() if args.path else None
     if args.export:
