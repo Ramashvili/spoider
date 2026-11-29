@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from spoider.app import config_sections
 from spoider.keys import action_chords
 
 README = Path(__file__).resolve().parents[1] / "README.md"
@@ -91,11 +92,9 @@ def test_the_readme_key_table_still_covers_the_common_actions() -> None:
 
 def test_the_example_config_is_the_template(tmp_path: Path):
     """The example a reader looks at must be what this build writes, key for key."""
-    from spoider.app import SpoiderApp
     from spoider.config import Config, render_config
 
-    app = SpoiderApp(None, config_path=tmp_path / "c.conf", demo=False)
-    expected = render_config(Config(), app._key_entries(), app._key_entries("input"))
+    expected = render_config(Config(), config_sections(Config()))
     example = Path(__file__).resolve().parent.parent / "examples" / "spoider.conf"
 
     def without_the_version(text: str) -> list[str]:

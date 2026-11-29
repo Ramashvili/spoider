@@ -81,9 +81,10 @@ TEXT_STEPS: dict[str, str] = {
     "delete_char_forward": "delete",
     "delete_word_back": "delete_word_before",
     "delete_word_forward": "delete_word_after",
-    "select_all_text": "select_all",
-    "undo_text": "undo",
-    "redo_text": "redo",
+    # the shared seven: the same ids the map answers
+    "select_all": "select_all",
+    "undo": "undo",
+    "redo": "redo",
 }
 
 class EditActions:
@@ -245,17 +246,17 @@ class EditActions:
             buffer.insert("\t")
         elif action == "toggle_overwrite":
             buffer.overwrite = not buffer.overwrite
-        elif action == "cut_selected_text":
+        elif action == "cut":
             self._cut_or_copy(cut=True)
-        elif action == "copy_selected_text":
+        elif action == "copy":
             self._cut_or_copy(cut=False)
-        elif action == "paste_text":
+        elif action == "paste":
             if not self._text_clip:
                 # a key that would do nothing says it did nothing: silence reads as a lost key
                 self.notify("nothing to paste", severity="warning", timeout=NOTE)
             else:
                 self._insert_and_warn(buffer, self._text_clip)
-        elif action == "justify_text":
+        elif action == "justify":
             self.action_justify()
         self._sync_preview()
 

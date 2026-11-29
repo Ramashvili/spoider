@@ -16,7 +16,7 @@ marks_default = ⭐ 💡 ❓ ⚠️ ✅ 📌 ⌛ 🤡
 from __future__ import annotations
 
 import os
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -205,8 +205,7 @@ def load_config(path: Path | None = None, known: Collection[str] | None = None) 
 
 def render_config(
     config: Config,
-    key_entries: Sequence[tuple[str, str, str]],
-    input_entries: Sequence[tuple[str, str, str]] = (),
+    entries: Mapping[str, Sequence[tuple[str, str, str]]],
 ) -> str:
     """The file as the user reads it: overrides live, everything else commented.
 
@@ -276,27 +275,30 @@ def render_config(
         f"created_by = {config.created_by or __version__}",
         "# true or false: whether the first-run question about .spoider was answered",
         f"desktop_asked = {yes(config.desktop_asked)}",
-        "",
-        "# Command mode: overview navigation and cell manipulation",
-        "# An action can have more than one chord: they are separated by a space.",
-        "# Uncomment a line to change it.",
     ]
-    lines += key_lines(key_entries)
+    # the shared seven first: one key, and the file says once that it belongs to both modes
+    lines += key_lines(entries.get("shared", ()))
+
+    lines.append("")
+    lines.append("# Command mode: overview navigation and cell manipulation")
+    lines.append("# An action can have more than one chord: they are separated by a space.")
+    lines.append("# Uncomment a line to change it.")
+    lines += key_lines(entries.get("command", ()))
+
     lines.append("")
     lines.append("# Input mode: applies to all places where user edits text")
     lines.append("# The same rule: space-separated chords, and a line left commented keeps its default.")
-    lines += key_lines(input_entries)
+    lines += key_lines(entries.get("input", ()))
     return "\n".join(lines).rstrip() + "\n"
 
 
 def write_config(
     config: Config,
     path: Path | None = None,
-    key_entries: Sequence[tuple[str, str, str]] = (),
-    input_entries: Sequence[tuple[str, str, str]] = (),
+    entries: Mapping[str, Sequence[tuple[str, str, str]]] | None = None,
 ) -> None:
     path = Path(path) if path is not None else default_config_path()
-    write_atomic(path, render_config(config, key_entries, input_entries))
+    write_atomic(path, render_config(config, entries or {}))
 
 
 def update_config(path: Path, changes: dict[str, str]) -> None:
