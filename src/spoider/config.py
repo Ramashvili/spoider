@@ -16,7 +16,7 @@ marks_default = ⭐ 💡 ❓ ⚠️ ✅ 📌 ⌛ 🤡
 from __future__ import annotations
 
 import os
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -212,6 +212,11 @@ RENAMED_SETTINGS: tuple[tuple[str, str], ...] = (
 )
 
 
+def carry_renamed_settings(config: Config, path: Path) -> None:
+    """0.7.0: an old setting name is carried to the one it became, before the file is rewritten."""
+    _carry_old_settings(path, config)
+
+
 @dataclass(frozen=True)
 class Migration:
     """What a rewrite of the settings file changed: the version it carried, and the one it got."""
@@ -222,6 +227,32 @@ class Migration:
     def said(self) -> str:
         """The sentence the command line prints, and the one the editor says after it starts."""
         return f"settings migrated from {self.was or 'an older build'} to {self.now}"
+
+
+#: The versions at which the *file* changed shape, oldest first: a version, a line on what changed,
+#: and the step that carries a file written before it across.
+#:
+#: Add an entry only when an old file would otherwise come out wrong: a setting or a binding renamed
+#: or removed, or a new layout. Adding a key or a setting is not a shape change (an old file reads
+#: the default, and the line appears the next time the file is written), so it adds nothing here:
+#: a file is rewritten when it must be, not once per release.
+MIGRATIONS: tuple[tuple[str, str, Callable[[Config, Path], None]], ...] = (
+    (
+        "0.7.0",
+        "the file is ordered and grouped, and the seven shared keys lead it",
+        carry_renamed_settings,
+    ),
+)
+
+
+def due_steps(created_by: str) -> tuple[tuple[str, str, Callable[[Config, Path], None]], ...]:
+    """The steps a file written by `created_by` still needs, oldest first.
+
+    `created_by` is the version, so a file at a version already covered is left exactly as it is, and
+    a file from a build newer than every step is left alone too: this build cannot know what it meant.
+    """
+    was = version_key(created_by)
+    return tuple(step for step in MIGRATIONS if was < version_key(step[0]))
 
 
 def version_key(text: str) -> tuple[int, ...]:
@@ -295,14 +326,14 @@ def _carry_old_settings(path: Path, config: Config) -> None:
 def migrate(
     path: Path | None = None, known: Collection[str] | None = None
 ) -> Migration | None:
-    """Rewrite an older settings file in the shape this build writes, or leave it alone.
+    """Bring a settings file through the shape changes it predates, or leave it alone.
 
-    A file is migrated when the version in it is older than this build, or when it carries none: a
-    file written by hand is as old as it gets. A file from a *newer* build is left untouched, because
-    this build cannot tell what its lines meant. The rewrite is the ordinary template with the
-    reader's live lines carried into it, an old setting name moved to the current one, and
-    `created_by` stamped with this build. A line nothing recognises is dropped, which is what it was
-    doing all along.
+    Which changes it needs is `MIGRATIONS`, and `created_by` is the version that answers: a file at a
+    version already covered by every step is not opened for writing, and neither is one from a build
+    newer than every step. A file with no version at all is as old as it gets, so it goes through
+    them all. The steps run oldest first, and the file is written once at the end as the current
+    template with the reader's live lines in it. A line nothing recognises is dropped, which is what
+    it was doing all along.
     """
     from . import __version__
 
@@ -312,14 +343,21 @@ def migrate(
     config = load_config(path, known)
     if config.unreadable is not None:
         return None
-    if config.created_by and version_key(config.created_by) >= version_key(__version__):
+    steps = due_steps(config.created_by)
+    if not steps:
         return None
 
     was = config.created_by
-    _carry_old_settings(path, config)
-    config.created_by = __version__
+    for _version, _note, step in steps:
+        step(config, path)
+    # the file is in the shape of the newest change this build knows, which between releases is
+    # ahead of the build's own number; stamping that number would leave the file due again on the
+    # very next start, and rewrite it every time until the release catches up
+    newest = MIGRATIONS[-1][0]
+    now = __version__ if version_key(__version__) >= version_key(newest) else newest
+    config.created_by = now
     write_config(config, path)
-    return Migration(was=was, now=__version__)
+    return Migration(was=was, now=now)
 
 
 def render_config(
