@@ -1183,14 +1183,13 @@ def test_the_config_holds_the_default_marks(tmp_path: Path):
 def test_the_config_records_the_version_that_wrote_it(tmp_path: Path):
     """A later spoider has to know what these settings meant when they were written, and
     the version in the file is what a migration works from."""
-    from spoider import __version__
-    from spoider.config import Config, load_config, write_config
+    from spoider.config import Config, load_config, shape_version, write_config
 
     path = tmp_path / "config.conf"
     write_config(Config(), path)
 
-    assert f"created_by = {__version__}" in path.read_text(encoding="utf-8")
-    assert load_config(path).created_by == __version__
+    assert f"created_by = {shape_version()}" in path.read_text(encoding="utf-8")
+    assert load_config(path).created_by == shape_version()
 
 
 def test_a_config_written_by_hand_has_no_version(tmp_path: Path):
@@ -1202,8 +1201,7 @@ def test_a_config_written_by_hand_has_no_version(tmp_path: Path):
 
 
 def test_a_setting_written_into_the_file_leaves_the_version_where_it_is(tmp_path: Path):
-    from spoider import __version__
-    from spoider.config import Config, load_config, update_config, write_config
+    from spoider.config import Config, load_config, shape_version, update_config, write_config
 
     path = tmp_path / "config.conf"
     write_config(Config(), path)
@@ -1211,7 +1209,7 @@ def test_a_setting_written_into_the_file_leaves_the_version_where_it_is(tmp_path
 
     text = path.read_text(encoding="utf-8")
     assert text.count("created_by =") == 1, "one line, not a second one appended"
-    assert load_config(path).created_by == __version__
+    assert load_config(path).created_by == shape_version()
 
 
 async def test_a_new_map_starts_from_the_config_default(tmp_path: Path):
@@ -8255,7 +8253,11 @@ def test_every_line_the_template_prints_is_one_it_reads_back(tmp_path: Path):
     }
     text = render_config(Config(), entries)
 
-    offered = [line[2:] for line in text.splitlines() if line.startswith("# ") and " = " in line]
+    offered = [
+        line.strip()[2:]
+        for line in text.splitlines()
+        if line.strip().startswith("# ") and " = " in line
+    ]
     read = parse("\n".join(offered), app._binding_ids())
     offered_entries = [entry for section in entries.values() for entry in section]
     for ident, default, _text in offered_entries:
@@ -8632,12 +8634,13 @@ def test_the_file_reads_from_what_is_used_most_to_least(tmp_path: Path):
     index = text.index
 
     order = [
-        "# how it saves",
-        "# how it looks",
-        "# how text behaves",
-        "# the marks",
-        "# bookkeeping",
+        "# the version of spoider that wrote this file; do not edit",
+        "# Editor behavior",
+        "# Appearance",
+        "# Global action keys",
         "# shared by both modes: the same key acts on the cells, or on the text in one",
+        "# Command mode: overview navigation and cell manipulation",
+        "# Marks:",
         "# making cells and typing into them",
         "# moving around the map",
         "# selecting several cells",
@@ -8647,6 +8650,7 @@ def test_the_file_reads_from_what_is_used_most_to_least(tmp_path: Path):
         "# reordering and spacing",
         "# saving and leaving",
         "# the drawers and the look",
+        "# Input mode: applies to all places where user edits text",
     ]
     positions = [index(heading) for heading in order]
     assert positions == sorted(positions), "the headings are in their order"
@@ -8659,38 +8663,45 @@ def test_the_file_reads_from_what_is_used_most_to_least(tmp_path: Path):
 
 
 def test_a_line_answers_to_the_group_above_it(tmp_path: Path):
-    """Each line sits in the block of its own heading, settings and keys alike."""
+    """Each line sits under its own heading, one step in from it, live or commented."""
     from spoider.keys import GROUPS
 
     app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=tmp_path / "c.conf")
     app._save_config()
     lines = (tmp_path / "c.conf").read_text().splitlines()
-    headings = [
-        "how it saves",
-        "how it looks",
-        "how text behaves",
-        "the marks",
-        "bookkeeping",
-        *[group for group, _members in GROUPS["shared"]],
-        *[group for group, _members in GROUPS["command"]],
-        *[group for group, _members in GROUPS["input"]],
-    ]
-    # every heading is a line of the file, and a block runs to the next heading
-    starts = [lines.index(f"# {heading}") for heading in headings]
-    blocks = {}
-    for heading, start, end in zip(headings, starts, [*starts[1:], len(lines)]):
-        blocks[heading] = [line for line in lines[start + 1 : end] if " = " in line or not line.startswith("#")]
 
-    assert "autosave = false" in blocks["how it saves"]
-    assert "# cut = ctrl+k" in blocks["shared by both modes: the same key acts on the cells, or on the text in one"]
-    assert "# caret_left = left" in blocks["moving the caret"]
-    assert "# finish_cell = enter" in blocks["leaving the cell: Enter, Esc and ^C"]
-    assert "# add_sibling = enter" in blocks["making cells and typing into them"]
-
-    # and nothing strays: every key line is in the block of its own group
-    for group, members in GROUPS["command"]:
-        inside = [line for line in blocks[group] if line.startswith("# ")]
+    for group, members in (
+        *GROUPS["shared"],
+        *GROUPS["command"],
+        *GROUPS["input"],
+    ):
+        start = lines.index(f"# {group}")
+        rest = lines[start + 1 :]
+        end = next(
+            (
+                index
+                for index, line in enumerate(rest)
+                if line and not line.startswith(" ")
+            ),
+            len(rest),
+        )
+        inside = [line.strip() for line in rest[:end] if " = " in line]
         assert len(inside) == len(members), (group, inside)
+        assert all(line.startswith("    ") for line in rest[:end] if " = " in line), group
+
+
+def test_every_settings_line_is_indented_under_its_comment(tmp_path: Path):
+    """A comment keeps the margin and what it is about sits one step in, as he drew the file."""
+    app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=tmp_path / "c.conf")
+    app._save_config()
+    for line in (tmp_path / "c.conf").read_text().splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        assert line.startswith("    ") and not line.startswith("     "), repr(line)
+        assert " = " in stripped, repr(line)
+    # and a commented key is indented the same way, so the two read as one column
+    assert "    # cut = ctrl+k" in (tmp_path / "c.conf").read_text()
 
 
 # -- migrating a settings file from an older build -------------------------

@@ -335,7 +335,6 @@ def migrate(
     template with the reader's live lines in it. A line nothing recognises is dropped, which is what
     it was doing all along.
     """
-    from . import __version__
 
     path = Path(path) if path is not None else default_config_path()
     if not path.exists():
@@ -353,99 +352,129 @@ def migrate(
     # the file is in the shape of the newest change this build knows, which between releases is
     # ahead of the build's own number; stamping that number would leave the file due again on the
     # very next start, and rewrite it every time until the release catches up
-    newest = MIGRATIONS[-1][0]
-    now = __version__ if version_key(__version__) >= version_key(newest) else newest
+    now = shape_version()
     config.created_by = now
     write_config(config, path)
     return Migration(was=was, now=now)
+
+
+def shape_version() -> str:
+    """The version of the file this build writes: the newest shape change, or the build's number.
+
+    Between releases the build is behind its own newest entry, and a file stamped with the build's
+    number would be due again on the very next start.
+    """
+    from . import __version__
+
+    if not MIGRATIONS:
+        return __version__
+    newest = MIGRATIONS[-1][0]
+    return __version__ if version_key(__version__) >= version_key(newest) else newest
 
 
 def render_config(
     config: Config,
     entries: Mapping[str, Sequence[tuple[str, str, str]]],
 ) -> str:
-    """The file as the user reads it: overrides live, everything else commented.
+    """The file as the reader sees it: overrides live, everything else commented.
 
-    Ordered by how often a reader reaches for it, with one comment over each run of lines that
-    answer the same question. A note above a single line is kept only where it says something the
-    group heading cannot, which for the keys is nothing: the help screen describes every one.
+    Sections run from what is reached for most to what is least, each under a rule so the parts are
+    told apart at a glance, and the lines a section holds are indented one step under its comments.
+    A key line has no note of its own: the help screen describes every one, and the run it belongs to
+    is named once above it.
     """
-    from . import __version__
 
     def yes(value: bool) -> str:
         return "true" if value else "false"
 
-    def key_lines(entries: Sequence[tuple[str, str, str]]) -> list[str]:
+    def banner(*heading: str) -> list[str]:
+        """A heading between two rules, drawn the way the reader drew them.
+
+        A one-line heading gets a rule one dash wider than itself; a heading of several lines is
+        ruled to the width of its longest line. That is what his own file does, twice over, so it
+        is the shape to keep rather than a rule to tidy.
+        """
+        width = max(len(line) for line in heading) + (1 if len(heading) == 1 else 0)
+        rule = "#" + "-" * width
+        return [rule, *heading, rule]
+
+    def setting_lines(section: Sequence[tuple[str, str, str]]) -> list[str]:
+        """The lines of one run, indented, live where the reader has a value and commented where not."""
+        return [
+            f"    {ident} = {config.keys[ident]}"
+            if ident in config.keys
+            else f"    # {ident} = {default}"
+            for ident, default, _group in section
+        ]
+
+    def key_lines(section: Sequence[tuple[str, str, str]]) -> list[str]:
+        """A run of keys under the sentence that names it, one blank line between runs."""
         lines: list[str] = []
         shown = ""
-        for ident, default, group in entries:
+        for index, (ident, default, group) in enumerate(section):
             if group != shown:
                 lines.append("")
                 lines.append(f"# {group}")
                 shown = group
-            if ident in config.keys:
-                lines.append(f"{ident} = {config.keys[ident]}")
-            else:
-                lines.append(f"# {ident} = {default}")
+            lines.append(setting_lines([(ident, default, group)])[0])
         return lines
 
     lines = [
         "# spoider — editor settings",
-        "#",
+        "",
         "# One setting per line. Text after # is a comment, so a line that starts",
         "# with # is doing nothing.",
+        "# Undefined settings will fall back onto their defaults.",
         "",
-        "# how it saves",
+        "# An action can have more than one chord: they are separated by a space.",
+        "# Uncomment a line to change it.",
         "",
+        "# the version of spoider that wrote this file; do not edit",
+        f"    created_by = {config.created_by or shape_version()}",
+        "# true or false: whether the first-run question about .spoider was answered",
+        f"    desktop_asked = {yes(config.desktop_asked)}",
+        "",
+        *banner("# Editor behavior"),
         "# true or false: save after every edit, and when quitting",
-        f"autosave = {yes(config.autosave)}",
+        f"    autosave = {yes(config.autosave)}",
         "# true or false: follow the file when another instance or another program writes it,",
         "# merging what both sides changed and writing the result back; this also turns autosave on",
-        f"hot_reload = {yes(config.hot_reload)}",
+        f"    hot_reload = {yes(config.hot_reload)}",
         "",
-        "# how it looks",
-        "",
+        *banner("# Appearance"),
         "# true or false: hide the bar of keys along the bottom",
-        f"hide_footer = {yes(config.hide_footer)}",
+        f"    hide_footer = {yes(config.hide_footer)}",
         "# true or false: blink the caret once it has sat still in a cell for a moment",
-        f"blink_cursor = {yes(config.blink_cursor)}",
+        f"    blink_cursor = {yes(config.blink_cursor)}",
         "",
-        "# how text behaves",
+        *banner("# Global action keys"),
+        *(
+            [f"# {shared[0][2]}", "", *setting_lines(shared)]
+            if (shared := entries.get("shared", ()))
+            else []
+        ),
         "",
-        "# how wide a tab is drawn in a cell: the next stop of this many cells; 1 to 16",
-        f"tab_width = {config.tab_width}",
-        "# how far PgUp and PgDn move inside a cell; a whole number, 1 to 200",
-        f"page_lines = {config.page_lines}",
-        "# the column width ^J wraps to by default; a whole number, 10 to 400",
-        f"justify_width_default = {config.justify_width_default}",
+        *banner("# Command mode: overview navigation and cell manipulation"),
         "",
-        "# the marks",
-        "",
+        "# Marks:",
+        "# characters with which a cell can be marked; these are defaults for a new mind map",
         "# up to 64 of them, each up to 16 characters long, separated by spaces; a saved map",
-        "# keeps its own, which set_marks (^W by default) sets in the editor",
-        "marks_default = " + " ".join(config.marks_default),
+        "# keeps its own, which set_marks (^W by default) sets in the editor.",
+        f"    marks_default = {' '.join(config.marks_default)}",
+        *key_lines(entries.get("command", ())),
         "",
-        "# bookkeeping",
-        "",
-        "# the version of spoider that wrote this file; do not edit, a migration reads it",
-        "# to tell what these settings meant",
-        f"created_by = {config.created_by or __version__}",
-        "# true or false: whether the first-run question about .spoider was answered",
-        f"desktop_asked = {yes(config.desktop_asked)}",
+        *banner(
+            "# Input mode: applies to all places where user edits text",
+            "# The same rule: space-separated chords, and a line left commented keeps its default.",
+        ),
+        "# how wide a tab is drawn in a cell: the next stop of this many cells; 1 to 16",
+        f"    tab_width = {config.tab_width}",
+        "# how far PgUp and PgDn move inside a cell; a whole number, 1 to 200",
+        f"    page_lines = {config.page_lines}",
+        "# the column width ^J wraps to by default; a whole number, 10 to 400",
+        f"    justify_width_default = {config.justify_width_default}",
+        *key_lines(entries.get("input", ())),
     ]
-    # the shared seven first: one key, and the file says once that it belongs to both modes
-    lines += key_lines(entries.get("shared", ()))
-
-    lines.append("")
-    lines.append("# Command mode: overview navigation and cell manipulation")
-    lines.append("# An action can have more than one chord: they are separated by a space.")
-    lines.append("# Uncomment a line to change it.")
-    lines += key_lines(entries.get("command", ()))
-
-    lines.append("")
-    lines.append("# Input mode: applies to all places where user edits text")
-    lines.append("# The same rule: space-separated chords, and a line left commented keeps its default.")
-    lines += key_lines(entries.get("input", ()))
     return "\n".join(lines).rstrip() + "\n"
 
 
