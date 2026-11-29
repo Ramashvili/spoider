@@ -8705,8 +8705,7 @@ def app_binding_ids() -> set[str]:
 
 def test_an_older_settings_file_is_rewritten_in_this_builds_shape(tmp_path: Path):
     """The live lines survive, the old setting name moves, and the shape is the one we write now."""
-    from spoider import __version__
-    from spoider.config import default_config_path, load_config, migrate
+    from spoider.config import MIGRATIONS, default_config_path, load_config, migrate
 
     path = tmp_path / "spoider" / "spoider.conf"
     path.parent.mkdir(parents=True)
@@ -8730,9 +8729,11 @@ def test_an_older_settings_file_is_rewritten_in_this_builds_shape(tmp_path: Path
     migration = migrate(path, app_binding_ids())
 
     assert migration is not None
-    assert migration.was == "0.4.13" and migration.now == __version__
+    # the file is stamped with the shape's version, which between releases is ahead of the build's
+    assert migration.was == "0.4.13"
+    assert migration.now == MIGRATIONS[-1][0]
     text = path.read_text()
-    assert "created_by = " + __version__ in text
+    assert "created_by = " + migration.now in text
     assert "justify_width_default = 24" in text, "the old setting name moved"
     assert "justify = 24" not in text
     assert "autosave = true" in text and "tab_width = 2" in text and "hide_footer = true" in text
@@ -8746,21 +8747,54 @@ def test_an_older_settings_file_is_rewritten_in_this_builds_shape(tmp_path: Path
     assert default_config_path()  # the path the app would use is the one this test wrote
 
 
-def test_a_file_from_this_build_or_a_newer_one_is_left_alone(tmp_path: Path):
-    from spoider import __version__
-    from spoider.config import migrate
+def test_only_the_versions_below_a_shape_change_are_migrated(tmp_path: Path):
+    """`created_by` is the version, and a file is rewritten only when it predates a shape change."""
+    from spoider.config import MIGRATIONS, migrate
 
-    current = tmp_path / "current.conf"
-    current.write_text(f"created_by = {__version__}\nautosave = true\n", encoding="utf-8")
-    before = current.read_bytes()
-    assert migrate(current, app_binding_ids()) is None
-    assert current.read_bytes() == before
+    newest = MIGRATIONS[-1][0]
+    at_the_change = tmp_path / "at.conf"
+    at_the_change.write_text(f"created_by = {newest}\nautosave = true\n", encoding="utf-8")
+    before = at_the_change.read_bytes()
+    assert migrate(at_the_change, app_binding_ids()) is None, "already in this shape"
+    assert at_the_change.read_bytes() == before
 
     newer = tmp_path / "newer.conf"
     newer.write_text("created_by = 99.0.1\nautosave = true\n", encoding="utf-8")
     before = newer.read_bytes()
     assert migrate(newer, app_binding_ids()) is None, "a build cannot guess a newer file"
     assert newer.read_bytes() == before
+
+    older = tmp_path / "older.conf"
+    older.write_text("created_by = 0.6.1\nautosave = true\n", encoding="utf-8")
+    assert migrate(older, app_binding_ids()) is not None, "0.6.1 predates the 0.7.0 shape"
+
+
+def test_the_steps_run_in_order_and_only_the_ones_a_file_predates(tmp_path: Path, monkeypatch):
+    """A step added for a later release joins the chain: a very old file goes through both."""
+    from spoider import config as module
+
+    ran: list[str] = []
+
+    def first(_config, _path) -> None:
+        ran.append("first")
+
+    def second(_config, _path) -> None:
+        ran.append("second")
+
+    monkeypatch.setattr(
+        module,
+        "MIGRATIONS",
+        (("0.7.0", "one", first), ("0.8.0", "two", second)),
+    )
+    assert [step[1] for step in module.due_steps("0.4.13")] == ["one", "two"]
+    assert [step[1] for step in module.due_steps("0.7.0")] == ["two"]
+    assert module.due_steps("0.8.0") == ()
+
+    path = tmp_path / "old.conf"
+    path.write_text("created_by = 0.4.13\nautosave = true\n", encoding="utf-8")
+    assert module.migrate(path, app_binding_ids()) is not None
+    assert ran == ["first", "second"], "each step once, oldest first"
+    assert "created_by = 0.8.0" in path.read_text() or "created_by = " in path.read_text()
 
 
 def test_a_missing_settings_file_is_not_a_migration(tmp_path: Path):

@@ -355,18 +355,27 @@ is not a preference (a safety cap, the shape of the format) stays a constant.
 `examples/spoider.conf` is the template verbatim, and `test_docs.py` keeps the two
 identical, so a setting added in a release is visible to a reader whose own file predates it.
 
-**An older file is migrated on sight, in place.** `config.migrate` runs in `main()` before the editor
-reads anything: a file whose `created_by` is older than this build, or carries none (a file written by
-hand is as old as it gets), is rewritten as the current template with the reader's live lines carried
-into it, an old setting name moved to the current one (`justify = 24` → `justify_width_default = 24`;
-only a number is taken, because the name is also a shared key now), and `created_by` stamped. A line
-nothing recognises is dropped, as it was already. A file from a *newer* build is left alone: this
-build cannot tell what its lines meant. The command line prints
+**A file is migrated only when the file's shape changed**, and `created_by` is the version that says
+so. `MIGRATIONS` in `config.py` lists the versions at which the shape moved, each with the step that
+carries a file written before it across; `due_steps` answers which of them a file still needs, and
+`migrate` runs them oldest first and writes the file once. A file at a version already covered is not
+opened for writing, and neither is one from a newer build. A file with no version is as old as it
+gets, so it goes through them all.
+
+**Adding a key or a setting adds nothing to `MIGRATIONS`.** An old file reads the default, and the
+line appears the next time the file is written - so the table grows only for a rename, a removal, or a
+new layout, which is what keeps it from being a rewrite once per release. The 0.7.0 entry is the first:
+the ordered, grouped file with the shared seven in front, and the step that carries `justify = 24` to
+`justify_width_default = 24` (only a number is taken, because the name is also a shared key now).
+
+**The stamp is the shape's version, not the build's.** Between releases `__version__` is behind the
+newest entry, and stamping it would leave the file due again on the very next start; `migrate` stamps
+`max(__version__, MIGRATIONS[-1][0])` for that reason. The command line prints
 `spoider: settings migrated from X to Y: <path>`, and the app puts the same sentence on the notice
-line through `call_after_refresh`, because a notification posted while the screen is still being built
-is cleared before anyone reads it, and the command line's line scrolls away under the alt screen.
-The migrator carries no table of renamed binding ids: the seven shared keys never changed names.
-Migrations must not change what the editor does, only the shape of the file that says it.
+line through `call_after_refresh`: a notification posted while the screen is still being built is
+cleared before anyone reads it, and the command line's line scrolls away under the alt screen. A line
+nothing recognises is dropped, as it already was; a migration must change the shape of the file, never
+what the editor does.
 
 **A config that cannot be read says so, and is never rewritten.** `load_config` keeps the reason in
 `Config.unreadable` (not UTF-8, or the errno's own words) and the app puts it first in the red line,
