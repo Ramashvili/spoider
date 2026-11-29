@@ -521,8 +521,9 @@ can split them.
 
 **One file, two sections.** The template writes the command lines under
 `# Command mode: overview navigation and cell manipulation` and the input lines under
-`# Input mode: applies to all places where user edits text`, each with its own commented vim
-block. His wording, verbatim: the sections are how a reader tells which table a line lands in.
+`# Input mode: applies to all places where user edits text`. His wording, verbatim: the sections
+are how a reader tells which table a line lands in. **The file holds defaults only.** No commented
+preset, no alternative keymap offered inside it: a reader who wants vim writes the lines.
 
 **A prompt is text.** The drawers read `input_action` too, so undo and redo in a prompt are
 `undo_text`/`redo_text` and the bar names the chord that actually works there.
@@ -627,13 +628,12 @@ every line the template prints, settings block and vim block alike, and asserts 
 back unchanged; that is what keeps the file from offering a spelling the parser drops.
 
 A chord left off the line stops working — the line is the truth, not a patch over the
-defaults. `VIM_BINDS` in `config.py` is a *complete* keymap: every id the template offers has a line,
-with a vim chord where vim has one and the default restated where it does not, because a
-partial block would silently drop the chords it omits. A test asserts that, and another
-asserts no chord appears twice in it. It is written into the file commented out, at the end,
-so switching keymaps is uncommenting a block; it keeps the arrow keys on the movement
-lines, because arrows are not a convention anyone chose. A token that is not a key is dropped from the line rather than read as a
-chord, which is what keeps a leftover setting from rebinding a key.
+defaults. The template therefore prints every action with its default chords and nothing
+else; there is no commented preset in the file, because a preset is a second keymap to keep
+in step with the tables and a half-kept one drops the chords it forgets. A test offers every
+printed line back to the parser and asserts it reads the same chords, so a spelling the
+parser would drop cannot reach the file. A token that is not a key is dropped from the line
+rather than read as a chord, which is what keeps a leftover setting from rebinding a key.
 
 ## Traps
 
