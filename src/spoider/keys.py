@@ -8,15 +8,25 @@ from __future__ import annotations
 
 from textual.binding import Binding
 
-BINDINGS: list[Binding] = [
+#: The seven keys that mean the same thing either way: on the map they act on the selected
+#: cells, in a cell on the text under the caret. One line in the config, one key to learn, and no
+#: second spelling to keep in step.
+SHARED_BINDINGS: list[Binding] = [
+    Binding("ctrl+k", "cut", "cut", id="cut"),
+    Binding("alt+6", "copy", "copy", id="copy"),
+    Binding("ctrl+u", "paste", "paste", id="paste"),
+    Binding("ctrl+a", "select_all", show=False, id="select_all"),
+    Binding("ctrl+j", "justify", "justify", id="justify"),
+    Binding("ctrl+z,f3", "undo", "undo", id="undo"),
+    Binding("ctrl+r", "redo", "redo", id="redo"),
+]
+
+#: The map's own keys, which only a map can answer.
+COMMAND_BINDINGS: list[Binding] = [
     # tab/enter are the primary keys here; the ctrl chords stay as aliases.
     # tab needs priority to beat Textual's focus-next binding.
     Binding("tab", "add_child", "child", priority=True, id="add_child"),
-    # ^A selects: the whole text while typing, every sibling on the map
-    Binding("ctrl+a", "select_all", show=False, id="select_all_cells"),
     Binding("enter", "add_sibling", "sib", id="add_sibling"),
-    Binding("ctrl+j", "justify", "justify", id="justify_cell"),
-    Binding("alt+6", "copy", "copy", id="copy_cell"),
     # Seven of these have earned a bare key: they are reached for constantly and
     # collide with nothing, since h/j/k/l are the only bare letters spoken for. The
     # stack is `p` because ^I is Tab on a terminal without the kitty protocol.
@@ -26,8 +36,6 @@ BINDINGS: list[Binding] = [
     # itself, which is also why the punctuation keys are spelled by name here — a
     # bare comma would read as a separator.
     Binding("e,ctrl+e", "edit", "edit", id="edit"),
-    Binding("ctrl+k", "cut", "cut", id="cut_cell"),
-    Binding("ctrl+u", "paste", "paste", id="paste_cell"),
     Binding("p", "toggle_stack", "show stack", id="toggle_stack"),
     Binding("ctrl+d,delete", "delete", "del", id="delete"),
     # the label matches the help screen, which has always called this the file's properties:
@@ -85,8 +93,6 @@ BINDINGS: list[Binding] = [
     Binding("ctrl+s,f2", "save", "save", id="save"),
     Binding("ctrl+o,f12", "write", "write", id="write"),
     Binding("ctrl+x,f10", "quit", "quit", id="quit"),
-    Binding("ctrl+z,f3", "undo", "undo", id="undo_map"),
-    Binding("ctrl+r", "redo", "redo", id="redo_map"),
     # Last on purpose: the bar drops its tail on a narrow terminal, and a shape
     # toggle matters less than saving or quitting. Help still lists it.
     Binding("ctrl+l", "layout", "layout", id="layout"),
@@ -94,6 +100,9 @@ BINDINGS: list[Binding] = [
     # shape rather than in the settings
     Binding("c", "colours", "colours", id="colours"),
 ]
+
+#: What Textual binds: the map's keys and the shared ones, which the map answers through it.
+BINDINGS: list[Binding] = [*SHARED_BINDINGS, *COMMAND_BINDINGS]
 
 
 def _input(ident: str, chords: str, label: str, *, show: bool = False) -> Binding:
@@ -147,14 +156,7 @@ INPUT_BINDINGS: list[Binding] = [
     _input("select_page_down", "shift+pagedown", "select a page down"),
     _input("select_word_left", "ctrl+shift+left", "select a word left"),
     _input("select_word_right", "ctrl+shift+right", "select a word right"),
-    _input("select_all_text", "ctrl+a", "select all"),
-    # the clipboard, the history and the fill, on the text rather than on cells
-    _input("cut_selected_text", "ctrl+k", "cut", show=True),
-    _input("copy_selected_text", "alt+6", "copy", show=True),
-    _input("paste_text", "ctrl+u", "paste", show=True),
-    _input("justify_text", "ctrl+j", "justify", show=True),
-    _input("undo_text", "ctrl+z", "undo"),
-    _input("redo_text", "ctrl+r", "redo"),
+    # the clipboard, the history and the fill are not here: they are shared with the map
 ]
 
 #: The order the config file reads in, and the words that group it: what is reached for most, first.
@@ -164,10 +166,16 @@ INPUT_BINDINGS: list[Binding] = [
 #: question share one comment above them. A test asserts every id is here exactly once, so a new
 #: binding cannot be left out of the file.
 GROUPS: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
+    "shared": (
+        (
+            "shared by both modes: the same key acts on the cells, or on the text in one",
+            ("cut", "copy", "paste", "select_all", "justify", "undo", "redo"),
+        ),
+    ),
     "command": (
         (
             "making cells and typing into them",
-            ("add_sibling", "add_child", "edit", "justify_cell"),
+            ("add_sibling", "add_child", "edit"),
         ),
         (
             "moving around the map",
@@ -190,14 +198,9 @@ GROUPS: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
                 "extend_left",
                 "extend_right",
                 "clear_selection",
-                "select_all_cells",
             ),
         ),
-        (
-            "cutting, copying, pasting, deleting",
-            ("cut_cell", "copy_cell", "paste_cell", "toggle_stack", "delete"),
-        ),
-        ("undo and redo", ("undo_map", "redo_map")),
+        ("the cut stack, and deleting", ("toggle_stack", "delete")),
         ("marks and folds", ("mark", "set_marks", "fold")),
         ("searching", ("search", "next_match", "previous_match")),
         (
@@ -252,25 +255,18 @@ GROUPS: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
                 "select_page_down",
                 "select_word_left",
                 "select_word_right",
-                "select_all_text",
-            ),
-        ),
-        (
-            "the clipboard, the history and the fill",
-            (
-                "cut_selected_text",
-                "copy_selected_text",
-                "paste_text",
-                "undo_text",
-                "redo_text",
-                "justify_text",
             ),
         ),
     ),
 }
 
-#: The two modes, by the name a config section and the help screen use.
-TABLES: dict[str, list[Binding]] = {"command": BINDINGS, "input": INPUT_BINDINGS}
+#: The tables, by the name a config section and the help screen use. The shared seven stand in
+#: both modes, so one line of the file binds the key wherever it is pressed.
+TABLES: dict[str, list[Binding]] = {
+    "shared": SHARED_BINDINGS,
+    "command": BINDINGS,
+    "input": [*SHARED_BINDINGS, *INPUT_BINDINGS],
+}
 
 #: What a pressed key and a config line have in common, and what Textual needs.
 #:

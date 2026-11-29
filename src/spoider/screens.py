@@ -44,14 +44,23 @@ HELP: tuple[HelpSection, ...] = (
         ),
     ),
     (
+        "Shared by both modes",
+        (
+            (("cut",), "cut the selected cells into the stack, or the selected text"),
+            (("copy",), "copy the cell's text to the clipboard, or the selected text"),
+            (("paste",), "paste the newest cut, or the clipboard text"),
+            (("select_all",), "every sibling of the selected cell, or all the text"),
+            (("justify",), "reflow to a width you type: the cell's text, or the text in one"),
+            (("undo", "redo"), "undo or redo the last edit: the map, or the text"),
+        ),
+    ),
+    (
         "Making cells",
         (
             (("add_child",), "add a child and type its name"),
             (("add_sibling",), "add a sibling after the selection"),
             (("edit",), "rename the selected cell in place"),
             (("delete",), "delete the cell and everything under it"),
-            (("copy_cell",), "copy the cell's text to the clipboard"),
-            (("justify_cell",), "reflow the cell's text to a width you type"),
         ),
     ),
     (
@@ -74,7 +83,6 @@ HELP: tuple[HelpSection, ...] = (
                 "hold shift and an arrow: select a run of siblings",
             ),
             (("clear_selection",), "back to a single cell, without moving"),
-            (("select_all_cells",), "select every sibling of the selected cell"),
             (("go_home",), "the main cell of this tree"),
             (("go_end",), "the deepest cell below this one"),
             (("top_sibling",), "the first sibling under the same parent"),
@@ -101,8 +109,6 @@ HELP: tuple[HelpSection, ...] = (
     (
         "The cut stack",
         (
-            (("cut_cell",), "cut the cells into a LIFO stack, to paste back anywhere"),
-            (("paste_cell",), "paste the newest cut; the older ones stay on the stack"),
             (("toggle_stack",), "open the cut stack: its keys are the map's own"),
         ),
     ),
@@ -115,22 +121,12 @@ HELP: tuple[HelpSection, ...] = (
         ),
     ),
     (
-        "History",
-        (
-            (("undo_map",), "undo the last edit"),
-            (("redo_map",), "redo the last undone edit"),
-        ),
-    ),
-    (
         "Input mode: applies to all places where user edits text",
         (
             (("finish_cell", "leave_cell"), "done: keep the text and leave the cell"),
             (("discard_cell",), "cancel: leave the cell without the change"),
             (("insert_line_break",), "start a new line"),
             (("insert_tab",), "type a tab"),
-            (("justify_text",), "justify to a width you type; the width is remembered"),
-            (("cut_selected_text", "copy_selected_text", "paste_text"), "cut, copy and paste the text"),
-            (("undo_text", "redo_text"), "undo and redo the typing"),
             (("toggle_overwrite",), "overwrite: typing replaces the character under the caret"),
             (("delete_char_back", "delete_char_forward"), "erase a character back, or forward"),
             (("delete_word_back", "delete_word_forward"), "erase a word back, or forward"),
@@ -141,7 +137,6 @@ HELP: tuple[HelpSection, ...] = (
             (("select_left", "select_right", "select_up", "select_down", "select_home",
               "select_end", "select_page_up", "select_page_down", "select_word_left",
               "select_word_right"), "select text: by character, word or page"),
-            (("select_all_text",), "select all the text"),
         ),
     ),
 )

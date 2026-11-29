@@ -171,10 +171,10 @@ class PromptBar(Drawer):
             self._answer()
         elif key in ("escape", "ctrl+c"):
             self._cancel()
-        elif self._action_for(key) == "undo_text":
+        elif self._action_for(key) == "undo":
             if buffer.undo():
                 self._changed()
-        elif self._action_for(key) == "redo_text":
+        elif self._action_for(key) == "redo":
             if buffer.redo():
                 self._changed()
         elif key in ("backspace", "alt+backspace"):

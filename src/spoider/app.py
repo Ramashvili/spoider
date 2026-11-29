@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 import zlib
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import ClassVar, cast
 from zipimport import zipimporter
@@ -246,11 +246,14 @@ def config_entries(config: Config, mode: str = "command") -> list[tuple[str, str
     return entries
 
 
+def config_sections(config: Config) -> dict[str, list[tuple[str, str, str]]]:
+    """The three sections of the file, in the order it reads them."""
+    return {mode: config_entries(config, mode) for mode in ("shared", "command", "input")}
+
+
 def settings_file(
     config: Config,
     config_path: Path,
-    key_entries: Sequence[tuple[str, str, str]],
-    input_entries: Sequence[tuple[str, str, str]],
     *,
     replace_asked: bool,
 ) -> None:
@@ -261,7 +264,7 @@ def settings_file(
     with a key that ends input believe a file had been written that never was.
     """
     if not config_path.exists():
-        write_config(config, config_path, key_entries, input_entries)
+        write_config(config, config_path, config_sections(config))
         print(f"wrote {config_path}")
         return
     if not replace_asked or not sys.stdin.isatty():
@@ -272,7 +275,7 @@ def settings_file(
     except EOFError:
         return
     if reply.strip().lower() in ("y", "yes"):
-        write_config(config, config_path, key_entries, input_entries)
+        write_config(config, config_path, config_sections(config))
         print(f"wrote {config_path}")
 
 
@@ -287,12 +290,7 @@ def from_archive() -> bool:
     return isinstance(getattr(module, "__loader__", None), zipimporter)
 
 
-def ask_desktop(
-    config: Config,
-    config_path: Path,
-    key_entries: list[tuple[str, str, str]],
-    input_entries: list[tuple[str, str, str]] | None = None,
-) -> bool:
+def ask_desktop(config: Config, config_path: Path) -> bool:
     """Ask, before the screen exists, whether to register .spoider with the desktop.
 
     The settings file comes first and is settled before the question: it is written whether the
@@ -306,7 +304,7 @@ def ask_desktop(
     """
     if config.desktop_asked or not sys.stdin.isatty() or not desktop_available() or from_archive():
         return False
-    settings_file(config, config_path, key_entries, input_entries or (), replace_asked=True)
+    settings_file(config, config_path, replace_asked=True)
     # the word says which answer is being given: nothing there is an install, anything there is a
     # reinstall over what the machine already has
     lines, any_present = desktop_plan()
@@ -918,12 +916,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         """Write the template where the file is missing; an existing one is the reader's."""
         try:
             if not self.config_path.exists():
-                write_config(
-                    self.config,
-                    self.config_path,
-                    self._key_entries(),
-                    self._key_entries("input"),
-                )
+                write_config(self.config, self.config_path, config_sections(self.config))
         except OSError as exc:
             self.notify(f"could not write config: {exc}", severity="error", timeout=FAILURE)
 
@@ -1572,8 +1565,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             footer.mode = "custom"
             footer.custom = prompt_chunks(
                 "save" if mode == "marks" else mode,
-                self.input_keymap.get("undo_text", ""),
-                self.input_keymap.get("redo_text", ""),
+                self.input_keymap.get("undo", ""),
+                self.input_keymap.get("redo", ""),
             )
         elif mode == "ask":
             footer.mode = "custom"
@@ -1980,7 +1973,7 @@ def main(argv: list[str] | None = None) -> None:
         # on stderr and leave with a code it can test
         print(f"spoider: {exc}", file=sys.stderr)
         raise SystemExit(2) from None
-    ask_desktop(app.config, app.config_path, app._key_entries(), app._key_entries("input"))
+    ask_desktop(app.config, app.config_path)
     app.run(mouse=False)
     if app.load_error is not None:
         # a program that launched this map gets a code it can test, as with a bad --id

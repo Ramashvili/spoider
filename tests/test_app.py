@@ -1569,7 +1569,7 @@ async def test_a_rebound_undo_is_the_only_undo_a_prompt_knows(tmp_path: Path):
     """Undo is written once, in the binding table. A prompt reads it from the keymap, so a
     rebound chord is what the bar names and what works, and the old chord does nothing."""
     config_path = tmp_path / "config.spoider"
-    config_path.write_text("undo_text = ctrl+alt+z\n")
+    config_path.write_text("undo = ctrl+alt+z\n")
     app = SpoiderApp(tmp_path / "map.json", config_path=config_path, demo=False)
     async with app.run_test(size=(140, 24)) as pilot:
         await pilot.press("ctrl+w")
@@ -1736,7 +1736,7 @@ def test_a_chord_is_written_in_the_order_the_terminal_reports_it():
     assert shown("ctrl+alt+shift+e") == "alt+ctrl+shift+e"
     assert shown("alt+e") == "alt+e"
     assert shown("e") == "e"
-    assert build_binding_keymap({"copy_cell": "ctrl+alt+e"})["copy_cell"] == "alt+ctrl+e"
+    assert build_binding_keymap({"copy": "ctrl+alt+e"})["copy"] == "alt+ctrl+e"
 
 
 async def test_a_chord_no_keyboard_can_send_is_left_out_and_said(tmp_path: Path):
@@ -1744,7 +1744,7 @@ async def test_a_chord_no_keyboard_can_send_is_left_out_and_said(tmp_path: Path)
     the key belongs; neither can ever fire, so the line loses that chord, keeps the rest, and the
     reader is told instead of a key quietly going dead."""
     config_path = tmp_path / "config.spoider"
-    config_path.write_text("mark = e+r w\nfold = r+alt\ncopy_cell = ctrl+alt+r\n")
+    config_path.write_text("mark = e+r w\nfold = r+alt\ncopy = ctrl+alt+r\n")
 
     app = SpoiderApp(demo=True, config_path=config_path)
     async with app.run_test(notifications=True) as pilot:
@@ -1755,7 +1755,7 @@ async def test_a_chord_no_keyboard_can_send_is_left_out_and_said(tmp_path: Path)
 
         assert app.keymap["mark"] == "w", "the rest of the line stands"
         assert app.keymap["fold"] == "t", "nothing left on the line, so its default stands"
-        assert app.keymap["copy_cell"] == "alt+ctrl+r", "two modifiers, in the order a terminal reports"
+        assert app.keymap["copy"] == "alt+ctrl+r", "two modifiers, in the order a terminal reports"
 
 
 async def test_two_actions_on_one_chord_are_named_in_red(tmp_path: Path):
@@ -1794,14 +1794,14 @@ async def test_a_default_gives_way_to_a_line_without_a_word(tmp_path: Path):
     common case noisy.
     """
     config_path = tmp_path / "config.spoider"
-    config_path.write_text("cut_cell = ,\n")
+    config_path.write_text("cut = ,\n")
 
     app = SpoiderApp(demo=True, config_path=config_path)
     async with app.run_test(notifications=True) as pilot:
         await pilot.pause()
         assert [n.message for n in app._notifications] == [], "no complaint: nothing disagreed"
 
-        assert app.keymap["cut_cell"] == ","
+        assert app.keymap["cut"] == ","
         assert app.keymap["toggle_properties"] == "`", "the info key keeps what was left"
 
         await pilot.press("tab")  # a child to cut, so the comma has something to do
@@ -1845,7 +1845,7 @@ async def test_help_lists_every_chord_an_action_answers_to(tmp_path: Path):
         for row, second in (
             ("write straight back", "F2"),
             ("quit; asks", "F10"),
-            ("undo the last edit", "F3"),
+            ("undo or redo the last edit", "F3"),
             ("this help", "F1"),
             ("the editor's settings", "F9"),
             ("write out", "F12"),
@@ -4154,7 +4154,7 @@ async def test_the_bar_leaves_selection_to_help(tmp_path: Path):
 
         await pilot.press("question_mark")
         await pilot.pause()
-        assert "select a run of siblings" in app.query_one(PanelBar).render().plain
+        assert "select a run of siblings" in help_text(app).plain
 
 
 async def test_help_lists_the_selection_keys(tmp_path: Path):
@@ -5577,7 +5577,7 @@ async def test_a_rebound_chord_works_inside_the_panel(tmp_path: Path):
 
 async def test_the_panel_bar_borrows_the_main_bars_words(tmp_path: Path):
     config = tmp_path / "config.conf"
-    config.write_text("cut_cell = ctrl+w\n")
+    config.write_text("cut = ctrl+w\n")
     app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=config)
     async with app.run_test(size=(220, 30)) as pilot:
         alpha, _beta = _branch_map(app)
@@ -6156,9 +6156,9 @@ async def test_the_editor_bar_shows_its_own_keys(tmp_path: Path):
 
 
 async def test_justify_follows_the_chord_it_was_bound_to(tmp_path: Path):
-    """The two modes are two tables: `justify` moves the map's chord, `justify_text` the cell's."""
+    """`justify` is shared: one line moves the chord on the map and in a cell alike."""
     config_path = tmp_path / "config.conf"
-    config_path.write_text("justify = ctrl+g\njustify_text = ctrl+g\n")
+    config_path.write_text("justify = ctrl+g\n")
     app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=config_path)
     async with app.run_test() as pilot:
         node = app.mm.add_child(app.mm.root.id, "one two three four five six seven")
@@ -6311,7 +6311,7 @@ def test_a_leftover_setting_never_becomes_a_chord(tmp_path: Path):
 
     assert loaded.justify_width_default == 60
     assert loaded.keys == {}, "a name that is not a binding id is not a chord"
-    assert build_keymap(loaded.keys).get("justify_cell") == "ctrl+j"
+    assert build_keymap(loaded.keys).get("justify") == "ctrl+j"
 
 
 async def test_a_leftover_chord_line_is_harmless(tmp_path: Path):
@@ -6571,7 +6571,7 @@ def test_a_token_that_is_not_a_key_is_dropped_from_the_line(tmp_path: Path):
     from spoider.keys import action_chords
 
     config_path = tmp_path / "config.conf"
-    config_path.write_text("copy_cell = alt+6 12\n")
+    config_path.write_text("copy = alt+6 12\n")
     loaded = load_config(config_path, SpoiderApp._binding_ids())
 
     assert action_chords(loaded.keys)["copy"] == ["alt+6"]
@@ -6655,7 +6655,7 @@ def test_the_first_run_question_names_the_icons_before_the_answer(
 
     monkeypatch.setattr("builtins.input", typed)
 
-    assert ask_desktop(Config(), tmp_path / "c.conf", []) is True
+    assert ask_desktop(Config(), tmp_path / "c.conf") is True
 
     prompt, screen = shown_before_the_answer[0]
     assert "hicolor" in screen and "spoider.png" in screen, "the icon is named before the question"
@@ -6703,7 +6703,7 @@ def test_the_question_offers_a_reinstall_when_anything_is_there(
     asked: list[str] = []
     monkeypatch.setattr("builtins.input", lambda prompt: asked.append(prompt) or "n")
 
-    assert ask_desktop(Config(), tmp_path / "c.conf", []) is True
+    assert ask_desktop(Config(), tmp_path / "c.conf") is True
 
     assert asked == ["Reinstall? [y/N] "]
     out = capsys.readouterr().out
@@ -6963,7 +6963,7 @@ def test_the_first_run_question_writes_the_settings_file_before_it_asks(
 
     monkeypatch.setattr("builtins.input", typed)
 
-    assert ask_desktop(Config(), written, []) is True
+    assert ask_desktop(Config(), written) is True
 
     prompt, screen, existed = at_prompt[0]
     assert existed, "written before the question"
@@ -6991,7 +6991,7 @@ def test_the_first_run_question_offers_to_replace_a_file_it_finds(
     asked: list[str] = []
     monkeypatch.setattr("builtins.input", lambda prompt: asked.append(prompt) or "n")
 
-    assert ask_desktop(Config(), written, []) is True
+    assert ask_desktop(Config(), written) is True
 
     assert asked == ["Replace it? [y/N] ", "Install? [y/N] "], "the file is settled first"
     assert written.read_text().startswith("autosave = true  # mine\n"), "no is no"
@@ -7036,7 +7036,7 @@ def test_the_question_is_not_asked_where_answering_it_could_not_work(tmp_path: P
     monkeypatch.setattr("builtins.input", lambda prompt: pytest.fail("no question here"))
 
     config = Config()
-    assert ask_desktop(config, tmp_path / "config", []) is False
+    assert ask_desktop(config, tmp_path / "config") is False
     assert config.desktop_asked is False, "the question stays owed for a machine that can answer it"
 
 
@@ -7053,7 +7053,7 @@ def test_an_archive_copy_is_not_asked_about_the_desktop(tmp_path: Path, monkeypa
 
     config = Config()
     config_path = tmp_path / "config"
-    assert ask_desktop(config, config_path, []) is False
+    assert ask_desktop(config, config_path) is False
     assert config.desktop_asked is False
     assert not config_path.exists(), "nothing about the question was written either"
 
@@ -7326,13 +7326,13 @@ def test_help_is_ordered_from_making_cells_to_this_screen():
     order = [title for title, _rows in HELP]
     assert order == [
         "",
+        "Shared by both modes",
         "Making cells",
         "Marks and folds",
         "Navigation",
         "Arrangement",
         "The cut stack",
         "File",
-        "History",
         "Input mode: applies to all places where user edits text",
     ]
 
@@ -8249,12 +8249,17 @@ def test_every_line_the_template_prints_is_one_it_reads_back(tmp_path: Path):
     from spoider.config import Config, parse, render_config
 
     app = SpoiderApp(tmp_path / "map.spoider", demo=False, config_path=tmp_path / "t.conf")
-    input_entries = app._key_entries("input")
-    text = render_config(Config(), app._key_entries(), input_entries)
+    entries = {
+        "shared": app._key_entries("shared"),
+        "command": app._key_entries(),
+        "input": app._key_entries("input"),
+    }
+    text = render_config(Config(), entries)
 
     offered = [line[2:] for line in text.splitlines() if line.startswith("# ") and " = " in line]
     read = parse("\n".join(offered), app._binding_ids())
-    for ident, default, _text in [*app._key_entries(), *input_entries]:
+    offered_entries = [entry for section in entries.values() for entry in section]
+    for ident, default, _text in offered_entries:
         assert read.keys.get(ident) == default, f"{ident}: {default!r} came back as {read.keys.get(ident)!r}"
 
 
@@ -8521,23 +8526,25 @@ async def test_writing_a_map_to_a_folder_says_so(tmp_path: Path):
 # -- two modes, two tables -------------------------------------------------
 
 
-def test_the_config_offers_the_two_modes_as_two_sections(tmp_path: Path):
-    """The file says which mode a line belongs to, in the words the reader was given."""
+def test_the_config_puts_the_shared_keys_first_and_says_so(tmp_path: Path):
+    """One key, both modes: seven lines before everything else, under a heading that says it."""
     app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=tmp_path / "c.conf")
     app._save_config()
     text = (tmp_path / "c.conf").read_text()
 
+    shared = text.index("# shared by both modes: the same key acts on the cells, or on the text in one")
     command = text.index("# Command mode: overview navigation and cell manipulation")
     input_mode = text.index("# Input mode: applies to all places where user edits text")
-    assert command < input_mode, "command mode first: it is what opens"
-    assert "# cut_cell = ctrl+k" in text[command:input_mode]
-    assert "# cut_selected_text = ctrl+k" in text[input_mode:], "the same chord, two modes"
+    assert shared < command < input_mode, "the shared keys come before either mode"
+    for ident in ("cut", "copy", "paste", "select_all", "justify", "undo", "redo"):
+        assert f"# {ident} = " in text[shared:command], f"{ident} is in the shared block"
+        assert f"# {ident} = " not in text[command:], f"{ident} is listed once"
 
 
-async def test_each_mode_answers_to_its_own_chord(tmp_path: Path):
-    """One chord can mean two things, and the config can split them without a collision."""
+async def test_a_shared_chord_cuts_the_cells_and_the_text(tmp_path: Path):
+    """The seven act on whatever has the keys: the map's cells, or the text in one."""
     config_path = tmp_path / "c.conf"
-    config_path.write_text("cut_cell = alt+x\ncut_selected_text = ctrl+k\n")
+    config_path.write_text("cut = alt+x\n")
     app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=config_path)
     async with app.run_test(size=(120, 30)) as pilot:
         await pilot.pause()
@@ -8546,7 +8553,7 @@ async def test_each_mode_answers_to_its_own_chord(tmp_path: Path):
 
         await pilot.press("alt+x")
         await pilot.pause()
-        assert app.mm.cut_stack, "alt+x cuts the cell: its own mode's chord"
+        assert app.mm.cut_stack, "alt+x cuts the cell"
 
         typed = app.mm.add_child(app.mm.root.id, "one two three")
         app.select(typed.id)
@@ -8554,20 +8561,20 @@ async def test_each_mode_answers_to_its_own_chord(tmp_path: Path):
         await pilot.pause()
         assert app._buffer.text == "one two three"
 
-        await pilot.press("ctrl+k")
+        await pilot.press("alt+x")
         await pilot.pause()
-        assert app._buffer.text == "", "ctrl+k cuts the text while typing"
-        assert app._buffer is not None and app.editing
+        assert app._buffer.text == "", "the same chord cuts the text while typing"
 
 
-def test_a_chord_may_mean_two_things_without_a_clash(tmp_path: Path, capsys):
-    """The two tables are separate, so `ctrl+k` on both a cell and its text is not a collision."""
-    from spoider.keys import action_chords, resolve
+def test_the_shared_seven_answer_in_both_modes():
+    """A shared chord is one action, so the two tables cannot disagree about it."""
+    from spoider.keys import SHARED_BINDINGS, action_chords, resolve
 
     command = action_chords()
     editing = action_chords(mode="input")
-    assert "ctrl+k" in command["cut"]
-    assert "ctrl+k" in editing["cut_selected_text"]
+    for binding in SHARED_BINDINGS:
+        assert command[binding.action] == editing[binding.action], binding.action
+        assert binding.id == binding.action, "a shared line names the action, not a situation"
 
     _chords, clashes = resolve()
     assert clashes == [], clashes
@@ -8610,8 +8617,9 @@ def test_every_binding_is_listed_in_the_file_once(tmp_path: Path):
     """The file's order is `keys.GROUPS`, and no binding can be left out of it."""
     from spoider.keys import GROUPS, TABLES
 
-    for mode, groups in GROUPS.items():
-        listed = [ident for _group, members in groups for ident in members]
+    shared = [ident for _group, members in GROUPS["shared"] for ident in members]
+    for mode in ("command", "input"):
+        listed = [*shared, *(i for _g, m in GROUPS[mode] for i in m)]
         assert len(listed) == len(set(listed)), f"{mode}: an id is listed twice"
         assert set(listed) == {b.id for b in TABLES[mode] if b.id}, f"{mode}: an id is missing"
 
@@ -8629,11 +8637,11 @@ def test_the_file_reads_from_what_is_used_most_to_least(tmp_path: Path):
         "# how text behaves",
         "# the marks",
         "# bookkeeping",
+        "# shared by both modes: the same key acts on the cells, or on the text in one",
         "# making cells and typing into them",
         "# moving around the map",
         "# selecting several cells",
-        "# cutting, copying, pasting, deleting",
-        "# undo and redo",
+        "# the cut stack, and deleting",
         "# marks and folds",
         "# searching",
         "# reordering and spacing",
@@ -8663,6 +8671,7 @@ def test_a_line_answers_to_the_group_above_it(tmp_path: Path):
         "how text behaves",
         "the marks",
         "bookkeeping",
+        *[group for group, _members in GROUPS["shared"]],
         *[group for group, _members in GROUPS["command"]],
         *[group for group, _members in GROUPS["input"]],
     ]
@@ -8673,7 +8682,7 @@ def test_a_line_answers_to_the_group_above_it(tmp_path: Path):
         blocks[heading] = [line for line in lines[start + 1 : end] if " = " in line or not line.startswith("#")]
 
     assert "autosave = false" in blocks["how it saves"]
-    assert "# cut_cell = ctrl+k" in blocks["cutting, copying, pasting, deleting"]
+    assert "# cut = ctrl+k" in blocks["shared by both modes: the same key acts on the cells, or on the text in one"]
     assert "# caret_left = left" in blocks["moving the caret"]
     assert "# finish_cell = enter" in blocks["leaving the cell: Enter, Esc and ^C"]
     assert "# add_sibling = enter" in blocks["making cells and typing into them"]

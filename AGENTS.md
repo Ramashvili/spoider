@@ -518,10 +518,18 @@ the suite neither reads nor writes the real `~/.config/spoider/spoider.conf`.
 
 ## Two modes: command and input
 
-The keys come in two tables, `BINDINGS` (command mode: overview navigation and cell
-manipulation) and `INPUT_BINDINGS` (input mode: everything that belongs to a piece of text
-being edited, wherever that text is). `keys.TABLES` names both; `action_chords(mode=...)`,
-`build_keymap(mode=...)` and `input_action` pick one.
+The keys come in three tables: `SHARED_BINDINGS` (the seven that mean the same thing either
+way: cut, copy, paste, select_all, justify, undo, redo), `COMMAND_BINDINGS` (command mode:
+overview navigation and cell manipulation) and `INPUT_BINDINGS` (input mode: everything that
+belongs to a piece of text being edited, wherever that text is). `BINDINGS` is Textual's table,
+the shared seven then the command ones; `keys.TABLES` names the three by mode;
+`action_chords(mode=...)`, `build_keymap(mode=...)` and `input_action` pick one.
+
+**A shared action is one line, one id, one key.** The seven act on the selected cells on the
+map and on the text under the caret in a cell, and the file says so once, at the top, under
+`# shared by both modes: the same key acts on the cells, or on the text in one`. They are in
+both modes' tables, so a clash is refused against each mode's own chords as well. Their ids
+are the action's name with no situation suffix: there is no second spelling to keep in step.
 
 **Input actions are data, not Textual bindings.** While a cell or a prompt holds the text,
 the buffer answers every key itself, so an input action needs no `action_*` method on the
@@ -529,15 +537,15 @@ app: its id *is* its action, and `handle_edit_key` asks `input_action` once per 
 instead of walking a chain of comparisons. `TEXT_MOVES` and `TEXT_STEPS` say which buffer
 method an action calls; the rest are the few that are a step of their own.
 
-**A chord may mean one thing in each mode.** `ctrl+k` cuts the selected cells in command
-mode and the selected text in input mode. Clashes are refused within a mode only, which is
-what makes the shared chord legal; the ids differ (`cut` vs `cut_selected_text`) so the file
-can split them.
+**The same chord is never five lines.** Before the split, `ctrl+k` was one binding and the
+buffer looked it up itself; the split made it two ids with a situation each. It is one again:
+`cut` is shared, and `handle_edit_key` answers it through `_run_input_action`, which cuts the
+text when a cell holds the keys.
 
-**One file, two sections.** The template writes the command lines under
-`# Command mode: overview navigation and cell manipulation` and the input lines under
-`# Input mode: applies to all places where user edits text`. His wording, verbatim: the sections
-are how a reader tells which table a line lands in.
+**One file, three blocks.** The template writes the shared lines first, under their own heading,
+then the command lines under `# Command mode: overview navigation and cell manipulation`, then
+the input lines under `# Input mode: applies to all places where user edits text`. His wording,
+verbatim: the sections are how a reader tells which table a line lands in.
 
 **The file reads from what is used most to what is used least**, and a run of lines that answer the
 same question shares one comment above it. `keys.GROUPS` is that order for the keys (a structure of
@@ -548,8 +556,8 @@ file is a wall. A test asserts every id appears in `GROUPS` exactly once, so a n
 be left out of the file. **The file holds defaults only.** No commented
 preset, no alternative keymap offered inside it: a reader who wants vim writes the lines.
 
-**A prompt is text.** The drawers read `input_action` too, so undo and redo in a prompt are
-`undo_text`/`redo_text` and the bar names the chord that actually works there.
+**A prompt is text.** The drawers read `input_action` too, so undo and redo in a prompt are the
+shared `undo`/`redo`, and the bar names the chord that actually works there.
 
 **The bar while typing is built from the table**, not from literal caps: `EDIT_HINTS` names
 the actions, `edit_chunks` reads their chords from the input keymap, so a rebound chord shows
@@ -574,8 +582,8 @@ names one has that line dropped as unknown.
 could both claim it.** `go_left` moves the cursor left, `go_up` walks to the previous
 sibling, `go_end` goes to the deepest cell. The pair that used to disagree (`left` was
 `go_left`, `prev` was `prev`) made the file read `left = left`; a test now asserts the id
-is the action, alone or followed by its situation (`cut_cell`, `undo_map`,
-`cut_selected_text`), so neither can drift.
+is the action, alone or followed by its situation (`caret_left`, `finish_cell`), so neither can
+drift; the seven shared ones carry the plain action name, because they have no situation.
 
 **`action_chords` is keyed by action; `chords_by_id` is keyed by id.** Textual's keymap,
 the config line and the help all name an id, so anything the reader sees goes through
@@ -661,7 +669,7 @@ rather than read as a chord, which is what keeps a leftover setting from rebindi
 ## Traps
 
 - `App.clipboard` already exists (Textual's OSC 52 bridge) — shadowing it raises at
-  construction. The cut cell is `cut_cell`.
+  construction. The clipboard the editor uses is its own, under another name.
 - `^M` arrives as `Return` on any terminal, and `^I` as `Tab` wherever the kitty keyboard
   protocol is missing, which is most terminals. Neither is bound: marks are bare `w` and
   `^W`, and the stack panel is bare `p`, so all three survive a plain terminal.
