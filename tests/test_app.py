@@ -1258,7 +1258,8 @@ def test_config_is_a_flat_rc_file_with_every_key_prefilled(tmp_path: Path):
     assert config.keys == {}  # everything commented out means defaults apply
 
     # uncommenting one line is all it takes to rebind
-    path.write_text(text.replace("# save = ctrl+s", "save = ctrl+w"))
+    # the line lists every chord the action answers to, so the replacement is the whole line
+    path.write_text(text.replace("# save = ctrl+s f2", "save = ctrl+w"))
     assert load_config(path).keys["save"] == "ctrl+w"
     assert SpoiderApp(tmp_path / "map.json", config_path=path).keymap["save"] == "ctrl+w"
 
@@ -6585,66 +6586,6 @@ def test_the_config_file_is_named_for_the_app(tmp_path: Path):
     assert default_config_path().parent.name == "spoider"
 
 
-def test_the_config_carries_a_vim_block_to_uncomment(tmp_path: Path):
-    """Switching to vim is uncommenting a block, not writing a keymap by hand."""
-    from spoider.config import VIM_BINDS, parse
-    from spoider.keys import action_chords
-
-    path = tmp_path / "spoider.conf"
-    app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=path)
-    app._save_config()
-    text = path.read_text()
-
-    command_block = text[text.index("# --- vim binds"):text.index("# Input mode")]
-    block = [line for line in command_block.splitlines() if "=" in line]
-    assert len(block) == len(VIM_BINDS)
-
-    # uncommenting the block is the whole switch
-    switched = parse(text + "\n" + "\n".join(line[2:] for line in block))
-    chords = action_chords(switched.keys)
-    assert chords["go_up"] == ["k", "up"], "and the arrows stay, they are not a convention"
-    assert chords["go_down"] == ["j", "down"]
-    assert chords["go_left"] == ["h", "left"]
-    assert chords["go_right"] == ["l", "right"]
-    assert chords["edit"] == ["i"]
-    assert chords["cut"] == ["d"] and chords["paste"] == ["p"]
-    assert chords["delete"] == ["x"] and chords["copy"] == ["y"]
-    assert chords["undo"] == ["u"] and chords["redo"] == ["ctrl+r"]
-    assert chords["add_sibling"] == ["o", "enter"]
-    assert chords["add_child"] == ["O", "tab"], "Tab and Return survive the switch"
-    assert chords["search"] == ["/"]
-
-
-async def test_the_vim_block_works_when_uncommented(tmp_path: Path):
-    path = tmp_path / "spoider.conf"
-    path.write_text(
-        "prev = k up\nnext = j down\nleft = h left\nright = l right\n"
-        "edit = i\ncut_cell = d\npaste_cell = p\ndelete = x\n"
-    )
-    app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=path)
-    async with app.run_test() as pilot:
-        app.mm.root.children.append(Node("one"))
-        app.mm.root.children.append(Node("two"))
-        app.select(app.mm.root.children[0].id)
-        await pilot.pause()
-
-        await pilot.press("j")
-        await pilot.pause()
-        assert app.mm.find(app.selected).text == "two", "j walks down"
-
-        await pilot.press("k")
-        await pilot.pause()
-        assert app.mm.find(app.selected).text == "one"
-
-        await pilot.press("down")
-        await pilot.pause()
-        assert app.mm.find(app.selected).text == "two", "and an arrow still does"
-
-        await pilot.press("i")
-        await pilot.pause()
-        assert app.editing is True, "i renames"
-
-
 def test_a_new_buffer_is_offered_only_the_suffix(tmp_path: Path):
     """No place is pre-decided: the prompt holds `.spoider` and the caret, nothing more."""
     app = SpoiderApp(None, config_path=tmp_path / "c.conf")
@@ -8124,48 +8065,23 @@ async def test_next_match_walks_the_hits_and_wraps(tmp_path: Path):
         assert app.selected == hits[2].id, "back the other way, wrapping too"
 
 
-def test_the_vim_block_names_every_action_and_repeats_no_chord(tmp_path: Path):
-    """The preset is a whole keymap: nothing is left to remember, and nothing collides."""
-    from spoider.config import VIM_BINDS
-
-    app = SpoiderApp(tmp_path / "map.spoider", demo=False, config_path=tmp_path / "v.conf")
-    named = [ident for ident, _line in VIM_BINDS]
-    assert len(named) == len(set(named)), "one line per action"
-    # the same ids the commented template offers: an alias shares its action's line
-    assert set(named) == {ident for ident, _default, _text in app._key_entries()}
-
-    chords: list[str] = []
-    for _action, line in VIM_BINDS:
-        chords.extend(line.split())
-    assert len(chords) == len(set(chords)), "a chord answers to one action only"
-
-    table = dict(VIM_BINDS)
-    assert table["paste_cell"] == "p" and table["toggle_stack"] == "ctrl+b", "`p` is paste"
-    assert table["quit"] == "ctrl+q" and table["fold"] == "z t"
-
-
 def test_every_line_the_template_prints_is_one_it_reads_back(tmp_path: Path):
     """The file must not offer a spelling the parser then drops on the floor.
 
     The commented defaults used to be printed as `comma`, `full_stop` and friends, which
     `is_chord` rejects: uncommenting one changed nothing. This is the assertion that
-    catches that class of mistake, for the settings block and for the vim block alike.
+    catches that class of mistake, in both modes.
     """
-    from spoider.config import VIM_BINDS, Config, parse, render_config
+    from spoider.config import Config, parse, render_config
 
     app = SpoiderApp(tmp_path / "map.spoider", demo=False, config_path=tmp_path / "t.conf")
-    text = render_config(Config(), app._key_entries())
+    input_entries = app._key_entries("input")
+    text = render_config(Config(), app._key_entries(), input_entries)
 
-    head = text[: text.index("# --- vim binds")]  # the settings block, not the preset
-    offered = [line[2:] for line in head.splitlines() if line.startswith("# ") and " = " in line]
+    offered = [line[2:] for line in text.splitlines() if line.startswith("# ") and " = " in line]
     read = parse("\n".join(offered), app._binding_ids())
-    for ident, default, _text in app._key_entries():
+    for ident, default, _text in [*app._key_entries(), *input_entries]:
         assert read.keys.get(ident) == default, f"{ident}: {default!r} came back as {read.keys.get(ident)!r}"
-
-    vim = "\n".join(f"{ident} = {chords}" for ident, chords in VIM_BINDS)
-    read = parse(vim, app._binding_ids())
-    for ident, chords in VIM_BINDS:
-        assert read.keys.get(ident) == chords, f"{ident}: {chords!r} came back as {read.keys.get(ident)!r}"
 
 
 async def test_the_punctuation_keys_are_written_as_themselves(tmp_path: Path):

@@ -25,71 +25,6 @@ from .model import MARKS, marks_of
 
 TRUE_WORDS = frozenset({"1", "true", "yes", "on"})
 
-#: The vim keymap for text being typed, written commented out like the other block. Vim's insert
-#: mode keeps a few emacs keys; the letters themselves have to type themselves, so they are absent.
-VIM_INPUT_BINDS: tuple[tuple[str, str], ...] = (
-    ("delete_char_back", "ctrl+h backspace"),
-    ("caret_left", "ctrl+b left"),
-    ("caret_right", "ctrl+f right"),
-)
-
-#: The vim keymap, written into the file commented out so switching is a matter of
-#: uncommenting a block. The arrow keys stay on the movement lines: they are not a
-#: vim or a nano convention but what every keyboard has, and dropping them would
-#: take a hand off the home row for nothing.
-VIM_BINDS: tuple[tuple[str, str], ...] = (
-    # movement: vim's letters, and the arrows and hjkl beside them
-    ("go_up", "k up"),
-    ("go_down", "j down"),
-    ("go_left", "h left"),
-    ("go_right", "l right"),
-    # cells
-    ("add_child", "O tab"),
-    ("add_sibling", "o enter"),
-    ("edit", "i"),
-    ("delete", "x"),
-    ("copy_cell", "y"),
-    ("cut_cell", "d"),
-    ("paste_cell", "p"),
-    ("undo_map", "u"),
-    ("redo_map", "ctrl+r"),
-    # search, and walking what it found
-    ("search", "/"),
-    ("next_match", "n"),
-    ("previous_match", "N"),
-    # the tree and the shape of the map: no vim convention, so the default stands
-    ("go_home", "home"),
-    ("go_end", "G end"),
-    ("top_sibling", "pageup"),
-    ("bottom_sibling", "pagedown"),
-    ("fold", "z t"),
-    ("mark", "w"),
-    ("set_marks", "ctrl+w"),
-    ("justify_cell", "ctrl+j"),
-    ("layout", "ctrl+l"),
-    ("colours", "c"),
-    ("spacing_more", "="),
-    ("spacing_less", "-"),
-    ("move_up", "alt+up"),
-    ("move_down", "alt+down"),
-    ("select_all_cells", "ctrl+a"),
-    ("clear_selection", "escape"),
-    ("extend_prev", "shift+up"),
-    ("extend_next", "shift+down"),
-    ("extend_left", "shift+left"),
-    ("extend_right", "shift+right"),
-    # the stack keeps a chord of its own, because vim has no stack and `p` is paste
-    ("toggle_stack", "ctrl+b"),
-    # files and the two drawers: no vim convention either
-    ("save", "ctrl+s"),
-    ("write", "ctrl+o"),
-    ("quit", "ctrl+q"),
-    ("toggle_properties", ","),
-    ("settings", "."),
-    ("help", "?"),
-)
-
-
 @dataclass
 class Config:
     autosave: bool = False
@@ -320,10 +255,6 @@ def render_config(
         else:
             lines.append(f"# {ident} = {default}")
     lines.append("")
-    lines.append("# --- vim binds: uncomment these to switch ---")
-    lines.extend(f"# {ident} = {chords}" for ident, chords in VIM_BINDS)
-
-    lines.append("")
     lines.append("# Input mode: applies to all places where user edits text")
     lines.append("# The same rule: space-separated chords, and a line left commented keeps its default.")
     for ident, default, description in input_entries:
@@ -333,9 +264,6 @@ def render_config(
             lines.append(f"{ident} = {config.keys[ident]}")
         else:
             lines.append(f"# {ident} = {default}")
-    lines.append("")
-    lines.append("# --- vim binds for typing: uncomment these to switch ---")
-    lines.extend(f"# {ident} = {chords}" for ident, chords in VIM_INPUT_BINDS)
     return "\n".join(lines).rstrip() + "\n"
 
 
