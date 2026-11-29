@@ -571,12 +571,22 @@ verbatim: the sections are how a reader tells which table a line lands in.
 
 **The file reads from what is used most to what is used least**, and a run of lines that answer the
 same question shares one comment above it. `keys.GROUPS` is that order for the keys (a structure of
-its own, because the table carries the comments that belong to the code), and the settings follow
-the same shape: how it saves, how it looks, how text behaves, the marks, then bookkeeping. A key
-line has no note of its own: the help screen describes every one, and forty-three sentences in the
-file is a wall. A test asserts every id appears in `GROUPS` exactly once, so a new binding cannot
-be left out of the file. **The file holds defaults only.** No commented
-preset, no alternative keymap offered inside it: a reader who wants vim writes the lines.
+its own, because the table carries the comments that belong to the code). A key line has no note of
+its own: the help screen describes every one, and forty-three sentences in the file is a wall. A test
+asserts every id appears in `GROUPS` exactly once, so a new binding cannot be left out of the file.
+**The file holds defaults only.** No commented preset, no alternative keymap offered inside it: a
+reader who wants vim writes the lines.
+
+**The sections are his, drawn with rules.** Bookkeeping (`created_by`, `desktop_asked`) leads with no
+banner, then `# Editor behavior` (autosave, and hot_reload on the branch), `# Appearance`
+(hide_footer, blink_cursor), `# Global action keys` (the shared seven), `# Command mode: ...` (the
+`# Marks:` block, then the map's groups) and `# Input mode: ...` (tab_width, page_lines,
+justify_width_default, then the typing groups). A banner is `#` plus dashes: one dash wider than a
+one-line heading, exactly the width of the longest line when the heading is several lines, because
+that is how the reader drew the file he wanted. Everything the file holds is indented one step under
+the comment it belongs to, commented keys included, so the prose keeps the margin and the settings
+line up in a column. `test_every_settings_line_is_indented_under_its_comment` holds that, and a test
+asserts a banner's two rules are the same width.
 
 **A prompt is text.** The drawers read `input_action` too, so undo and redo in a prompt are the
 shared `undo`/`redo`, and the bar names the chord that actually works there.
