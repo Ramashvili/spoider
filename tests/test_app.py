@@ -1,6 +1,7 @@
 import asyncio
 import json
 import re
+import sys
 import time
 from pathlib import Path
 
@@ -6627,7 +6628,10 @@ def test_the_install_says_it_writes_icons_before_it_does(monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "hicolor" in out and "spoider.png" in out, "the icon is named"
     assert " 7 sizes" in out
-    assert "wrote " not in out, "the plan is said before anything is written"
+    assert "already exists" not in out, "a fresh config home has nothing to replace"
+    wrote = [line for line in out.splitlines() if line.startswith("wrote ")]
+    assert len(wrote) == 1 and wrote[0].endswith("spoider.conf"), wrote
+    assert out.index(wrote[0]) < out.index("hicolor"), "the settings file is settled first"
 
 
 def test_the_first_run_question_names_the_icons_before_the_answer(
@@ -6939,7 +6943,88 @@ def test_install_desktop_does_not_open_the_editor(monkeypatch, tmp_path: Path):
     assert stop.value.code == 0
 
 
-# -- the first-run question about the desktop ------------------------------
+def test_install_desktop_writes_the_settings_file_it_names(tmp_path: Path, monkeypatch, capsys):
+    """The flag is an install, so a config home with no settings file gets one, before the rest."""
+    from spoider import app as module
+
+    config_home = tmp_path / "config"
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(config_home))
+    monkeypatch.setattr("spoider.app.install_desktop", lambda: 0)
+    assert not (config_home / "spoider" / "spoider.conf").exists()
+
+    with pytest.raises(SystemExit):
+        module.main(["--install-desktop"])
+
+    written = config_home / "spoider" / "spoider.conf"
+    assert written.exists(), "the file the run said it wrote is there"
+    assert "autosave = false" in written.read_text()
+    out = capsys.readouterr().out
+    assert f"wrote {written}" in out
+
+
+def test_install_desktop_offers_to_replace_a_settings_file_it_finds(
+    tmp_path: Path, monkeypatch, capsys
+):
+    """An existing file is the reader's; the flag asks before replacing it, and before the rest."""
+    from spoider import app as module
+
+    config_home = tmp_path / "config"
+    written = config_home / "spoider" / "spoider.conf"
+    written.parent.mkdir(parents=True)
+    written.write_text("autosave = true  # mine\n", encoding="utf-8")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(config_home))
+    monkeypatch.setattr(sys, "stdin", type("S", (), {"isatty": lambda self: True})())
+    monkeypatch.setattr("spoider.app.install_desktop", lambda: 0)
+    asked: list[str] = []
+    monkeypatch.setattr("builtins.input", lambda prompt: asked.append(prompt) or "n")
+
+    with pytest.raises(SystemExit):
+        module.main(["--install-desktop"])
+
+    assert asked == ["Replace it? [y/N] "], "one question, and it is about the file"
+    kept = written.read_text()
+    assert kept.startswith("autosave = true  # mine\n"), "no is no: the reader's line survives"
+    assert "created_by" not in kept, "and no template was written over it"
+    # the one line added records that the question is answered, which is not a replacement
+    assert kept.splitlines()[1:] == ["desktop_asked = true"], kept
+    out = capsys.readouterr().out
+    assert "already exists" in out
+    assert out.index("already exists") < out.index("hicolor"), "the settings file is settled first"
+
+
+def test_a_yes_replaces_the_settings_file_and_says_so(tmp_path: Path, monkeypatch, capsys):
+    """Replacing is allowed, and the sentence that says it comes after it happened."""
+    from spoider import app as module
+
+    config_home = tmp_path / "config"
+    written = config_home / "spoider" / "spoider.conf"
+    written.parent.mkdir(parents=True)
+    written.write_text("autosave = true  # mine\n", encoding="utf-8")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(config_home))
+    monkeypatch.setattr(sys, "stdin", type("S", (), {"isatty": lambda self: True})())
+    monkeypatch.setattr("spoider.app.install_desktop", lambda: 0)
+    monkeypatch.setattr("builtins.input", lambda prompt: "y")
+
+    with pytest.raises(SystemExit):
+        module.main(["--install-desktop"])
+
+    text = written.read_text()
+    assert "mine" not in text, "the template replaced the old file"
+    assert "desktop_asked = true" in text, "a registration that worked is recorded"
+
+
+def test_a_failed_registration_leaves_the_question_owed(tmp_path: Path, monkeypatch, capsys):
+    """An install that did not take must not record itself as answered."""
+    from spoider import app as module
+
+    config_home = tmp_path / "config"
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(config_home))
+    monkeypatch.setattr("spoider.app.install_desktop", lambda: 1)
+
+    with pytest.raises(SystemExit) as stop:
+        module.main(["--install-desktop"])
+    assert stop.value.code == 1
+    assert "desktop_asked = true" not in (config_home / "spoider" / "spoider.conf").read_text()
 
 
 def test_the_install_writes_nothing_where_the_tools_are_absent(tmp_path: Path, monkeypatch, capsys):

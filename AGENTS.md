@@ -383,6 +383,14 @@ cache rebuilders and sets the default. It writes nothing unless asked, and it re
 `Exec=` to the real binary path because a desktop session does not always have `~/.local/bin` on
 PATH.
 
+**The settings file comes first, and is settled before the files.** Both the first-run question and
+`--install-desktop` run `settings_file`: a missing config is written and then named in the past
+tense, an existing one is left alone unless the reader answers `Replace it? [y/N]` (asked only where
+a terminal can answer). Nothing prints "wrote" before the write: a sentence in the past tense that
+runs ahead of the file is how the question used to claim a config it never wrote. `--install-desktop`
+records `desktop_asked = true` only after a registration that returned 0, so a failed one leaves the
+question owed.
+
 **The ask counts what is already there.** `desktop.plan()` lists the files a registration writes,
 each marked `exists` (green) or `missing` (red), and a partly gone icon set says `missing 3 of 7`
 rather than sending the reader after a file that is not wrong. Any of them present turns the
