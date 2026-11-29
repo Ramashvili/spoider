@@ -171,10 +171,10 @@ class PromptBar(Drawer):
             self._answer()
         elif key in ("escape", "ctrl+c"):
             self._cancel()
-        elif self._action_for(key) == "undo":
+        elif self._action_for(key) == "undo_text":
             if buffer.undo():
                 self._changed()
-        elif self._action_for(key) == "redo":
+        elif self._action_for(key) == "redo_text":
             if buffer.redo():
                 self._changed()
         elif key in ("backspace", "alt+backspace"):
@@ -229,15 +229,16 @@ class PromptBar(Drawer):
         self.refresh()
 
     def _action_for(self, key: str) -> str | None:
-        """Which action a chord belongs to, according to the keymap in force.
+        """Which input action a chord belongs to, according to the keymap in force.
 
-        Undo and redo are read this way, so a chord the reader rebound works in a prompt as it
-        does in a cell instead of only the chords this file happens to spell.
+        A prompt holds text, so it reads the same table a cell does: undo and redo are the input
+        ones, and a chord the reader rebound works here as it does in a cell instead of only the
+        chords this file happens to spell.
         """
-        from .keys import action_chords, action_for
+        from .keys import input_action
 
         app = cast("SpoiderApp", self.app)
-        return action_for(action_chords(app.config.keys), key)
+        return input_action(key, app.config.keys)
 
     def on_paste(self, event: events.Paste) -> None:
         """Text the terminal pasted lands at the caret, on one line: a prompt is one row,

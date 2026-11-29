@@ -13,10 +13,10 @@ BINDINGS: list[Binding] = [
     # tab needs priority to beat Textual's focus-next binding.
     Binding("tab", "add_child", "child", priority=True, id="add_child"),
     # ^A selects: the whole text while typing, every sibling on the map
-    Binding("ctrl+a", "select_all", show=False, id="select_all"),
+    Binding("ctrl+a", "select_all", show=False, id="select_all_cells"),
     Binding("enter", "add_sibling", "sib", id="add_sibling"),
-    Binding("ctrl+j", "justify", "justify", id="justify"),
-    Binding("alt+6", "copy", "copy", id="copy"),
+    Binding("ctrl+j", "justify", "justify", id="justify_cell"),
+    Binding("alt+6", "copy", "copy", id="copy_cell"),
     # Seven of these have earned a bare key: they are reached for constantly and
     # collide with nothing, since h/j/k/l are the only bare letters spoken for. The
     # stack is `p` because ^I is Tab on a terminal without the kitty protocol.
@@ -26,8 +26,8 @@ BINDINGS: list[Binding] = [
     # itself, which is also why the punctuation keys are spelled by name here — a
     # bare comma would read as a separator.
     Binding("e,ctrl+e", "edit", "edit", id="edit"),
-    Binding("ctrl+k", "cut", "cut", id="cut"),
-    Binding("ctrl+u", "paste", "paste", id="paste"),
+    Binding("ctrl+k", "cut", "cut", id="cut_cell"),
+    Binding("ctrl+u", "paste", "paste", id="paste_cell"),
     Binding("p", "toggle_stack", "show stack", id="toggle_stack"),
     Binding("ctrl+d,delete", "delete", "del", id="delete"),
     # the label matches the help screen, which has always called this the file's properties:
@@ -85,8 +85,8 @@ BINDINGS: list[Binding] = [
     Binding("ctrl+s,f2", "save", "save", id="save"),
     Binding("ctrl+o,f12", "write", "write", id="write"),
     Binding("ctrl+x,f10", "quit", "quit", id="quit"),
-    Binding("ctrl+z,f3", "undo", "undo", id="undo"),
-    Binding("ctrl+r", "redo", "redo", id="redo"),
+    Binding("ctrl+z,f3", "undo", "undo", id="undo_map"),
+    Binding("ctrl+r", "redo", "redo", id="redo_map"),
     # Last on purpose: the bar drops its tail on a narrow terminal, and a shape
     # toggle matters less than saving or quitting. Help still lists it.
     Binding("ctrl+l", "layout", "layout", id="layout"),
@@ -95,6 +95,70 @@ BINDINGS: list[Binding] = [
     Binding("c", "colours", "colours", id="colours"),
 ]
 
+
+def _input(ident: str, chords: str, label: str, *, show: bool = False) -> Binding:
+    """One key of the text editing mode. Its id is its action: no app method answers it."""
+    return Binding(chords, ident, label, show=show, id=ident)
+
+
+#: **Input mode**: every key that belongs to a piece of text being edited, wherever that text is.
+#:
+#: These are not Textual bindings: while a cell (or a prompt) holds the text, the buffer answers them
+#: itself, and a binding here would need an `action_*` method that could only ever say "not now".
+#: They are data so that the config can name them, the bar can print them and one table says what a
+#: key means while somebody types `applies to all places where user edits text`.
+#:
+#: Only the keys that cannot be guessed are shown on the bar: a reader who is typing already knows
+#: what Backspace does.
+INPUT_BINDINGS: list[Binding] = [
+    # leaving the text
+    _input("finish_cell", "enter", "done", show=True),
+    _input("leave_cell", "escape", "done"),
+    _input("discard_cell", "ctrl+c", "cancel", show=True),
+    _input("insert_line_break", "shift+enter", "new line", show=True),
+    _input("insert_tab", "tab", "tab"),
+    # deleting
+    _input("delete_char_back", "backspace", "erase"),
+    _input("delete_char_forward", "delete", "erase forward"),
+    _input("delete_word_back", "ctrl+w,alt+backspace", "erase word"),
+    _input("delete_word_forward", "alt+d,alt+delete", "erase word forward"),
+    _input("toggle_overwrite", "insert", "overwrite", show=True),
+    # moving the caret
+    _input("caret_left", "left", "move", show=True),
+    _input("caret_right", "right", "move"),
+    _input("caret_up", "up", "move"),
+    _input("caret_down", "down", "move"),
+    _input("caret_home", "home", "line start"),
+    _input("caret_end", "end,ctrl+e", "line end"),
+    _input("caret_page_up", "pageup", "page up"),
+    _input("caret_page_down", "pagedown", "page down"),
+    _input("caret_document_home", "ctrl+home", "text start"),
+    _input("caret_document_end", "ctrl+end", "text end"),
+    _input("caret_word_left", "ctrl+left", "word left"),
+    _input("caret_word_right", "ctrl+right", "word right"),
+    # selecting: the same moves, with the run growing
+    _input("select_left", "shift+left", "select"),
+    _input("select_right", "shift+right", "select"),
+    _input("select_up", "shift+up", "select"),
+    _input("select_down", "shift+down", "select"),
+    _input("select_home", "shift+home", "select to start"),
+    _input("select_end", "shift+end", "select to end"),
+    _input("select_page_up", "shift+pageup", "select a page up"),
+    _input("select_page_down", "shift+pagedown", "select a page down"),
+    _input("select_word_left", "ctrl+shift+left", "select a word left"),
+    _input("select_word_right", "ctrl+shift+right", "select a word right"),
+    _input("select_all_text", "ctrl+a", "select all"),
+    # the clipboard, the history and the fill, on the text rather than on cells
+    _input("cut_selected_text", "ctrl+k", "cut", show=True),
+    _input("copy_selected_text", "alt+6", "copy", show=True),
+    _input("paste_text", "ctrl+u", "paste", show=True),
+    _input("justify_text", "ctrl+j", "justify", show=True),
+    _input("undo_text", "ctrl+z", "undo"),
+    _input("redo_text", "ctrl+r", "redo"),
+]
+
+#: The two modes, by the name a config section and the help screen use.
+TABLES: dict[str, list[Binding]] = {"command": BINDINGS, "input": INPUT_BINDINGS}
 
 #: What a pressed key and a config line have in common, and what Textual needs.
 #:
@@ -181,19 +245,24 @@ def action_for(chords: dict[str, list[str]], key: str) -> str | None:
     return None
 
 
-def action_chords(overrides: dict[str, str] | None = None) -> dict[str, list[str]]:
+def action_chords(
+    overrides: dict[str, str] | None = None, *, mode: str = "command"
+) -> dict[str, list[str]]:
     """Every chord each action answers to, in the order the bindings list them.
 
     A config line names one action and lists the chords it answers to, so the line
     is the whole truth for that action: a chord left off it stops working, which is
     what "the file says what the keys are" means. Defaults come from the binding
     table, split where a single binding already carries several keys ("ctrl+p,up").
+
+    `mode` picks the table: command mode for the map, input mode for text being edited. A chord
+    may mean one thing in each, which is why clashes are refused within a mode and not across them.
     """
-    return resolve(overrides)[0]
+    return resolve(overrides, mode=mode)[0]
 
 
 def resolve(
-    overrides: dict[str, str] | None = None,
+    overrides: dict[str, str] | None = None, *, mode: str = "command"
 ) -> tuple[dict[str, list[str]], list[tuple[str, str]]]:
     """The chords each action answers to, and the ones that had to be refused.
 
@@ -206,7 +275,7 @@ def resolve(
     """
     chords: dict[str, list[str]] = {}
     action_of: dict[str, str] = {}
-    for binding in BINDINGS:
+    for binding in TABLES[mode]:
         if not binding.id:
             continue
         action_of[binding.id] = binding.action
@@ -247,6 +316,35 @@ def resolve(
             owner.setdefault(chord, action)
         chords[action] = kept
     return chords, clashes
+def chords_by_id(
+    overrides: dict[str, str] | None = None, *, mode: str = "command"
+) -> dict[str, list[str]]:
+    """id -> every chord that action answers to.
+
+    What the config file, the help screen and the panel bar read. Ids are named after the action
+    and the situation it acts on (`cut_cell`, `cut_selected_text`), so this is the only lookup that
+    may be keyed by id: `action_chords` stays keyed by action because Textual's keymap is.
+    """
+    chords = action_chords(overrides, mode=mode)
+    by_id: dict[str, list[str]] = {}
+    for binding in TABLES[mode]:
+        if not binding.id:
+            continue
+        by_id[binding.id] = chords.get(binding.action) or [
+            part.strip() for part in binding.key.split(",") if part.strip()
+        ]
+    return by_id
+
+
+def input_action(key: str, overrides: dict[str, str] | None = None) -> str | None:
+    """Which input action a pressed key belongs to, or None while the key belongs to nobody.
+
+    One call for the buffer: while text is open for editing, every key is asked here and nowhere
+    else, so the config's input section is the whole truth for what typing does.
+    """
+    return action_for(action_chords(overrides, mode="input"), key)
+
+
 def build_binding_keymap(overrides: dict[str, str] | None = None) -> dict[str, str]:
     """binding id -> "a,b", which is the shape `App.set_keymap` wants.
 
@@ -281,14 +379,16 @@ def default_keymap() -> dict[str, str]:
     """id -> the first chord that action was born with; the whole of it in
     `action_chords`, so the two cannot drift apart."""
     return build_keymap()
-def build_keymap(overrides: dict[str, str] | None = None) -> dict[str, str]:
+def build_keymap(
+    overrides: dict[str, str] | None = None, *, mode: str = "command"
+) -> dict[str, str]:
     """id -> the first chord its action answers to, which is what the bars show.
 
     Unknown ids and blank lines are ignored, so a typo in the config cannot take a
     key away from you. The whole list lives in `action_chords`."""
-    chords = action_chords(overrides)
+    chords = action_chords(overrides, mode=mode)
     keymap: dict[str, str] = {}
-    for binding in BINDINGS:
+    for binding in TABLES[mode]:
         if not binding.id:
             continue
         listed = chords.get(binding.action, [binding.key])

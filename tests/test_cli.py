@@ -30,7 +30,7 @@ def _run(monkeypatch, argv: list[str]) -> dict:
             self.load_error = None
             self.config_path = Path("/nonexistent/spoider.conf")
 
-        def _key_entries(self) -> list[tuple[str, str, str]]:
+        def _key_entries(self, mode: str = "command") -> list[tuple[str, str, str]]:
             return []
 
         def run(self, **kwargs) -> None:

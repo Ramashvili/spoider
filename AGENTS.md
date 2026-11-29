@@ -583,6 +583,36 @@ the autouse fixture, its own `XDG_CONFIG_HOME`.
 Each test gets its own `XDG_CONFIG_HOME` from the autouse fixture in `conftest.py`, so
 the suite neither reads nor writes the real `~/.config/spoider/spoider.conf`.
 
+## Two modes: command and input
+
+The keys come in two tables, `BINDINGS` (command mode: overview navigation and cell
+manipulation) and `INPUT_BINDINGS` (input mode: everything that belongs to a piece of text
+being edited, wherever that text is). `keys.TABLES` names both; `action_chords(mode=...)`,
+`build_keymap(mode=...)` and `input_action` pick one.
+
+**Input actions are data, not Textual bindings.** While a cell or a prompt holds the text,
+the buffer answers every key itself, so an input action needs no `action_*` method on the
+app: its id *is* its action, and `handle_edit_key` asks `input_action` once per keystroke
+instead of walking a chain of comparisons. `TEXT_MOVES` and `TEXT_STEPS` say which buffer
+method an action calls; the rest are the few that are a step of their own.
+
+**A chord may mean one thing in each mode.** `ctrl+k` cuts the selected cells in command
+mode and the selected text in input mode. Clashes are refused within a mode only, which is
+what makes the shared chord legal; the ids differ (`cut` vs `cut_selected_text`) so the file
+can split them.
+
+**One file, two sections.** The template writes the command lines under
+`# Command mode: overview navigation and cell manipulation` and the input lines under
+`# Input mode: applies to all places where user edits text`, each with its own commented vim
+block. His wording, verbatim: the sections are how a reader tells which table a line lands in.
+
+**A prompt is text.** The drawers read `input_action` too, so undo and redo in a prompt are
+`undo_text`/`redo_text` and the bar names the chord that actually works there.
+
+**The bar while typing is built from the table**, not from literal caps: `EDIT_HINTS` names
+the actions, `edit_chunks` reads their chords from the input keymap, so a rebound chord shows
+as the chord the reader presses.
+
 ## Chords: one line per action
 
 The rc file names an action and lists *every* chord that action answers to, space
@@ -598,11 +628,18 @@ bare comma would be read as the separator. The separate ids that used to carry t
 aliases (`edit_alt`, `left_vim`, `delete_key`, …) are gone, and a config that still
 names one has that line dropped as unknown.
 
-**Every binding is named after its action.** `go_left` moves the cursor left, `go_up`
-walks to the previous sibling, `go_end` goes to the deepest cell. The two used to
-disagree (`left` was `go_left`, `prev` was `prev`), which made the file read
-`left = left` and left the reader guessing which of the two names a line takes; a test
-now asserts `binding.id == binding.action` for every binding, so they cannot drift.
+**Every binding is named after its action, and after what it acts on when two modes
+could both claim it.** `go_left` moves the cursor left, `go_up` walks to the previous
+sibling, `go_end` goes to the deepest cell. The pair that used to disagree (`left` was
+`go_left`, `prev` was `prev`) made the file read `left = left`; a test now asserts the id
+is the action, alone or followed by its situation (`cut_cell`, `undo_map`,
+`cut_selected_text`), so neither can drift.
+
+**`action_chords` is keyed by action; `chords_by_id` is keyed by id.** Textual's keymap,
+the config line and the help all name an id, so anything the reader sees goes through
+`chords_by_id`; `action_chords` exists for `action_for`, which answers with the action to
+run. Mixing the two is a KeyError, and the ids diverged from the action names the moment
+the two modes split.
 
 **The keymap is keyed by binding id**, because that is what `App.set_keymap` and
 `BindingsMap.apply_keymap` look a binding up by (`keymap.get(binding.id)`) and what the

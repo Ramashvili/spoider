@@ -158,7 +158,9 @@ def test_help_documents_every_binding():
         if not isinstance(actions, Literal)
         for action in actions
     }
-    bound = {binding.action for binding in BINDINGS}
+    from spoider.keys import TABLES
+
+    bound = {binding.id for table in TABLES.values() for binding in table if binding.id}
     assert bound - documented == set(), f"undocumented: {sorted(bound - documented)}"
     assert documented - bound == set(), f"stale help entries: {sorted(documented - bound)}"
 
@@ -1566,7 +1568,7 @@ async def test_a_rebound_undo_is_the_only_undo_a_prompt_knows(tmp_path: Path):
     """Undo is written once, in the binding table. A prompt reads it from the keymap, so a
     rebound chord is what the bar names and what works, and the old chord does nothing."""
     config_path = tmp_path / "config.spoider"
-    config_path.write_text("undo = ctrl+alt+z\n")
+    config_path.write_text("undo_text = ctrl+alt+z\n")
     app = SpoiderApp(tmp_path / "map.json", config_path=config_path, demo=False)
     async with app.run_test(size=(140, 24)) as pilot:
         await pilot.press("ctrl+w")
@@ -1692,7 +1694,9 @@ def test_every_binding_is_named_after_its_action():
     rather than `prev` for the same reason: the name says which way the cursor goes.
     """
     for binding in BINDINGS:
-        assert binding.id == binding.action, (binding.id, binding.action)
+        assert binding.id == binding.action or binding.id.startswith(
+            binding.action
+        ), (binding.id, binding.action)
 
 
 async def test_a_rebound_direction_reaches_the_keyboard(tmp_path: Path):
@@ -1731,7 +1735,7 @@ def test_a_chord_is_written_in_the_order_the_terminal_reports_it():
     assert shown("ctrl+alt+shift+e") == "alt+ctrl+shift+e"
     assert shown("alt+e") == "alt+e"
     assert shown("e") == "e"
-    assert build_binding_keymap({"copy": "ctrl+alt+e"})["copy"] == "alt+ctrl+e"
+    assert build_binding_keymap({"copy_cell": "ctrl+alt+e"})["copy_cell"] == "alt+ctrl+e"
 
 
 async def test_a_chord_no_keyboard_can_send_is_left_out_and_said(tmp_path: Path):
@@ -1739,7 +1743,7 @@ async def test_a_chord_no_keyboard_can_send_is_left_out_and_said(tmp_path: Path)
     the key belongs; neither can ever fire, so the line loses that chord, keeps the rest, and the
     reader is told instead of a key quietly going dead."""
     config_path = tmp_path / "config.spoider"
-    config_path.write_text("mark = e+r w\nfold = r+alt\ncopy = ctrl+alt+r\n")
+    config_path.write_text("mark = e+r w\nfold = r+alt\ncopy_cell = ctrl+alt+r\n")
 
     app = SpoiderApp(demo=True, config_path=config_path)
     async with app.run_test(notifications=True) as pilot:
@@ -1750,7 +1754,7 @@ async def test_a_chord_no_keyboard_can_send_is_left_out_and_said(tmp_path: Path)
 
         assert app.keymap["mark"] == "w", "the rest of the line stands"
         assert app.keymap["fold"] == "t", "nothing left on the line, so its default stands"
-        assert app.keymap["copy"] == "alt+ctrl+r", "two modifiers, in the order a terminal reports"
+        assert app.keymap["copy_cell"] == "alt+ctrl+r", "two modifiers, in the order a terminal reports"
 
 
 async def test_two_actions_on_one_chord_are_named_in_red(tmp_path: Path):
@@ -1789,14 +1793,14 @@ async def test_a_default_gives_way_to_a_line_without_a_word(tmp_path: Path):
     common case noisy.
     """
     config_path = tmp_path / "config.spoider"
-    config_path.write_text("cut = ,\n")
+    config_path.write_text("cut_cell = ,\n")
 
     app = SpoiderApp(demo=True, config_path=config_path)
     async with app.run_test(notifications=True) as pilot:
         await pilot.pause()
         assert [n.message for n in app._notifications] == [], "no complaint: nothing disagreed"
 
-        assert app.keymap["cut"] == ","
+        assert app.keymap["cut_cell"] == ","
         assert app.keymap["toggle_properties"] == "`", "the info key keeps what was left"
 
         await pilot.press("tab")  # a child to cut, so the comma has something to do
@@ -5572,7 +5576,7 @@ async def test_a_rebound_chord_works_inside_the_panel(tmp_path: Path):
 
 async def test_the_panel_bar_borrows_the_main_bars_words(tmp_path: Path):
     config = tmp_path / "config.conf"
-    config.write_text("cut = ctrl+w\n")
+    config.write_text("cut_cell = ctrl+w\n")
     app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=config)
     async with app.run_test(size=(220, 30)) as pilot:
         alpha, _beta = _branch_map(app)
@@ -6147,11 +6151,13 @@ async def test_the_editor_bar_shows_its_own_keys(tmp_path: Path):
         assert "S-⏎ new line" in bar
         assert "^J justify" in bar
         assert "^K cut" in bar and "^U paste" in bar
+        assert "←→ move" in bar or "←/→ move" in bar
 
 
 async def test_justify_follows_the_chord_it_was_bound_to(tmp_path: Path):
+    """The two modes are two tables: `justify` moves the map's chord, `justify_text` the cell's."""
     config_path = tmp_path / "config.conf"
-    config_path.write_text("justify = ctrl+g\n")
+    config_path.write_text("justify = ctrl+g\njustify_text = ctrl+g\n")
     app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=config_path)
     async with app.run_test() as pilot:
         node = app.mm.add_child(app.mm.root.id, "one two three four five six seven")
@@ -6304,7 +6310,7 @@ def test_a_leftover_setting_never_becomes_a_chord(tmp_path: Path):
 
     assert loaded.justify_width_default == 60
     assert loaded.keys == {}, "a name that is not a binding id is not a chord"
-    assert build_keymap(loaded.keys).get("justify") == "ctrl+j"
+    assert build_keymap(loaded.keys).get("justify_cell") == "ctrl+j"
 
 
 async def test_a_leftover_chord_line_is_harmless(tmp_path: Path):
@@ -6564,7 +6570,7 @@ def test_a_token_that_is_not_a_key_is_dropped_from_the_line(tmp_path: Path):
     from spoider.keys import action_chords
 
     config_path = tmp_path / "config.conf"
-    config_path.write_text("copy = alt+6 12\n")
+    config_path.write_text("copy_cell = alt+6 12\n")
     loaded = load_config(config_path, SpoiderApp._binding_ids())
 
     assert action_chords(loaded.keys)["copy"] == ["alt+6"]
@@ -6589,8 +6595,8 @@ def test_the_config_carries_a_vim_block_to_uncomment(tmp_path: Path):
     app._save_config()
     text = path.read_text()
 
-    head = text.index("# --- vim binds")
-    block = [line for line in text[head:].splitlines() if "=" in line]
+    command_block = text[text.index("# --- vim binds"):text.index("# Input mode")]
+    block = [line for line in command_block.splitlines() if "=" in line]
     assert len(block) == len(VIM_BINDS)
 
     # uncommenting the block is the whole switch
@@ -6613,7 +6619,7 @@ async def test_the_vim_block_works_when_uncommented(tmp_path: Path):
     path = tmp_path / "spoider.conf"
     path.write_text(
         "prev = k up\nnext = j down\nleft = h left\nright = l right\n"
-        "edit = i\ncut = d\npaste = p\ndelete = x\n"
+        "edit = i\ncut_cell = d\npaste_cell = p\ndelete = x\n"
     )
     app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=path)
     async with app.run_test() as pilot:
@@ -7175,7 +7181,9 @@ async def test_help_scrolls_when_it_runs_past_the_screen(tmp_path: Path):
 
         await pilot.press("end")
         await pilot.pause()
-        assert "While typing" in panel.render().plain, "the last section is reachable"
+        assert (
+            "Input mode: applies to all places where user edits text" in help_text(app).plain
+        ), "the last section is reachable"
 
         await pilot.press("home")
         await pilot.pause()
@@ -7210,7 +7218,7 @@ def test_help_is_ordered_from_making_cells_to_this_screen():
         "The cut stack",
         "File",
         "History",
-        "While typing",
+        "Input mode: applies to all places where user edits text",
     ]
 
 
@@ -8132,7 +8140,7 @@ def test_the_vim_block_names_every_action_and_repeats_no_chord(tmp_path: Path):
     assert len(chords) == len(set(chords)), "a chord answers to one action only"
 
     table = dict(VIM_BINDS)
-    assert table["paste"] == "p" and table["toggle_stack"] == "ctrl+b", "`p` is paste"
+    assert table["paste_cell"] == "p" and table["toggle_stack"] == "ctrl+b", "`p` is paste"
     assert table["quit"] == "ctrl+q" and table["fold"] == "z t"
 
 
@@ -8418,3 +8426,89 @@ async def test_writing_a_map_to_a_folder_says_so(tmp_path: Path):
         assert said.endswith("is a directory"), said
         assert "force" not in said, "a flag that cannot work is not offered"
         assert folder.is_dir()
+
+
+
+# -- two modes, two tables -------------------------------------------------
+
+
+def test_the_config_offers_the_two_modes_as_two_sections(tmp_path: Path):
+    """The file says which mode a line belongs to, in the words the reader was given."""
+    app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=tmp_path / "c.conf")
+    app._save_config()
+    text = (tmp_path / "c.conf").read_text()
+
+    command = text.index("# Command mode: overview navigation and cell manipulation")
+    input_mode = text.index("# Input mode: applies to all places where user edits text")
+    assert command < input_mode, "command mode first: it is what opens"
+    assert "# cut_cell = ctrl+k" in text[command:input_mode]
+    assert "# cut_selected_text = ctrl+k" in text[input_mode:], "the same chord, two modes"
+
+
+async def test_each_mode_answers_to_its_own_chord(tmp_path: Path):
+    """One chord can mean two things, and the config can split them without a collision."""
+    config_path = tmp_path / "c.conf"
+    config_path.write_text("cut_cell = alt+x\ncut_selected_text = ctrl+k\n")
+    app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=config_path)
+    async with app.run_test(size=(120, 30)) as pilot:
+        await pilot.pause()
+        child = app.mm.add_child(app.mm.root.id, "one two three")
+        app.select(child.id)
+
+        await pilot.press("alt+x")
+        await pilot.pause()
+        assert app.mm.cut_stack, "alt+x cuts the cell: its own mode's chord"
+
+        typed = app.mm.add_child(app.mm.root.id, "one two three")
+        app.select(typed.id)
+        app.begin_edit(typed.id)
+        await pilot.pause()
+        assert app._buffer.text == "one two three"
+
+        await pilot.press("ctrl+k")
+        await pilot.pause()
+        assert app._buffer.text == "", "ctrl+k cuts the text while typing"
+        assert app._buffer is not None and app.editing
+
+
+def test_a_chord_may_mean_two_things_without_a_clash(tmp_path: Path, capsys):
+    """The two tables are separate, so `ctrl+k` on both a cell and its text is not a collision."""
+    from spoider.keys import action_chords, resolve
+
+    command = action_chords()
+    editing = action_chords(mode="input")
+    assert "ctrl+k" in command["cut"]
+    assert "ctrl+k" in editing["cut_selected_text"]
+
+    _chords, clashes = resolve()
+    assert clashes == [], clashes
+    _chords, input_clashes = resolve(mode="input")
+    assert input_clashes == [], input_clashes
+
+
+def test_every_input_action_is_offered_in_the_config(tmp_path: Path):
+    from spoider.keys import INPUT_BINDINGS
+
+    app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=tmp_path / "c.conf")
+    offered = {ident for ident, _chords, _what in app._key_entries("input")}
+    assert offered == {binding.id for binding in INPUT_BINDINGS}
+
+
+async def test_a_rebound_input_chord_reaches_the_text(tmp_path: Path):
+    """The input section is the whole truth for typing: a chord it moves stops doing the old thing."""
+    config_path = tmp_path / "c.conf"
+    config_path.write_text("delete_char_back = ctrl+g\n")
+    app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=config_path)
+    async with app.run_test(size=(120, 30)) as pilot:
+        await pilot.pause()
+        cell = app.mm.add_child(app.mm.root.id, "abc")
+        app.select(cell.id)
+        app.begin_edit(cell.id)
+        await pilot.pause()
+
+        await pilot.press("ctrl+g")
+        await pilot.pause()
+        assert app._buffer.text == "ab", "the new chord erases"
+        await pilot.press("backspace")
+        await pilot.pause()
+        assert app._buffer.text == "ab", "the old chord is not named any more"

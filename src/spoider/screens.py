@@ -13,7 +13,7 @@ from rich.cells import cell_len
 from rich.text import Text
 
 from .chrome import key_cap
-from .keys import action_chords
+from .keys import chords_by_id
 
 if TYPE_CHECKING:
     from .app import SpoiderApp
@@ -50,8 +50,8 @@ HELP: tuple[HelpSection, ...] = (
             (("add_sibling",), "add a sibling after the selection"),
             (("edit",), "rename the selected cell in place"),
             (("delete",), "delete the cell and everything under it"),
-            (("copy",), "copy the cell's text to the clipboard"),
-            (("justify",), "reflow the cell's text to a width you type"),
+            (("copy_cell",), "copy the cell's text to the clipboard"),
+            (("justify_cell",), "reflow the cell's text to a width you type"),
         ),
     ),
     (
@@ -74,7 +74,7 @@ HELP: tuple[HelpSection, ...] = (
                 "hold shift and an arrow: select a run of siblings",
             ),
             (("clear_selection",), "back to a single cell, without moving"),
-            (("select_all",), "select every sibling of the selected cell"),
+            (("select_all_cells",), "select every sibling of the selected cell"),
             (("go_home",), "the main cell of this tree"),
             (("go_end",), "the deepest cell below this one"),
             (("top_sibling",), "the first sibling under the same parent"),
@@ -101,8 +101,8 @@ HELP: tuple[HelpSection, ...] = (
     (
         "The cut stack",
         (
-            (("cut",), "cut the cells into a LIFO stack, to paste back anywhere"),
-            (("paste",), "paste the newest cut; the older ones stay on the stack"),
+            (("cut_cell",), "cut the cells into a LIFO stack, to paste back anywhere"),
+            (("paste_cell",), "paste the newest cut; the older ones stay on the stack"),
             (("toggle_stack",), "open the cut stack: its keys are the map's own"),
         ),
     ),
@@ -117,22 +117,31 @@ HELP: tuple[HelpSection, ...] = (
     (
         "History",
         (
-            (("undo",), "undo the last edit"),
-            (("redo",), "redo the last undone edit"),
+            (("undo_map",), "undo the last edit"),
+            (("redo_map",), "redo the last undone edit"),
         ),
     ),
     (
-        "While typing",
+        "Input mode: applies to all places where user edits text",
         (
-            (Literal("⏎  esc"), "done: keep the text and leave the cell"),
-            (Literal("^C"), "cancel: leave the cell without the change"),
-            (Literal("S-⏎"), "start a new line"),
-            (Literal("^J"), "justify to a width you type; the width is remembered"),
-            (Literal("^K  M-6  ^U"), "cut, copy and paste the text"),
-            (Literal("ins"), "overwrite: typing replaces the character under the caret"),
-            (Literal("M-⌫  M-d"), "delete a word back, or forward"),
-            (Literal("S-←↑↓→"), "select text; home and end keep to the line"),
-            (Literal("^A"), "select all the text in the cell"),
+            (("finish_cell", "leave_cell"), "done: keep the text and leave the cell"),
+            (("discard_cell",), "cancel: leave the cell without the change"),
+            (("insert_line_break",), "start a new line"),
+            (("insert_tab",), "type a tab"),
+            (("justify_text",), "justify to a width you type; the width is remembered"),
+            (("cut_selected_text", "copy_selected_text", "paste_text"), "cut, copy and paste the text"),
+            (("undo_text", "redo_text"), "undo and redo the typing"),
+            (("toggle_overwrite",), "overwrite: typing replaces the character under the caret"),
+            (("delete_char_back", "delete_char_forward"), "erase a character back, or forward"),
+            (("delete_word_back", "delete_word_forward"), "erase a word back, or forward"),
+            (("caret_left", "caret_right", "caret_up", "caret_down"), "move the caret"),
+            (("caret_home", "caret_end", "caret_page_up", "caret_page_down",
+              "caret_document_home", "caret_document_end"), "jump: line ends, a page, or the text"),
+            (("caret_word_left", "caret_word_right"), "move by a word"),
+            (("select_left", "select_right", "select_up", "select_down", "select_home",
+              "select_end", "select_page_up", "select_page_down", "select_word_left",
+              "select_word_right"), "select text: by character, word or page"),
+            (("select_all_text",), "select all the text"),
         ),
     ),
 )
@@ -164,7 +173,12 @@ def keys_for(app: SpoiderApp, actions: tuple[str, ...]) -> str:
     and `go_left` reads `←  ^B  h` with the arrow still leading. A binding whose chords
     were all refused says `none` rather than showing a key it no longer has.
     """
-    chords = action_chords(app.config.keys)
+    # both tables: an input id is as real a line in the help as a command one, and the ids are
+    # unique across the modes, so one lookup answers for either
+    chords = {
+        **chords_by_id(app.config.keys),
+        **chords_by_id(app.config.keys, mode="input"),
+    }
     caps: list[str] = []
     for action in actions:
         listed = chords.get(action) or []

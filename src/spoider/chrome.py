@@ -63,20 +63,20 @@ BAR_ORDER: tuple[str, ...] = (
     "quit",
     "save",
     "write",
-    "undo",
-    "redo",
-    "copy",
+    "undo_map",
+    "redo_map",
+    "copy_cell",
     "search",
     "edit",
     "mark",
     "set_marks",
-    "justify",
+    "justify_cell",
     "delete",
-    "cut",
-    "paste",
+    "cut_cell",
+    "paste_cell",
     "toggle_stack",
     "fold",
-    "select_all",
+    "select_all_cells",
     "layout",
     "colours",
     "spacing_more",
@@ -355,16 +355,20 @@ def compose_footer(width: int, hints: Sequence[Text], pinned: Text | None = None
 
 #: Ranked, like the map's bar: finishing the cell first, then the keys that do
 #: something the arrows cannot. A narrow bar drops the tail.
-EDIT_HINTS = (
+#: What the bar offers while a cell holds the text, as input actions with one label per row.
+#:
+#: Actions rather than caps, so a chord the reader has rebound shows the chord they press. The keys
+#: a reader can guess are not here: Backspace needs no reminder.
+EDIT_HINTS: tuple[tuple[tuple[str, ...], str], ...] = (
     # enter and esc both keep the text and leave; only ^C leaves without it
-    ("⏎/esc", "done"),
-    ("S-⏎", "new line"),
-    ("^C", "cancel"),
-    ("^K", "cut"),
-    ("^U", "paste"),
-    ("^J", "justify"),
-    ("ins", "overwrite"),
-    ("←→", "move"),
+    (("finish_cell", "leave_cell"), "done"),
+    (("insert_line_break",), "new line"),
+    (("discard_cell",), "cancel"),
+    (("cut_selected_text",), "cut"),
+    (("paste_text",), "paste"),
+    (("justify_text",), "justify"),
+    (("toggle_overwrite",), "overwrite"),
+    (("caret_left", "caret_right"), "move"),
 )
 
 
@@ -376,8 +380,20 @@ SEARCH_HINTS = (
 )
 
 
-def edit_chunks() -> list[Text]:
-    return [entry(key, label, literal=True) for key, label in EDIT_HINTS]
+def edit_chunks(keymap: dict[str, str] | None = None) -> list[Text]:
+    """The bar while typing, with each cap read from the input keymap.
+
+    A row whose actions all lost their chords is dropped: the bar says what can be pressed, and a
+    label with no key in front of it reads as furniture.
+    """
+    keymap = keymap or {}
+    chunks: list[Text] = []
+    for actions, label in EDIT_HINTS:
+        caps = [key_cap(keymap.get(action) or "") for action in actions]
+        caps = [cap for index, cap in enumerate(caps) if cap and cap not in caps[:index]]
+        if caps:
+            chunks.append(entry("/".join(caps), label, literal=True))
+    return chunks
 
 
 def search_chunks() -> list[Text]:
@@ -487,7 +503,7 @@ class FooterBar(Widget):
             return Text("")
         spoider = cast("SpoiderApp", self.app)
         if self.mode == "edit":
-            hints = edit_chunks()
+            hints = edit_chunks(spoider.input_keymap)
         elif self.mode == "stack":
             spoider = cast("SpoiderApp", self.app)
             hints = stack_chunks(BINDINGS, spoider.keymap)
