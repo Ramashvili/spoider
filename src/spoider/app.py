@@ -1926,24 +1926,10 @@ def main(argv: list[str] | None = None) -> None:
     if args.export and args.output is None and args.export not in TEXT_FORMATS:
         parser.error(f"{args.export} is a picture: name the file with -o/--output")
     if args.install_desktop:
-        # the settings file first, then the desktop files: the same order the first-run question
-        # takes, without a question for the registration itself, which the flag already answered
-        config_path = default_config_path()
-        config = load_config(config_path, binding_ids())
-        settings_file(
-            config,
-            config_path,
-            config_entries(config),
-            config_entries(config, "input"),
-            replace_asked=True,
-        )
-        print()
+        # the desktop and nothing else: the settings file is the editor's business, and a
+        # registration that mentioned it would be asking about a file it has no use for
         print("\n".join(desktop_plan()[0]))
-        code = install_desktop()
-        if code == 0:
-            # the registration was made, so the first-run question has been answered
-            update_config(config_path, {"desktop_asked": "true"})
-        raise SystemExit(code)
+        raise SystemExit(install_desktop())
     path = Path(args.path).expanduser() if args.path else None
     if args.export:
         from .formats import ExportError
