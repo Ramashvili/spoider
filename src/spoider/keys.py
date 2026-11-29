@@ -157,6 +157,118 @@ INPUT_BINDINGS: list[Binding] = [
     _input("redo_text", "ctrl+r", "redo"),
 ]
 
+#: The order the config file reads in, and the words that group it: what is reached for most, first.
+#:
+#: A structure of its own rather than the table's order: the table carries the comments that belong
+#: to the code, while this is how the file is read, and neighbouring lines that answer the same
+#: question share one comment above them. A test asserts every id is here exactly once, so a new
+#: binding cannot be left out of the file.
+GROUPS: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
+    "command": (
+        (
+            "making cells and typing into them",
+            ("add_sibling", "add_child", "edit", "justify_cell"),
+        ),
+        (
+            "moving around the map",
+            (
+                "go_up",
+                "go_down",
+                "go_left",
+                "go_right",
+                "go_home",
+                "go_end",
+                "top_sibling",
+                "bottom_sibling",
+            ),
+        ),
+        (
+            "selecting several cells",
+            (
+                "extend_prev",
+                "extend_next",
+                "extend_left",
+                "extend_right",
+                "clear_selection",
+                "select_all_cells",
+            ),
+        ),
+        (
+            "cutting, copying, pasting, deleting",
+            ("cut_cell", "copy_cell", "paste_cell", "toggle_stack", "delete"),
+        ),
+        ("undo and redo", ("undo_map", "redo_map")),
+        ("marks and folds", ("mark", "set_marks", "fold")),
+        ("searching", ("search", "next_match", "previous_match")),
+        (
+            "reordering and spacing",
+            ("move_up", "move_down", "spacing_more", "spacing_less", "layout"),
+        ),
+        ("saving and leaving", ("save", "write", "quit")),
+        ("the drawers and the look", ("toggle_properties", "settings", "help", "colours")),
+    ),
+    "input": (
+        (
+            "leaving the cell: Enter, Esc and ^C",
+            ("finish_cell", "leave_cell", "discard_cell", "insert_line_break", "insert_tab"),
+        ),
+        (
+            "erasing",
+            (
+                "delete_char_back",
+                "delete_char_forward",
+                "delete_word_back",
+                "delete_word_forward",
+                "toggle_overwrite",
+            ),
+        ),
+        (
+            "moving the caret",
+            (
+                "caret_left",
+                "caret_right",
+                "caret_up",
+                "caret_down",
+                "caret_home",
+                "caret_end",
+                "caret_page_up",
+                "caret_page_down",
+                "caret_document_home",
+                "caret_document_end",
+                "caret_word_left",
+                "caret_word_right",
+            ),
+        ),
+        (
+            "selecting text",
+            (
+                "select_left",
+                "select_right",
+                "select_up",
+                "select_down",
+                "select_home",
+                "select_end",
+                "select_page_up",
+                "select_page_down",
+                "select_word_left",
+                "select_word_right",
+                "select_all_text",
+            ),
+        ),
+        (
+            "the clipboard, the history and the fill",
+            (
+                "cut_selected_text",
+                "copy_selected_text",
+                "paste_text",
+                "undo_text",
+                "redo_text",
+                "justify_text",
+            ),
+        ),
+    ),
+}
+
 #: The two modes, by the name a config section and the help screen use.
 TABLES: dict[str, list[Binding]] = {"command": BINDINGS, "input": INPUT_BINDINGS}
 

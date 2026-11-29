@@ -537,7 +537,15 @@ can split them.
 **One file, two sections.** The template writes the command lines under
 `# Command mode: overview navigation and cell manipulation` and the input lines under
 `# Input mode: applies to all places where user edits text`. His wording, verbatim: the sections
-are how a reader tells which table a line lands in. **The file holds defaults only.** No commented
+are how a reader tells which table a line lands in.
+
+**The file reads from what is used most to what is used least**, and a run of lines that answer the
+same question shares one comment above it. `keys.GROUPS` is that order for the keys (a structure of
+its own, because the table carries the comments that belong to the code), and the settings follow
+the same shape: how it saves, how it looks, how text behaves, the marks, then bookkeeping. A key
+line has no note of its own: the help screen describes every one, and forty-three sentences in the
+file is a wall. A test asserts every id appears in `GROUPS` exactly once, so a new binding cannot
+be left out of the file. **The file holds defaults only.** No commented
 preset, no alternative keymap offered inside it: a reader who wants vim writes the lines.
 
 **A prompt is text.** The drawers read `input_action` too, so undo and redo in a prompt are

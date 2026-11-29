@@ -58,6 +58,7 @@ from .formats import EXPORT_FORMATS, TEXT_FORMATS
 from .history import CellSteps, Step
 from .keys import (
     BINDINGS,
+    GROUPS,
     TABLES,
     build_binding_keymap,
     build_keymap,
@@ -228,32 +229,20 @@ def binding_ids() -> set[str]:
 
 
 def config_entries(config: Config, mode: str = "command") -> list[tuple[str, str, str]]:
-    """(id, every chord that action answers to, what it does), one line each.
+    """(id, every chord it answers to, the words that group it), in the order the file reads.
 
-    Aliases share their action's line: two entries saying the same thing would be two places to
-    keep in step. `mode` picks the table, so the config can be written as the two sections it is
-    read as. A function rather than a method because `--install-desktop` writes a config before
-    there is an app to ask.
+    `mode` picks the table. The third element is the sentence shared by neighbouring lines, so the
+    file says once what a run of lines is for: forty-three separate sentences is a wall, and most of
+    them only repeated the label. The order is `keys.GROUPS`, most used first.
     """
-    from .screens import describe_action
-
     chords = chords_by_id(config.keys, mode=mode)
     entries: list[tuple[str, str, str]] = []
-    seen: set[str] = set()
-    for binding in TABLES[mode]:
-        if not binding.id or binding.id in seen:
-            continue
-        seen.add(binding.id)
-        listed = chords.get(binding.id) or []
-        if not listed:
-            continue  # refused by a collision, so it has no chord to offer
-        entries.append(
-            (
-                binding.id,
-                " ".join(listed),
-                describe_action(binding.action, binding.description),
-            )
-        )
+    for group, members in GROUPS[mode]:
+        for ident in members:
+            listed = chords.get(ident) or []
+            if not listed:
+                continue  # refused by a collision, so it has no chord to offer
+            entries.append((ident, " ".join(listed), group))
     return entries
 
 

@@ -8601,3 +8601,84 @@ async def test_a_rebound_input_chord_reaches_the_text(tmp_path: Path):
         await pilot.press("backspace")
         await pilot.pause()
         assert app._buffer.text == "ab", "the old chord is not named any more"
+
+
+# -- the shape of the settings file ----------------------------------------
+
+
+def test_every_binding_is_listed_in_the_file_once(tmp_path: Path):
+    """The file's order is `keys.GROUPS`, and no binding can be left out of it."""
+    from spoider.keys import GROUPS, TABLES
+
+    for mode, groups in GROUPS.items():
+        listed = [ident for _group, members in groups for ident in members]
+        assert len(listed) == len(set(listed)), f"{mode}: an id is listed twice"
+        assert set(listed) == {b.id for b in TABLES[mode] if b.id}, f"{mode}: an id is missing"
+
+
+def test_the_file_reads_from_what_is_used_most_to_least(tmp_path: Path):
+    """Settings and keys both run from the everyday to the seldom, in groups."""
+    app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=tmp_path / "c.conf")
+    app._save_config()
+    text = (tmp_path / "c.conf").read_text()
+    index = text.index
+
+    order = [
+        "# how it saves",
+        "# how it looks",
+        "# how text behaves",
+        "# the marks",
+        "# bookkeeping",
+        "# making cells and typing into them",
+        "# moving around the map",
+        "# selecting several cells",
+        "# cutting, copying, pasting, deleting",
+        "# undo and redo",
+        "# marks and folds",
+        "# searching",
+        "# reordering and spacing",
+        "# saving and leaving",
+        "# the drawers and the look",
+    ]
+    positions = [index(heading) for heading in order]
+    assert positions == sorted(positions), "the headings are in their order"
+
+    from spoider.keys import GROUPS
+
+    for mode_groups in GROUPS.values():
+        for group, _members in mode_groups:
+            assert text.count(f"# {group}\n") == 1, f"{group} is commented once, not per line"
+
+
+def test_a_line_answers_to_the_group_above_it(tmp_path: Path):
+    """Each line sits in the block of its own heading, settings and keys alike."""
+    from spoider.keys import GROUPS
+
+    app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=tmp_path / "c.conf")
+    app._save_config()
+    lines = (tmp_path / "c.conf").read_text().splitlines()
+    headings = [
+        "how it saves",
+        "how it looks",
+        "how text behaves",
+        "the marks",
+        "bookkeeping",
+        *[group for group, _members in GROUPS["command"]],
+        *[group for group, _members in GROUPS["input"]],
+    ]
+    # every heading is a line of the file, and a block runs to the next heading
+    starts = [lines.index(f"# {heading}") for heading in headings]
+    blocks = {}
+    for heading, start, end in zip(headings, starts, [*starts[1:], len(lines)]):
+        blocks[heading] = [line for line in lines[start + 1 : end] if " = " in line or not line.startswith("#")]
+
+    assert "autosave = false" in blocks["how it saves"]
+    assert "# cut_cell = ctrl+k" in blocks["cutting, copying, pasting, deleting"]
+    assert "# caret_left = left" in blocks["moving the caret"]
+    assert "# finish_cell = enter" in blocks["leaving the cell: Enter, Esc and ^C"]
+    assert "# add_sibling = enter" in blocks["making cells and typing into them"]
+
+    # and nothing strays: every key line is in the block of its own group
+    for group, members in GROUPS["command"]:
+        inside = [line for line in blocks[group] if line.startswith("# ")]
+        assert len(inside) == len(members), (group, inside)
