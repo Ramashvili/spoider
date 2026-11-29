@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 import zlib
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import ClassVar, cast
 from zipimport import zipimporter
@@ -246,19 +246,73 @@ def _not_a_map(path: Path) -> str | None:
     return None
 
 
-def desktop_notes(config_path: Path) -> tuple[str, ...]:
-    """What the first-run question says it will touch, in the order it touches it.
+def binding_ids() -> set[str]:
+    """Every id the config file may name: the chords this build can bind, in both modes.
 
-    The settings file is written whichever way the answer goes, so the question says so:
-    a person who reads this line knows where the editor keeps its preferences before they
-    have opened anything.
+    A function rather than a method, because `--install-desktop` reads a config before there is an
+    app to ask, and an app that a test has replaced must not be in the way of that.
     """
-    return (
-        "spoider wrote its settings to",
-        f"  {config_path}",
-        "",
-        *desktop_plan()[0],
-    )
+    return {binding.id for table in TABLES.values() for binding in table if binding.id}
+
+
+def config_entries(config: Config, mode: str = "command") -> list[tuple[str, str, str]]:
+    """(id, every chord that action answers to, what it does), one line each.
+
+    Aliases share their action's line: two entries saying the same thing would be two places to
+    keep in step. `mode` picks the table, so the config can be written as the two sections it is
+    read as. A function rather than a method because `--install-desktop` writes a config before
+    there is an app to ask.
+    """
+    from .screens import describe_action
+
+    chords = chords_by_id(config.keys, mode=mode)
+    entries: list[tuple[str, str, str]] = []
+    seen: set[str] = set()
+    for binding in TABLES[mode]:
+        if not binding.id or binding.id in seen:
+            continue
+        seen.add(binding.id)
+        listed = chords.get(binding.id) or []
+        if not listed:
+            continue  # refused by a collision, so it has no chord to offer
+        entries.append(
+            (
+                binding.id,
+                " ".join(listed),
+                describe_action(binding.action, binding.description),
+            )
+        )
+    return entries
+
+
+def settings_file(
+    config: Config,
+    config_path: Path,
+    key_entries: Sequence[tuple[str, str, str]],
+    input_entries: Sequence[tuple[str, str, str]],
+    *,
+    replace_asked: bool,
+) -> None:
+    """The settings file, before the desktop files: written when missing, replaced only if asked.
+
+    Every sentence here is in the past tense and comes after the write it names. The file used to
+    be announced first and written later, which made a reader who answered the following question
+    with a key that ends input believe a file had been written that never was.
+    """
+    if not config_path.exists():
+        write_config(config, config_path, key_entries, input_entries)
+        print(f"wrote {config_path}")
+        return
+    if not replace_asked or not sys.stdin.isatty():
+        return  # nobody can answer, and keeping the reader's file is the only safe default
+    print(f"{config_path} already exists")
+    try:
+        reply = input("Replace it? [y/N] ")
+    except EOFError:
+        return
+    if reply.strip().lower() in ("y", "yes"):
+        write_config(config, config_path, key_entries, input_entries)
+        print(f"wrote {config_path}")
 
 
 def from_archive() -> bool:
@@ -280,24 +334,27 @@ def ask_desktop(
 ) -> bool:
     """Ask, before the screen exists, whether to register .spoider with the desktop.
 
-    Nothing is written to a terminal that is not one: a program launching a map gets no
-    question. A machine without the freedesktop tools that would honour the answer is not
-    asked either, and only a question that was put is recorded, so the question comes back
-    on a machine that gains them.
+    The settings file comes first and is settled before the question: it is written whether the
+    answer is yes or no, and a file an existing one may replace is replaced only if the reader says
+    so. Then the desktop files, with what is already on the machine marked beside them.
+
+    Nothing is asked of a terminal that is not one: a program launching a map gets no question. A
+    machine without the freedesktop tools that would honour the answer is not asked either, and
+    only a question that was put is recorded, so the question comes back on a machine that gains
+    them.
     """
     if config.desktop_asked or not sys.stdin.isatty() or not desktop_available() or from_archive():
         return False
-    print("\n".join(desktop_notes(config_path)))
+    settings_file(config, config_path, key_entries, input_entries or (), replace_asked=True)
     # the word says which answer is being given: nothing there is an install, anything there is a
     # reinstall over what the machine already has
-    _, any_present = desktop_plan()
+    lines, any_present = desktop_plan()
+    print("\n" + "\n".join(lines))
     ask = "Reinstall? [y/N] " if any_present else "Install? [y/N] "
     try:
         reply = input(ask)
     except EOFError:
         return False
-    if not config_path.exists():
-        write_config(config, config_path, key_entries, input_entries or ())
     if reply.strip().lower() in ("y", "yes"):
         install_desktop()
     update_config(config_path, {"desktop_asked": "true"})
@@ -862,36 +919,12 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
 
     @staticmethod
     def _binding_ids() -> set[str]:
-        """Every id the config file may name: the chords this build can bind, in both modes."""
-        return {binding.id for table in TABLES.values() for binding in table if binding.id}
+        """Every id the config file may name, in both modes; see `binding_ids`."""
+        return binding_ids()
 
     def _key_entries(self, mode: str = "command") -> list[tuple[str, str, str]]:
-        """(id, every chord that action answers to, what it does), one line each.
-
-        Aliases share their action's line: two entries saying the same thing would
-        be two places to keep in step. `mode` picks the table, so the config can be written as the
-        two sections it is read as.
-        """
-        from .screens import describe_action
-
-        chords = chords_by_id(self.config.keys, mode=mode)
-        entries: list[tuple[str, str, str]] = []
-        seen: set[str] = set()
-        for binding in TABLES[mode]:
-            if not binding.id or binding.id in seen:
-                continue
-            seen.add(binding.id)
-            listed = chords.get(binding.id) or []
-            if not listed:
-                continue  # refused by a collision, so it has no chord to offer
-            entries.append(
-                (
-                    binding.id,
-                    " ".join(listed),
-                    describe_action(binding.action, binding.description),
-                )
-            )
-        return entries
+        """The lines the config template prints for one mode; see `config_entries`."""
+        return config_entries(self.config, mode)
 
     def open_config(self) -> None:
         """Hand the terminal to the editor on the config file, then reload it."""
@@ -2332,9 +2365,24 @@ def main(argv: list[str] | None = None) -> None:
     if args.export and args.output is None and args.export not in TEXT_FORMATS:
         parser.error(f"{args.export} is a picture: name the file with -o/--output")
     if args.install_desktop:
-        # say what will be created before creating it: an icon in seven sizes is part of the answer
+        # the settings file first, then the desktop files: the same order the first-run question
+        # takes, without a question for the registration itself, which the flag already answered
+        config_path = default_config_path()
+        config = load_config(config_path, binding_ids())
+        settings_file(
+            config,
+            config_path,
+            config_entries(config),
+            config_entries(config, "input"),
+            replace_asked=True,
+        )
+        print()
         print("\n".join(desktop_plan()[0]))
-        raise SystemExit(install_desktop())
+        code = install_desktop()
+        if code == 0:
+            # the registration was made, so the first-run question has been answered
+            update_config(config_path, {"desktop_asked": "true"})
+        raise SystemExit(code)
     path = Path(args.path).expanduser() if args.path else None
     if args.print_cell is not None or editing_asked:
         from .commands import (
