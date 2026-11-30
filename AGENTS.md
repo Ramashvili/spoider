@@ -467,10 +467,14 @@ It is advisory, and three things follow. Another instance's lock keeps this one 
 one line naming the host, and a second press within `LOCK_INSIST` (five seconds) takes it over,
 because a lock that cannot be taken is a cell nobody can edit after a crash on another machine. A lock
 whose process is gone is ignored and removed as it is read, so the directory never collects ghosts.
-And the lock is written whenever the map has a file, whatever `hot_reload` says: the reader it is for
-is the other instance, so a buffer that follows nothing may still be the one somebody else is trying to
-stay out of. Its beat runs on the same terms, or the lock would expire in forty-five seconds while its
-owner was still typing.
+And the lock is written only when `hot_reload` is on: that setting is how a reader says the file is
+shared, so a buffer that follows nothing is one whose reader has decided the map is theirs to work on,
+and they know not to work on it from two places at once. The beat runs on the same terms, or a lock
+would expire in forty-five seconds while its owner was still typing.
+
+Reading is not gated the same way. A buffer that writes no lock still reads the directory and stays out
+of a cell somebody else has open, because not being in the way is a decision about its own lock, not a
+licence to walk into somebody else's cell.
 
 The claim is drawn, not just recorded: the cell wears `LOCK` (🔒) where its mark would stand, in the
 link colour, blinking at `LOCK_BLINK` (half a second). The layout reserves the columns whether the

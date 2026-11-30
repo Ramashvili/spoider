@@ -1434,12 +1434,14 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         """Say, beside the map, which cell this instance has open.
 
         Advisory by design: it is written when a cell opens and taken out when it closes, so another
-        instance can see the cell is somebody's and stay out of it. It is written whether or not this
-        instance follows the file, because the reader it is for is the other instance: a buffer that
-        follows nothing may still be the one somebody else is trying to stay out of.
+        instance can see the cell is somebody's and stay out of it.
+
+        Written only when `hot_reload` is on, because that is the setting that says this file is
+        shared: a buffer that follows nothing is one whose reader has decided the file is theirs to
+        work on, and they know not to work on it from two places at once. A lock written for a
+        reader who does not expect one would put a directory beside their map for nobody.
         """
-        if self.path is None or not self.has_file:
-            # a buffer with no file of its own has nothing to share, and nowhere to say it
+        if not self.config.hot_reload or self.path is None or not self.has_file:
             return
         try:
             claims.write(self.path, INSTANCE, node_id)
@@ -1469,6 +1471,9 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         Read from the directory beside the map on every ask, never from this buffer: a buffer in the
         middle of a visit stops following the file, so a copy kept here would age a peer's lock while
         that peer was still typing.
+
+        Read whether or not this buffer follows the file. Not writing a lock is a decision about not
+        being in the way of anybody; it is no reason to walk into a cell somebody else has open.
         """
         if self.path is None:
             return {}
@@ -1873,7 +1878,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         """
         if not self.is_mounted:
             return
-        if self.editing and self.path is not None:
+        if self.editing and self.config.hot_reload and self.path is not None:
             if now - self._beat_at >= claims.BEAT:
                 self._beat_claim(now)
         if now - self._claim_read_at >= 1.0:

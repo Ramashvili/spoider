@@ -134,8 +134,8 @@ async def test_a_claim_from_a_dead_process_is_ignored(tmp_path: Path):
         assert not (claims.directory(path) / f"{socket.gethostname()}:999999:0").exists()
 
 
-async def test_a_buffer_that_follows_nothing_still_says_which_cell_is_open(tmp_path: Path):
-    """The reader of a lock is the other instance, so not following the file says nothing about it."""
+async def test_a_map_nobody_follows_carries_no_lock(tmp_path: Path):
+    """With `hot_reload` off the reader has said the file is theirs: no lock, and no directory."""
     path = tmp_path / "map.spoider"
     mm = map_on_disk(path, "alpha")
     cell = mm.root.children[0].id
@@ -147,18 +147,26 @@ async def test_a_buffer_that_follows_nothing_still_says_which_cell_is_open(tmp_p
         await pilot.pause()
 
         assert app.editing
-        assert locks_in(path) == {INSTANCE: cell}, "the lock is there for whoever is following"
-        assert claims.directory(path).exists()
-        assert path.read_bytes() == before, "and the map was not touched"
+        assert not claims.directory(path).exists()
+        assert path.read_bytes() == before, "the map was not touched either"
 
-        # and it is kept alive, or a peer would take the cell in forty-five seconds
-        entry = claims.directory(path) / INSTANCE
-        old = time.time() - claims.LEASE - 1
-        os.utime(entry, (old, old))
-        app._beat_at = time.monotonic() - claims.BEAT - 1
-        app._blink_lock(time.monotonic())
+
+async def test_a_map_nobody_follows_still_stays_out_of_a_cell_somebody_has_open(tmp_path: Path):
+    """Not writing a lock is a decision not to be in the way; it is no reason to walk in."""
+    path = tmp_path / "map.spoider"
+    mm = map_on_disk(path, "alpha")
+    cell = mm.root.children[0].id
+    app = SpoiderApp(path, demo=False, config_path=config(tmp_path, hot_reload="false"))
+    async with app.run_test(size=(120, 30)) as pilot:
         await pilot.pause()
-        assert entry.stat().st_mtime > old + claims.LEASE
+        a_foreign_lock(path, cell)
+        app._blink_lock(time.monotonic() + 2)
+        await pilot.pause()
+
+        assert cell in app.locked_cells
+        app.begin_edit(cell)
+        assert not app.editing, "the cell stays shut, and the press says whose it is"
+        assert not claims.directory(path).joinpath(INSTANCE).exists(), "and no lock of ours was made"
 
 
 async def test_a_visit_leaves_the_map_exactly_as_it_found_it(tmp_path: Path):
