@@ -5,12 +5,16 @@ change leaves alone: the presentation state a hand-written file would lose.
 """
 
 import json
+import socket
+import subprocess
+import sys
 import time
 from pathlib import Path
 
 import pytest
 
 from spoider import app as module
+from spoider import claims
 from spoider.addressing import find
 from spoider.commands import (
     CommandError,
@@ -20,6 +24,7 @@ from spoider.commands import (
     edit,
     flag_collapsed,
     flag_justify,
+    locked,
 )
 from spoider.model import MindMap, Node
 
@@ -93,6 +98,16 @@ def test_the_whole_map_is_a_tree_with_the_stack_beside_it(tmp_path: Path):
     assert told["stack"] == [
         {"id": parked.id, "text": "parked", "mark": "*", "children": []}
     ]
+
+
+def test_the_whole_map_says_stack_even_when_nothing_is_parked(tmp_path: Path):
+    """The key is what tells a document print from a cell print, the way `children` does."""
+    _path, mm = a_map(tmp_path)
+
+    told = document(mm)
+
+    assert told["stack"] == []
+    assert "stack" not in document(mm, "1")
 
 
 def test_a_named_cell_is_that_subtree_and_says_where_it_sits(tmp_path: Path):
@@ -380,12 +395,11 @@ def _claimed(tmp_path: Path, node_id: str) -> tuple[Path, MindMap]:
 def test_editing_a_locked_cell_is_refused(tmp_path: Path):
     path, mm = _claimed(tmp_path, "000000000000")
     alpha = mm.root.children[0]
-    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": time.time()}}
-    mm.save(path)
+    claims.write(path, "elsewhere:4242:1795717962", alpha.id)
     loaded = MindMap.load(path)
 
     with pytest.raises(CommandError, match=f"cell {alpha.id} is locked by another instance"):
-        edit(loaded, alpha.id, text="under their hands")
+        edit(loaded, alpha.id, path=path, text="under their hands")
 
     assert MindMap.load(path).root.children[0].text == "alpha", "nothing was written"
 
@@ -429,8 +443,7 @@ def test_a_lock_on_one_cell_does_not_refuse_another(tmp_path: Path):
 def test_the_refusal_says_which_cell_and_whose(tmp_path: Path, capsys):
     path, mm = a_map(tmp_path)
     alpha = mm.root.children[0]
-    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": time.time()}}
-    mm.save(path)
+    claims.write(path, "elsewhere:4242:1795717962", alpha.id)
 
     try:
         module.main([str(path), "--edit", alpha.id, "--text", "x"])
@@ -471,34 +484,26 @@ def test_a_file_that_changed_meanwhile_is_not_written_over(tmp_path: Path, capsy
     assert MindMap.load(path).root.children[0].text == "written by the other script"
 
 
-def test_a_claim_from_a_dead_instance_does_not_lock_the_cell(tmp_path):
+def test_a_lock_from_a_dead_instance_does_not_lock_the_cell(tmp_path):
     """A crashed editor used to lock its cell against every script until an editor saved again."""
-    import os
-    import socket
-    import subprocess
-    import sys
-    import time
+    path, mm = a_map(tmp_path)
+    cell = mm.root.children[0]
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait()
 
-    from spoider.commands import locked
-    from spoider.model import MindMap, Node
-
-    mm = MindMap(Node("root"))
-    cell = mm.add_child(mm.root.id, "one")
-
-    dead_pid = subprocess.Popen([sys.executable, "-c", "pass"])
-    dead_pid.wait()
-
-    # a claim from a process that has exited, on this host: nobody's
-    mm.editing[f"{socket.gethostname()}:{dead_pid.pid}:1"] = {"cell": cell.id, "at": time.time()}
-    assert locked(mm, cell.id) is False
+    # a lock from a process that has exited, on this host: nobody's
+    claims.write(path, f"{socket.gethostname()}:{gone.pid}:1", cell.id)
+    assert locked(path, cell.id) is False
 
     # and one from a process that is running: somebody's
-    mm.editing[f"{socket.gethostname()}:{os.getpid()}:1"] = {"cell": cell.id, "at": time.time()}
-    assert locked(mm, cell.id) is True
+    from spoider.app import INSTANCE
 
-    # a claim from another machine is never called dead here
-    mm.editing["elsewhere:1:1"] = {"cell": cell.id, "at": time.time()}
-    assert locked(mm, cell.id) is True
+    claims.write(path, INSTANCE, cell.id)
+    assert locked(path, cell.id) is True
+
+    # a lock from another machine is never called dead here
+    claims.write(path, "elsewhere:1:1", cell.id)
+    assert locked(path, cell.id) is True
 
 
 def test_a_leading_zero_names_the_cell_the_plain_address_names(tmp_path):

@@ -202,10 +202,6 @@ def merge(base: MindMap, ours: MindMap, theirs: MindMap) -> Merged:
     }
     if pick("justify"):
         document["justify"] = pick("justify")
-    claims = _merge_claims(base.editing, ours.editing, theirs.editing)
-    if claims:
-        document["editing"] = claims
-
     added = len(set(content) - set(our_cells))
     dropped = len(set(our_cells) - set(content))
     return Merged(
@@ -215,37 +211,6 @@ def merge(base: MindMap, ours: MindMap, theirs: MindMap) -> Merged:
         added=added,
         dropped=dropped,
     )
-
-
-def _merge_claims(
-    base: dict[str, dict[str, object]],
-    ours: dict[str, dict[str, object]],
-    theirs: dict[str, dict[str, object]],
-) -> dict[str, dict[str, object]]:
-    """Each instance's claim, key by key: released by the side that released it, kept otherwise.
-
-    A claim is a line per instance, so it merges like a set of lines rather than like a value: two
-    instances opening different cells both keep theirs, and a release is a line taken out, which only
-    the side that took it out can mean.
-    """
-    merged: dict[str, dict[str, object]] = {}
-    for instance in base.keys() | ours.keys() | theirs.keys():
-        was, mine, other = base.get(instance), ours.get(instance), theirs.get(instance)
-        if mine is None:
-            if other is not None and other != was:
-                merged[instance] = other  # they moved it after we let go
-            continue
-        if other is None:
-            if was is None:
-                merged[instance] = mine  # new here, and the file has not seen it yet
-            continue  # released on their side, so it is released
-        if other == mine:
-            merged[instance] = mine
-        elif was is not None and mine == was:
-            merged[instance] = other  # only they moved it
-        else:
-            merged[instance] = mine  # only we moved it, or both: ours, as everywhere else
-    return merged
 
 
 def _build(node_id: str, kids: dict[str, list[str]], content: dict) -> dict:

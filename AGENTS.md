@@ -188,8 +188,9 @@ could not.
   stack) or an id, in either document |
 | `commands.py` | `--print`, the map or one subtree as a tree of cells, and the three edits:
   one cell, named either way, changed through the model |
-| `claims.py` | who has which cell open: `host:pid:started`, liveness on this machine, and the
-  sweep that keeps a dead claim out of the next save |
+| `claims.py` | who has which cell open: one small file per instance in a directory beside the
+  map, liveness by pid and start time on this machine and by the file's own time for another, and
+  the sweep that keeps a crashed instance's file from staying |
 | `properties.py` | the `,` info overlay: the file's own values, the cursor's address and id |
 | `widgets.py` | `MindMapView`: camera, hit-testing, the stack column, clicks |
 | `editing.py` | `Buffer`: the text inside a cell or a prompt, its caret, its selection,
@@ -400,12 +401,16 @@ cannot silently rebind a key and cannot be written back.
 
 ## Two buffers, one file
 
-A claim is written by rewriting the whole file, so the write has to tell the reader what it wrote:
-`write_claim` returns the document, and `_own_write` remembers it only when the file says exactly what
-the buffer says apart from `editing`. Remembering it unconditionally is what made opening a cell look
-like somebody else's edit, and the watch then adopted a document it already had, dropping the undo
-history each time a cell was opened; not remembering it at all loses a change another instance slipped
-in between the claim's read and its write, so the comparison is the whole point.
+Who has which cell open is not in the map and never was content: it is a file per instance in
+`.‹map›.locks/` beside the map, so opening a cell writes 100 bytes and not a document, and writing the
+map can never take a lock out with it. A consequence worth keeping: the file only moves when the map
+moves, so nothing about a visit can make the watch adopt.
+
+A save writes the cursor as well as the cells, so the file can differ in nothing but where the other
+reader was. `_adopt_from_disk` compares documents without `cursor` and, when that is the only
+difference, copies the cursor across and returns without a reload: no repaint, no notice, and the undo
+history stays where it was. Comparing whole documents was taking three steps of history down to one
+every time a peer saved.
 
 `hot_reload = true` makes a buffer follow its file: another instance, or vim, or a script writes it,
 and the screen takes the change without a question. It implies autosave, because a buffer that takes
@@ -445,20 +450,25 @@ The cost worth knowing: a writer that saves constantly, another instance with au
 a loop, turns every tick into a merge, a write and a repaint. A second is invisible to a human
 typing; it is a slideshow for a chatty producer.
 
-A cell open for typing is a claim in the file: `"editing"` maps an instance to `{"cell", "at"}`, so
-two instances can have different cells open at once and releasing one is taking out its own key.
-`write_claim` moves only this instance's key, when the cell opens and when it closes, and writes the
-file *as it stands* (read, set the key, write back), never from the buffer's document: the file may be
-newer, and a claim must not answer "who has this cell" by burying what the other side wrote. A single
-shared claim was the first shape, and it made one instance's visit release another's lock.
+A cell open for typing is a lock, and a lock is a file: `.‹map›.locks/` holds one, named
+`host:pid:started`, with the cell's id inside. Opening a cell writes it, closing the cell removes it
+and the directory with the last one. Nothing merges it, because nothing shares a writer: each instance
+touches only its own file, so there is no read-modify-write to guard and no way to bury a peer's save.
 
-It is advisory, and three things follow. Another instance's claim keeps this one out of the cell with
+Liveness is asked where it can be answered exactly. On this host the pid must still be running
+(`os.kill(pid, 0)`) *and* its start time, from `/proc/pid/stat` and `/proc/stat`'s `btime`, must agree
+with the moment in the name, which is what a reused pid fails. That comparison is one-sided: a name
+that puts the start later than the kernel does is a name written loosely, not a dead editor. For
+another machine nothing can be asked, so the file's mtime is refreshed every `BEAT` (fifteen seconds)
+and a stamp past `LEASE` (three beats) is nobody's; the mtime belongs to whoever holds the filesystem,
+so it is one clock for every reader and no instance's own clock can lie about it.
+
+It is advisory, and three things follow. Another instance's lock keeps this one out of the cell with
 one line naming the host, and a second press within `LOCK_INSIST` (five seconds) takes it over,
-because a claim that cannot be taken is a cell nobody can edit after a crash on another machine. A
-claim from a pid that is gone, on this host, is ignored outright (`_claim_dead`). And the claim is
-written only when `hot_reload` is on: with no follower there is nobody to read it, and two writes a
-visit are not worth nothing. `merge` merges `editing` key by key (`_merge_claims`), never as one
-value, and keeps a claim the file has not seen yet.
+because a lock that cannot be taken is a cell nobody can edit after a crash on another machine. A lock
+whose process is gone is ignored and removed as it is read, so the directory never collects ghosts.
+And the lock is written only when `hot_reload` is on: with no follower there is nobody to read it, and
+a directory built beside a map nobody follows is litter.
 
 The claim is drawn, not just recorded: the cell wears `LOCK` (🔒) where its mark would stand, in the
 link colour, blinking at `LOCK_BLINK` (half a second). The layout reserves the columns whether the
@@ -977,18 +987,17 @@ walking the stack: `MindMap.find` indexes the tree only, so an id sitting on the
 to it.
 
 The three edits load through `MindMap`, change it, and `save` it, which is what keeps `spacing`,
-`layout`, `colours`, `marks`, `justify`, `cursor` and other instances' claims intact. That is the
+`layout`, `colours`, `marks`, `justify` and `cursor` intact. That is the
 reason these verbs exist instead of a file format for writers: a program that rewrites the JSON by
 hand silently resets everything it does not know about. A name that spells no cell exits 2 with a
 sentence rather than opening at the root, and so does an id that is already taken, because a quiet
 repair would tell a caller a lie it cannot see.
 
-`--edit` refuses a cell the file says another instance has open, and says so; `--add-child-to` does
-not, because a new child changes the parent's list of children, which merges without a conflict,
-while a change to the cell's own text is reverted by the other instance's next save. The lock is read
-from the file and nothing else, so a claim left by an instance that died is still a claim here; that
-is why the app sweeps dead claims out of the document before it saves, and why `claims.py` is the one
-authority on what "dead" means (`host:pid:started`, and `os.kill(pid, 0)` on this machine only).
+`--edit` refuses a cell an editor has open, and says so; `--add-child-to` does not, because a new
+child changes the parent's list of children, which merges without a conflict, while a change to the
+cell's own text is reverted by the other instance's next save. The lock is read from the directory
+beside the map and nowhere else, so a script and an editor answer the same question from the same
+file, and `claims.py` is the one authority on what "dead" means.
 
 `--justify` is a reflow of the cell's text, not a setting of the document: `editing.reflow` fills it
 to the width the way `^J` does, adding and removing line breaks, and the map's own `justify` field is

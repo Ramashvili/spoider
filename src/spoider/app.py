@@ -42,8 +42,6 @@ from .chrome import (
     help_chunks,
     prompt_chunks,
 )
-from .claims import holders as claim_holders
-from .claims import prune as prune_claims
 from .config import (
     Config,
     Migration,
@@ -72,7 +70,7 @@ from .keys import (
 )
 from .layout import Layout, label
 from .merge import conflicts_word, merge, mind_map_of
-from .model import MapFileError, MindMap, Node, marks_of, write_claim
+from .model import MapFileError, MindMap, Node, marks_of
 from .nav import to_end, to_extreme_sibling, to_home
 from .screens import help_text
 from .text import clean, find_all, one_line, set_tab_width
@@ -405,6 +403,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         self._lock_cells: frozenset[str] = frozenset()
         #: When this instance last said its claim was fresh; the lease's own clock, monotonic
         self._beat_at: float = 0.0
+        #: Said once when a lock cannot be written, so the reader is not told on every beat.
+        self._lock_trouble: bool = False
         self.lock_visible = True
         #: A value in the past, so the very first tick reads the claims rather than waiting a second
         #: for the clock to pass a zero that monotonic time left behind at boot.
@@ -551,6 +551,10 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         self._watcher = self.set_interval(HOT_RELOAD_SECONDS, self._watch_disk)
         # a map opened while another instance has a cell open wears the lock from the first frame,
         # rather than from the first tick a hundred milliseconds later
+        if self.path is not None:
+            # one sweep at the start: a lock left by a crash is not asked about again, and the
+            # directory beside a map is only ever as tidy as the last reader left it
+            claims.sweep(self.path)
         self._blink_lock(time.monotonic())
         self.query_one(NoticeBar).on_change = self._place_bars
         self._place_bars()
@@ -1311,7 +1315,6 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
                     timeout=FAILURE,
                 )
             return False
-        prune_claims(self.mm)  # a dead instance's claim is not a fact worth writing back
         try:
             self.mm.save(self.path)
         except OSError as exc:
@@ -1373,6 +1376,15 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         except (MapFileError, ValueError, zlib.error):  # a step that cannot be read is no base
             return None
 
+    def _content(self) -> dict:
+        """The document minus where its reader was: the cursor is view, not content.
+
+        A save writes the cursor as well as the map, so a peer's save moves this file even when
+        nothing in the map changed. Comparing the whole document would reload this buffer and take
+        its undo history for that; comparing content lets the cursor be copied over quietly.
+        """
+        return {key: value for key, value in self.mm.to_dict().items() if key != "cursor"}
+
     def _disk_changed(self) -> bool:
         """Whether the file under this buffer is not the one it last read or wrote.
 
@@ -1421,42 +1433,40 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         """
         if not self.config.hot_reload or self.path is None or not self.has_file:
             # a buffer with no file of its own has nothing to share, and a map nobody is following
-            # does not need two extra writes for a claim no one will read
+            # does not need a directory built beside it for a lock no one will read
             return
-        self.mm.editing[INSTANCE] = {"cell": node_id, "at": int(time.time())}
-        written = write_claim(self.path, INSTANCE, self.mm.editing[INSTANCE])
-        if written is not None:
-            self._own_write(written)
+        try:
+            claims.write(self.path, INSTANCE, node_id)
+        except OSError as exc:
+            self._say_no_locks(exc)
 
     def _release_cell(self) -> None:
-        """Take this instance's claim out of the file, leaving every other instance's where it is."""
-        if INSTANCE not in self.mm.editing:
-            return
-        del self.mm.editing[INSTANCE]
+        """Take this instance's lock out, leaving every other instance's where it is."""
         if self.path is not None:
-            written = write_claim(self.path, INSTANCE, None)
-            if written is not None:
-                self._own_write(written)
+            claims.release(self.path, INSTANCE)
 
-    def _own_write(self, written: dict) -> None:
-        """A claim write is this instance's own line, unless the file says more than the buffer does.
-
-        The claim is written by rewriting the file, so the write can carry a change another instance
-        made in the moment between its read and its write. When the file says exactly what this
-        buffer says apart from the claims, it is this instance's own doing, and remembering it keeps
-        the watch from reading it as somebody's edit and adopting a document it already had, which
-        was taking the undo history with it every time a cell was opened. When it says more, nothing
-        is remembered, so the watch follows the file in its own time.
-        """
-        ours = self.mm.to_dict()
-        if {key: value for key, value in written.items() if key != "editing"} == {
-            key: value for key, value in ours.items() if key != "editing"
-        }:
-            self._remember_disk()
+    def _say_no_locks(self, exc: OSError) -> None:
+        """Say once that locks cannot be written, since the next reader will see no lock at all."""
+        if self._lock_trouble:
+            return
+        self._lock_trouble = True
+        self.notify(
+            f"cannot write a lock beside this map ({exc.strerror or exc}): "
+            "other instances will not see which cell is open",
+            severity="warning",
+            timeout=FAILURE,
+        )
 
     def _claim_holders(self) -> dict[str, str]:
-        """Cell -> instance, for every cell another live instance has open."""
-        return claim_holders(self.mm, mine=INSTANCE)
+        """Cell -> instance, for every cell another live instance has open.
+
+        Read from the directory beside the map on every ask, never from this buffer: a buffer in the
+        middle of a visit stops following the file, so a copy kept here would age a peer's lock while
+        that peer was still typing.
+        """
+        if self.path is None:
+            return {}
+        return claims.holders(self.path, mine=INSTANCE)
 
     def _claim_holder(self) -> tuple[str, str] | None:
         """(cell, who) for one cell another instance has open, or None when none is."""
@@ -1510,6 +1520,13 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
                 # look again on the next tick, since a red line every second is worse than a wait
                 return False
             was = self.mm
+            if not self.dirty and {
+                key: value for key, value in theirs.to_dict().items() if key != "cursor"
+            } == self._content():
+                # only the cursor moved: it is where that reader was, not what the map says
+                self.mm.cursor = theirs.cursor
+                self._remember_disk()
+                return False
             ours_changed = self.dirty
             base = self._base_document() if ours_changed else None
             conflicts: tuple[str, ...] = ()
@@ -1523,7 +1540,9 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
                 taken = len(result.taken)
             merged_document = merged.to_dict()
             theirs_document = theirs.to_dict()
-            same_on_screen = merged_document == was.to_dict()
+            same_on_screen = {
+                key: value for key, value in merged_document.items() if key != "cursor"
+            } == {key: value for key, value in was.to_dict().items() if key != "cursor"}
             if same_on_screen and merged_document == theirs_document:
                 # the file said exactly what the buffer already had: nothing to redraw, nothing to
                 # say, and the hash remembers it so the next look is cheap
@@ -1624,7 +1643,6 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
                 return False
         # the file remembers where the cursor was, so opening it returns there
         self.mm.cursor = self.selected
-        prune_claims(self.mm)  # a dead instance's claim is not a fact worth writing back
         try:
             self.mm.save(path)
         except (OSError, ValueError) as exc:
@@ -1839,15 +1857,14 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         A heartbeat rather than a keystroke: the claim lives in the map file, so rewriting it per key
         would rewrite the document and wake every other instance's watch on every letter typed.
         """
-        self._beat_at = now
         cell = self._edit_id
         if cell is None or self.path is None:
             return
-        claim = {"cell": cell, "at": int(time.time())}
-        self.mm.editing[INSTANCE] = claim
-        written = write_claim(self.path, INSTANCE, claim)
-        if written is not None:
-            self._own_write(written)
+        self._beat_at = now
+        try:
+            claims.beat(self.path, INSTANCE, cell)
+        except OSError as exc:
+            self._say_no_locks(exc)
 
     def _blink_lock(self, now: float) -> None:
         """Keep the claim read for the picture, and blink the lock it wears.
@@ -2444,6 +2461,7 @@ def main(argv: list[str] | None = None) -> None:
                 made = edit(
                     map_,
                     args.edit_cell,
+                    path=path,
                     text=args.text,
                     mark=args.mark,
                     collapsed=args.collapsed,

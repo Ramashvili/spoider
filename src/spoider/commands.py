@@ -11,6 +11,8 @@ id. Omission keeps what is there; an empty `--text` or `--mark` clears the field
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from .addressing import address_of, cell, find
 from .editing import reflow
 from .model import MindMap, Node, new_id
@@ -78,25 +80,18 @@ def _checked_id(mm: MindMap, wanted: str | None) -> str:
     return wanted
 
 
-def locked(mm: MindMap, node_id: str) -> bool:
-    """Whether the file says another instance has this cell open.
+def locked(path: Path, node_id: str) -> bool:
+    """Whether an editor has this cell open, read from the lock directory beside the map.
 
-    The claim is in the file, so a script reads the same line the editor reads. A claim from a
-    process on this machine that is no longer running is nobody's, exactly as the editor reads it:
-    a crashed instance used to lock its cell against every script until an editor happened to save.
-    Only an edit of the cell itself is refused. Adding a child changes the parent's list of
-    children, which merges without a conflict, while a change to the cell's own text would be
-    reverted by the other instance's next save, since that save takes its side of the cell.
+    A script reads what the editor reads: a lock whose process is gone from this machine is nobody's,
+    the same verdict the editor reaches. Only an edit of the cell itself is refused. Adding a child
+    changes the parent's list of children, which merges without a conflict, while a change to the
+    cell's own text would be reverted by the other instance's next save, since that save takes its
+    side of the cell.
     """
-    from .claims import expired
+    from .claims import holders
 
-    for instance, claim in (mm.editing or {}).items():
-        if not isinstance(claim, dict) or claim.get("cell") != node_id:
-            continue
-        if expired(str(instance), claim):
-            continue
-        return True
-    return False
+    return node_id in holders(path, mine=None)
 
 
 def _wrapped(text: str, justify: str | None) -> str:
@@ -164,6 +159,7 @@ def edit(
     mm: MindMap,
     where: str,
     *,
+    path: Path | None = None,
     text: str | None = None,
     mark: str | None = None,
     collapsed: str | None = None,
@@ -171,12 +167,13 @@ def edit(
 ) -> Node:
     """Change what was given and leave the rest alone.
 
-    Refused while another instance has the cell open: its next save takes its own side of that
-    cell, so an edit written here would be reverted, and a caller that is told nothing would
-    believe it worked.
+    Refused while an editor has the cell open, which is known from the lock directory beside the
+    map: its next save takes its own side of that cell, so an edit written here would be reverted,
+    and a caller that is told nothing would believe it worked. A map with no path has no directory
+    to ask and no editor to be in the way.
     """
     node, _on_stack = one_cell(mm, where)
-    if locked(mm, node.id):
+    if path is not None and locked(path, node.id):
         raise CommandError(f"cell {node.id} is locked by another instance")
     if text is not None or justify is not None:
         node.text = _wrapped(clean_text(text if text is not None else node.text), justify)
@@ -214,7 +211,8 @@ def document(mm: MindMap, where: str | None = None) -> dict[str, object]:
     `path` says where the printed tree sits, so a subtree carries its address and a reader is not
     left to work out which one it was handed. The cut stack rides along with the whole map only:
     it is a second document, its cells are not in the tree, and a cell printed from it needs no
-    list of its neighbours.
+    list of its neighbours. The whole map always carries the key, empty or not, so its presence is
+    what tells a document print from a cell print, exactly as `children` tells a leaf from a branch.
     """
     if where is None:
         node, on_stack = mm.root, False
@@ -222,6 +220,6 @@ def document(mm: MindMap, where: str | None = None) -> dict[str, object]:
         node, on_stack = one_cell(mm, where)
     out: dict[str, object] = {"path": address_of(mm, node.id)}
     out.update(tree(node))
-    if not on_stack and node is mm.root and mm.cut_stack:
+    if not on_stack and node is mm.root:
         out["stack"] = [tree(entry) for entry in mm.cut_stack]
     return out

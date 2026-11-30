@@ -1,13 +1,14 @@
-"""Who has which cell open, as the map file records it.
+"""Who has which cell open, as a directory of small files beside the map.
 
-An instance names itself `host:pid:started`, and its claim says which cell it is typing into. The
-claim is advisory: it is how one instance knows to stay out of another's way and how the panel
-draws a lock, not a lock at the filesystem's level.
+An instance names itself `host:pid:started` and keeps one file in the map's lock directory while
+it has a cell open, with the cell's id written inside it. Nothing here touches the map: a lock is
+a note about who is typing where, and the document is written only when the document changes.
 
-A claim is a heartbeat: it carries a time, its holder rewrites it every `BEAT` seconds while the cell
-is open, and one that has been quiet for `LEASE` is nobody's. A claim whose process is gone from this
-machine is nobody's at once, since that answer is exact and free. Reading skips the expired ones and
-saving drops them, so a file does not collect the ghosts of every crash.
+Liveness is asked of the machine that can answer it. On this host the pid and the moment that
+process began are compared against the kernel's own record, which is exact and needs no clock at
+all. For another host there is nothing to ask, so the file's mtime is refreshed every `BEAT` and a
+stamp older than `LEASE` is nobody's. That mtime is written by whoever holds the filesystem, so it
+is one clock for every reader of a shared map, and no instance's own clock can lie about it.
 """
 
 from __future__ import annotations
@@ -15,87 +16,159 @@ from __future__ import annotations
 import os
 import socket
 import time
+from pathlib import Path
 
-from .model import MindMap
+from .files import write_atomic
+
+#: How often a lock's time is refreshed, and how long one is trusted without it. Both exist for a
+#: reader on another machine: on this host a pid answers at once, so the lease is only ever the
+#: verdict for a claim the kernel cannot be asked about.
+BEAT = 15.0
+LEASE = 3 * BEAT
+
+#: A pid whose process began this much later than the name says is a different process wearing the
+#: same number. A recorded start is whole seconds, so a second or two of slack is ordinary; a pid
+#: that came round again is minutes to days away. The comparison is one-sided on purpose: a name
+#: that puts the start later than the kernel does is merely a name written loosely, and calling it
+#: dead would hand a live editor's cell away.
+START_SLACK = 5.0
 
 
-def parse(instance: str) -> tuple[str, str]:
-    """The host and the pid an instance names, either possibly empty text."""
+def parse(instance: str) -> tuple[str, str, str]:
+    """The host, the pid and the moment it began, as an instance names them, each possibly empty."""
     host, _, rest = instance.partition(":")
-    return host, rest.partition(":")[0]
+    pid, _, started = rest.partition(":")
+    return host, pid, started
+
+
+def directory(path: Path) -> Path:
+    """Where a map's locks live: hidden, beside it, one file per instance."""
+    path = Path(path)
+    return path.parent / f".{path.name}.locks"
+
+
+def _began_at(pid: int) -> float | None:
+    """When a process began, from the kernel's own record, or None where there is none to read.
+
+    The stat line's second field is the command, in brackets and holding spaces of its own, so the
+    fields are counted from the last bracket. Field 22 is that process's start in ticks since boot
+    and `/proc/stat`'s `btime` is the epoch the boot began, which together give an epoch no user
+    clock can move.
+    """
+    try:
+        line = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace")
+        ticks = float(line.rsplit(")", 1)[1].split()[19])
+        for row in Path("/proc/stat").read_text(encoding="utf-8").splitlines():
+            if row.startswith("btime "):
+                return float(row.split()[1]) + ticks / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError):
+        return None
+    return None
 
 
 def dead(by: str) -> bool:
-    """Whether this claim comes from a process on this machine that is no longer running.
+    """Whether this lock comes from a process on this machine that is no longer that process.
 
-    A claim from another machine is never dead here: only a reader on that host can say, and
-    guessing would release a cell somebody is still typing into.
+    A lock from another machine is never dead here: only a reader on that host can ask, and
+    guessing would release a cell somebody is still typing into. A pid that a newer process has
+    taken is the reason the moment it began travels in the name: the pid alone would look alive.
     """
-    host, pid_text = parse(by)
+    host, pid_text, started = parse(by)
     if host != socket.gethostname() or not pid_text.isdigit():
         return False
+    pid = int(pid_text)
     try:
-        os.kill(int(pid_text), 0)
+        os.kill(pid, 0)
     except ProcessLookupError:
         return True
     except OSError:
         return False
-    return False
+    began = _began_at(pid)
+    if began is None or not started.isdigit():
+        return False
+    return began - int(started) > START_SLACK
 
 
-#: How often a claim is rewritten while its cell is open, and how long one is trusted without a beat.
-#:
-#: The beat is not a keystroke: the claim lives in the map file, so a write per key would rewrite the
-#: document and wake every other instance's watch on every letter typed. Three beats are the lease,
-#: which is room for a missed beat and for the ordinary difference between two machines' clocks, and
-#: short enough that an editor that died on another host stops holding its cell.
-BEAT = 15.0
-LEASE = 3 * BEAT
+def stale(stamp: float, now: float | None = None) -> bool:
+    """Whether a lock's time is older than the lease: the one verdict for another machine."""
+    return (time.time() if now is None else now) - stamp > LEASE
 
 
-def stale(claim: object, now: float | None = None) -> bool:
-    """Whether a claim has been quiet for longer than the lease.
+def expired(instance: str, stamp: float, now: float | None = None) -> bool:
+    """Whether a lock is nobody's: its process is gone from here, or its time has gone quiet."""
+    return dead(instance) or stale(stamp, now)
 
-    The stamp is the writer's own clock, so two machines are compared, and the three beats are what
-    absorbs the difference between them. A claim with no time in it was never a heartbeat, and is
-    nobody's.
+
+def held(path: Path, *, now: float | None = None) -> dict[str, str]:
+    """Instance -> cell, for every lock still held, removing the expired ones as they are found.
+
+    The sweep belongs to reading on purpose: a file left by a crash is the only thing that would
+    make this directory grow, and a reader is already looking at the directory.
     """
-    stamp = claim.get("at") if isinstance(claim, dict) else None
-    try:
-        at = float(stamp)  # type: ignore[arg-type]
-    except (TypeError, ValueError):
-        return True
-    return (time.time() if now is None else now) - at > LEASE
-
-
-def expired(instance: str, claim: object, now: float | None = None) -> bool:
-    """Whether a claim is nobody's: its process is gone on this host, or it has gone quiet too long.
-
-    The pid check answers at once for the common crash on this machine, and the lease is the only
-    thing that can answer for an instance on another one.
-    """
-    return dead(instance) or stale(claim, now)
-
-
-def holders(mm: MindMap, *, mine: str | None = None) -> dict[str, str]:
-    """Cell -> instance, for every cell a live instance other than `mine` has open."""
-    held: dict[str, str] = {}
-    for instance, claim in mm.editing.items():
-        if instance == mine or expired(instance, claim):
+    found: dict[str, str] = {}
+    for entry, stamp, cell in _entries(path):
+        if expired(entry.name, stamp, now):
+            entry.unlink(missing_ok=True)
             continue
-        cell = claim.get("cell") if isinstance(claim, dict) else None
-        if isinstance(cell, str):
-            held[cell] = instance
-    return held
+        if cell:
+            found[entry.name] = cell
+    return found
 
 
-def prune(mm: MindMap) -> int:
-    """Drop the claims of dead instances from the document, and say how many went.
+def holders(path: Path, *, mine: str | None = None, now: float | None = None) -> dict[str, str]:
+    """Cell -> instance, for every cell a live instance other than `mine` has open."""
+    flipped: dict[str, str] = {}
+    for instance, cell in held(path, now=now).items():
+        if instance != mine:
+            flipped[cell] = instance
+    return flipped
 
-    Called before a save, so the file is written with the ghosts taken out of it: otherwise a
-    map opened after a crash goes on claiming cells for a process that is not there.
-    """
-    gone = [instance for instance, claim in mm.editing.items() if expired(instance, claim)]
-    for instance in gone:
-        del mm.editing[instance]
-    return len(gone)
+
+def _entries(path: Path) -> list[tuple[Path, float, str]]:
+    """Every lock file in the directory, with its time and what it says, and no half-written ones."""
+    try:
+        listing = list(directory(path).iterdir())
+    except OSError:
+        return []
+    found: list[tuple[Path, float, str]] = []
+    for entry in listing:
+        if entry.name.startswith("."):  # a write on its way in, under its temporary name
+            continue
+        try:
+            found.append((entry, entry.stat().st_mtime, entry.read_text(encoding="utf-8").strip()))
+        except OSError:
+            continue
+    return found
+
+
+def write(path: Path, instance: str, cell: str) -> None:
+    """Say that this instance has this cell open, creating the directory when it is not there."""
+    where = directory(path)
+    where.mkdir(parents=True, exist_ok=True)
+    write_atomic(where / instance, cell + "\n")
+
+
+def beat(path: Path, instance: str, cell: str) -> None:
+    """Refresh this instance's lock: its time, or the whole file when it has gone missing."""
+    try:
+        os.utime(directory(path) / instance)
+    except OSError:
+        write(path, instance, cell)
+
+
+def release(path: Path, instance: str) -> None:
+    """Take this instance's lock out, and the directory with it when it was the last one."""
+    where = directory(path)
+    try:
+        (where / instance).unlink(missing_ok=True)
+        where.rmdir()
+    except OSError:
+        pass  # another instance is still in there, or there is nothing left to remove
+
+
+def sweep(path: Path) -> int:
+    """Remove every expired lock and say how many went, which a map's first reader does."""
+    before = {entry.name for entry, _stamp, _cell in _entries(path)}
+    held(path)
+    after = {entry.name for entry, _stamp, _cell in _entries(path)}
+    return len(before - after)
