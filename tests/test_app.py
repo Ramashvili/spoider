@@ -7437,6 +7437,7 @@ async def test_a_missing_config_is_written_as_the_template(tmp_path: Path):
     assert "editor settings" in text, "the commented template"
     assert "#    go_up = " in text, "the keys are listed, commented out"
     assert "autosave = " in text
+    assert "    hot_reload = false" in text, "a new file does not follow the map unless asked"
 
 
 async def test_a_config_that_exists_is_left_byte_for_byte(tmp_path: Path):
@@ -8738,7 +8739,7 @@ def app_binding_ids() -> set[str]:
 
 def test_an_older_settings_file_is_rewritten_in_this_builds_shape(tmp_path: Path):
     """The live lines survive, the old setting name moves, and the shape is the one we write now."""
-    from spoider.config import MIGRATIONS, default_config_path, load_config, migrate
+    from spoider.config import INDENT, MIGRATIONS, default_config_path, load_config, migrate
 
     path = tmp_path / "spoider" / "spoider.conf"
     path.parent.mkdir(parents=True)
@@ -8771,11 +8772,15 @@ def test_an_older_settings_file_is_rewritten_in_this_builds_shape(tmp_path: Path
     assert "justify = 24" not in text
     assert "autosave = true" in text and "tab_width = 2" in text and "hide_footer = true" in text
     assert "go_up = w up" in text, "a chord the reader chose is carried live"
+    assert INDENT + "hot_reload = false" in text, (
+        "a setting the old file never had comes out at its default, and false is that default"
+    )
     assert "\nleft = left\n" not in text, "a line nothing knows is dropped, as it was already"
     assert text.index("# shared by both modes") < text.index("# Command mode")
 
     again = load_config(path)
     assert again.autosave is True and again.tab_width == 2 and again.justify_width_default == 24
+    assert again.hot_reload is False, "following the file is off unless somebody asks for it"
     assert again.keys["go_up"] == "w up"
     assert default_config_path()  # the path the app would use is the one this test wrote
 
