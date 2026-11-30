@@ -12,7 +12,7 @@
     "💤"
   ],
   "justify": 10,
-  "cursor": "3f7692c35d74",
+  "cursor": "0756737968d6",
   "root": {
     "id": "08048bdbb41d",
     "text": "spoider development",
@@ -240,6 +240,13 @@
               {
                 "id": "89b4a6169833",
                 "text": "maybe make it so that user must specify font?\nbecause not specifying makes it look ugly",
+                "collapsed": false,
+                "mark": null,
+                "children": []
+              },
+              {
+                "id": "1f8cb08b8ade",
+                "text": "in README and as a Warning when font not specified with a command",
                 "collapsed": false,
                 "mark": null,
                 "children": []
@@ -1365,6 +1372,34 @@
     {
       "id": "20360dc6418a",
       "text": "anounce that there is nothing to paste when inside a cell when that is the case",
+      "collapsed": false,
+      "mark": "✅",
+      "children": []
+    },
+    {
+      "id": "bd61246b64e3",
+      "text": "add config migration after changes to config rules",
+      "collapsed": false,
+      "mark": "✅",
+      "children": []
+    },
+    {
+      "id": "792e152706a1",
+      "text": "better --install-desktop prompts",
+      "collapsed": false,
+      "mark": "✅",
+      "children": []
+    },
+    {
+      "id": "d56d2ab18405",
+      "text": "fix bug where .conf is not crated",
+      "collapsed": false,
+      "mark": "✅",
+      "children": []
+    },
+    {
+      "id": "874a681399bd",
+      "text": "split action keys into 2 main sections. Input mode and Command mode",
       "collapsed": false,
       "mark": "✅",
       "children": []
