@@ -187,25 +187,39 @@ def edit(
     return node
 
 
-def describe(mm: MindMap, where: str) -> dict[str, object]:
-    """One cell as a script wants it: what it says, what it wears, where it sits, what hangs off it.
+def tree(node: Node) -> dict[str, object]:
+    """One cell and everything under it, in the shape a writer reads and writes.
 
-    `parent` says which of the two documents holds it rather than a cell id, because a cell on the
-    cut stack has no parent in the map while the root's parent is the map itself.
+    A field is there when it is set and absent when it is not: `mark` and `collapsed` are the
+    verbs' own names, so what a script reads is spelled the way it writes. `children` is always
+    an array, so a leaf says it has none rather than leaving the reader to guess.
+
+    Recursive, as deep as `json.dumps` can carry: a map too deep for this is too deep for the
+    print it is made for.
     """
-    node, on_stack = one_cell(mm, where)
-    if on_stack:
-        parent = "none - on stack"
-    elif node is mm.root:
-        parent = "none - root cell"
+    out: dict[str, object] = {"id": node.id, "text": node.text}
+    if node.mark:
+        out["mark"] = node.mark
+    if node.collapsed:
+        out["collapsed"] = True
+    out["children"] = [tree(child) for child in node.children]
+    return out
+
+
+def document(mm: MindMap, where: str | None = None) -> dict[str, object]:
+    """The map as a script wants it: the whole tree, or one cell's subtree, with its stack.
+
+    `path` says where the printed tree sits, so a subtree carries its address and a reader is not
+    left to work out which one it was handed. The cut stack rides along with the whole map only:
+    it is a second document, its cells are not in the tree, and a cell printed from it needs no
+    list of its neighbours.
+    """
+    if where is None:
+        node, on_stack = mm.root, False
     else:
-        holder = mm.parent(node.id)
-        parent = holder.id if holder is not None else "none - root cell"
-    return {
-        "id": node.id,
-        "mark": node.mark,
-        "text": node.text,
-        "parent": parent,
-        "path": address_of(mm, node.id),
-        "children": [child.id for child in node.children],
-    }
+        node, on_stack = one_cell(mm, where)
+    out: dict[str, object] = {"path": address_of(mm, node.id)}
+    out.update(tree(node))
+    if not on_stack and node is mm.root and mm.cut_stack:
+        out["stack"] = [tree(entry) for entry in mm.cut_stack]
+    return out

@@ -186,8 +186,8 @@ could not.
 | `nav.py` | selection movement rules |
 | `addressing.py` | naming a cell: an address of 1-based children (`7.4.9`, `s2.1` for the
   stack) or an id, in either document |
-| `commands.py` | `--print` and the three edits: one cell, named either way, changed through
-  the model |
+| `commands.py` | `--print`, the map or one subtree as a tree of cells, and the three edits:
+  one cell, named either way, changed through the model |
 | `claims.py` | who has which cell open: `host:pid:started`, liveness on this machine, and the
   sweep that keeps a dead claim out of the next save |
 | `properties.py` | the `,` info overlay: the file's own values, the cursor's address and id |
@@ -967,7 +967,9 @@ live where the last two drawing bugs lived.
 ## Working on a map from a script
 
 `--cursor`, `--print`, `--add-child-to`, `--add-to-cut-stack` and `--edit` all name a cell the same
-two ways: an address (`0`, `7.4.9`, `s2.1`) or an id. `addressing.find` decides, address first,
+two ways: an address (`0`, `7.4.9`, `s2.1`) or an id. `--print` hands back ids for the reason the
+edits take them: an address moves when a sibling is inserted or deleted, so a script that read
+addresses and wrote them back would edit the wrong cell after its own first write. `addressing.find` decides, address first,
 because ids are twelve hex characters, so anything that parses and resolves is an address and an
 address that names nothing falls through to the id lookup. A cell on the cut stack is found by
 walking the stack: `MindMap.find` indexes the tree only, so an id sitting on the stack is invisible

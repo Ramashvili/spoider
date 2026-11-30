@@ -2200,6 +2200,7 @@ def main(argv: list[str] | None = None) -> None:
             "  spoider notes.spoider --export markdown > notes.md\n"
             "\n"
             "SCRIPTING A MAP\n"
+            "  spoider notes.spoider --print\n"
             "  spoider notes.spoider --print 9f2c1a8b\n"
             '  spoider notes.spoider --add-child-to 9f2c1a8b --text "new idea" --set-id idea-1\n'
             '  spoider notes.spoider --add-to-cut-stack --text "parked" --set-id parked-1\n'
@@ -2236,8 +2237,12 @@ def main(argv: list[str] | None = None) -> None:
         "--print",
         dest="print_cell",
         default=None,
+        nargs="?",
+        const="",
         metavar="ADDRESS|ID",
-        help="print one cell as JSON and exit: its id, mark, text, parent, path and children",
+        help="print the map as JSON and exit: the whole map when no cell is named, that cell and "
+        "everything under it when one is; every cell carries its id, its text, and its mark and "
+        "fold when it wears them, and the whole map ends with the cut stack",
     )
 
     editing = parser.add_argument_group("editing a map without opening it")
@@ -2392,15 +2397,17 @@ def main(argv: list[str] | None = None) -> None:
             CommandError,
             add_child,
             add_to_cut_stack,
-            describe,
             edit,
+        )
+        from .commands import (
+            document as printed,
         )
 
         if path is None:
             parser.error("--print and the edits need a map to read")
         try:
             before = digest(path.read_bytes())
-            document = MindMap.load(path)
+            map_ = MindMap.load(path)
         except MapFileError as exc:
             print(f"spoider: {exc}", file=sys.stderr)
             raise SystemExit(2) from None
@@ -2409,11 +2416,13 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(2) from None
         try:
             if args.print_cell is not None:
-                print(json.dumps(describe(document, args.print_cell), ensure_ascii=False, indent=2))
+                print(
+                    json.dumps(printed(map_, args.print_cell or None), ensure_ascii=False, indent=2)
+                )
                 raise SystemExit(0)
             if args.add_child_to is not None:
                 made = add_child(
-                    document,
+                    map_,
                     args.add_child_to,
                     set_id=args.set_id,
                     text=args.text,
@@ -2423,7 +2432,7 @@ def main(argv: list[str] | None = None) -> None:
                 )
             elif args.add_stack:
                 made = add_to_cut_stack(
-                    document,
+                    map_,
                     set_id=args.set_id,
                     text=args.text,
                     mark=args.mark,
@@ -2433,7 +2442,7 @@ def main(argv: list[str] | None = None) -> None:
             else:
                 assert args.edit_cell is not None  # one of the three verbs was named
                 made = edit(
-                    document,
+                    map_,
                     args.edit_cell,
                     text=args.text,
                     mark=args.mark,
@@ -2446,7 +2455,7 @@ def main(argv: list[str] | None = None) -> None:
                 raise CommandError(
                     "the map changed while this was being written: nothing was saved"
                 )
-            document.save(path)
+            map_.save(path)
         except CommandError as exc:
             print(f"spoider: {exc}", file=sys.stderr)
             raise SystemExit(2) from None

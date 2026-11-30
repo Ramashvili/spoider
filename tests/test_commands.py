@@ -16,7 +16,7 @@ from spoider.commands import (
     CommandError,
     add_child,
     add_to_cut_stack,
-    describe,
+    document,
     edit,
     flag_collapsed,
     flag_justify,
@@ -73,44 +73,75 @@ def test_a_twelve_digit_id_is_not_mistaken_for_an_address(tmp_path: Path):
     assert find(mm, "123456789012") == (counted, False)
 
 
-# -- printing a cell -------------------------------------------------------
+# -- printing a map --------------------------------------------------------
 
 
-def test_the_root_has_no_parent_but_the_map(tmp_path: Path):
+def test_the_whole_map_is_a_tree_with_the_stack_beside_it(tmp_path: Path):
+    """`--print` with no cell is the document: every cell, its children, and what is parked."""
     _path, mm = a_map(tmp_path)
-    told = describe(mm, "0")
+    parked = Node("parked", mark="*")
+    mm.push_cut([parked])
 
-    assert told["id"] == mm.root.id
-    assert told["parent"] == "none - root cell"
+    told = document(mm)
+
     assert told["path"] == "0"
-    assert told["mark"] is None
+    assert told["id"] == mm.root.id
     assert told["text"] == "root"
-    assert told["children"] == [mm.root.children[0].id]
+    assert [child["id"] for child in told["children"]] == [mm.root.children[0].id]
+    assert told["children"][0]["children"] == [], "a leaf says it has none"
+    assert "mark" not in told, "a field is there when it is set, and absent when it is not"
+    assert told["stack"] == [
+        {"id": parked.id, "text": "parked", "mark": "*", "children": []}
+    ]
 
 
-def test_a_cell_names_the_cell_that_holds_it(tmp_path: Path):
+def test_a_named_cell_is_that_subtree_and_says_where_it_sits(tmp_path: Path):
     _path, mm = a_map(tmp_path)
-    told = describe(mm, "1")
+    first = mm.root.children[0]
+    told = document(mm, "1")
 
-    assert told["parent"] == mm.root.id
     assert told["path"] == "1"
+    assert told["id"] == first.id
+    assert told["children"] == [], "the cell and what hangs off it, not its siblings"
 
 
-def test_a_cell_on_the_stack_says_so_rather_than_naming_a_parent(tmp_path: Path):
+def test_a_cell_on_the_stack_prints_itself_and_not_the_stack(tmp_path: Path):
     _path, mm = a_map(tmp_path)
-    entry = Node("parked", mark="*")
-    mm.push_cut([entry])
-    told = describe(mm, "s1")
+    parked = Node("parked", mark="*")
+    mm.push_cut([parked])
+    told = document(mm, "s1")
 
-    assert told["parent"] == "none - on stack"
     assert told["path"] == "s1"
     assert told["mark"] == "*"
+    assert "stack" not in told, "the stack is the map's, and this is one cell of it"
+
+
+def test_a_fold_is_written_only_when_the_cell_is_folded(tmp_path: Path):
+    _path, mm = a_map(tmp_path)
+    mm.root.children[0].collapsed = True
+
+    told = document(mm)
+    assert told["children"][0]["collapsed"] is True
+    assert "collapsed" not in told, "the root is open, so the field is not there"
+
+
+def test_children_keep_the_order_the_map_shows(tmp_path: Path):
+    _path, mm = a_map(tmp_path)
+    add_child(mm, "1", text="second")
+    third = add_child(mm, "1", text="third")
+
+    told = document(mm, "1")
+    assert [child["text"] for child in told["children"]] == ["second", "third"]
+    assert [child["id"] for child in told["children"]] == [
+        child.id for child in mm.root.children[0].children
+    ]
+    assert told["children"][-1]["id"] == third.id
 
 
 def test_a_cell_that_is_not_there_is_a_sentence_not_a_crash(tmp_path: Path):
     _path, mm = a_map(tmp_path)
     with pytest.raises(CommandError, match="no cell at"):
-        describe(mm, "9.9")
+        document(mm, "9.9")
 
 
 # -- adding cells ----------------------------------------------------------
@@ -124,7 +155,7 @@ def test_a_new_child_goes_last_and_takes_the_defaults(tmp_path: Path):
     assert made.text == ""
     assert made.mark is None
     assert made.collapsed is False
-    assert describe(mm, made.id)["path"] == "1.1"
+    assert document(mm, made.id)["path"] == "1.1"
 
 
 def test_a_new_child_takes_what_was_asked_for(tmp_path: Path):
@@ -135,7 +166,7 @@ def test_a_new_child_takes_what_was_asked_for(tmp_path: Path):
     assert made.text == "named"
     assert made.mark == "!"
     assert made.collapsed is True
-    assert describe(mm, "2")["id"] == "abc123abc123"
+    assert document(mm, "2")["id"] == "abc123abc123"
 
 
 def test_a_child_can_go_under_a_cell_on_the_stack(tmp_path: Path):
@@ -145,7 +176,7 @@ def test_a_child_can_go_under_a_cell_on_the_stack(tmp_path: Path):
     made = add_child(mm, "s1", text="inside")
 
     assert entry.children == [made]
-    assert describe(mm, "s1.1")["parent"] == "none - on stack"
+    assert document(mm, "s1.1")["path"] == "s1.1"
 
 
 def test_an_id_that_is_taken_is_refused(tmp_path: Path):
@@ -169,8 +200,8 @@ def test_a_new_cut_goes_on_top_of_the_stack_and_not_into_the_map(tmp_path: Path)
     made = add_to_cut_stack(mm, text="newest", mark="?")
 
     assert mm.cut_stack[-1] is made
-    assert describe(mm, "s1")["id"] == made.id
-    assert describe(mm, "s2")["id"] == older.id
+    assert document(mm, "s1")["id"] == made.id
+    assert document(mm, "s2")["id"] == older.id
     assert mm.find(made.id) is None, "a cut is not a cell of the map"
 
 
@@ -247,8 +278,24 @@ def test_print_writes_one_cell_as_json(tmp_path: Path, capsys):
 
     told = json.loads(capsys.readouterr().out)
     assert told["id"] == mm.root.children[0].id
-    assert told["parent"] == mm.root.id
-    assert list(told) == ["id", "mark", "text", "parent", "path", "children"]
+    assert told["path"] == "1"
+    assert list(told) == ["path", "id", "text", "children"]
+
+
+def test_print_with_no_cell_writes_the_whole_map(tmp_path: Path, capsys):
+    """The verb a script opens with: one call, the document, indented so a diff reads it."""
+    path, mm = a_map(tmp_path)
+    parked = Node("parked")
+    mm.push_cut([parked])
+    mm.save(path)
+
+    run_cli([str(path), "--print"])
+    out = capsys.readouterr().out
+
+    told = json.loads(out)
+    assert told["id"] == mm.root.id
+    assert told["stack"] == [{"id": parked.id, "text": "parked", "children": []}]
+    assert out.startswith("{\n  \"path\"") and out.endswith("\n"), "indented, one per line"
 
 
 def test_an_edit_prints_the_id_it_touched_and_keeps_the_rest_of_the_file(tmp_path: Path, capsys):
@@ -449,15 +496,15 @@ def test_a_claim_from_a_dead_instance_does_not_lock_the_cell(tmp_path):
 
 def test_a_leading_zero_names_the_cell_the_plain_address_names(tmp_path):
     """`0.1.1` and `1.1` are one cell: the zero is the root, and the path leaves it either way."""
-    from spoider.commands import describe, one_cell
+    from spoider.commands import one_cell
     from spoider.model import MindMap, Node
 
     mm = MindMap(Node("root"))
     one = mm.add_child(mm.root.id, "one")
     two = mm.add_child(one.id, "two")
 
-    plain = describe(mm, one_cell(mm, "1.1")[0].id)
-    written = describe(mm, one_cell(mm, "0.1.1")[0].id)
+    plain = document(mm, one_cell(mm, "1.1")[0].id)
+    written = document(mm, one_cell(mm, "0.1.1")[0].id)
     assert plain == written
     assert plain["text"] == "two"
     assert two.id == plain["id"]

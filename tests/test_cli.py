@@ -73,7 +73,7 @@ def test_the_help_lists_the_options(monkeypatch, capsys):
     for option in (
         "-d, --demo",
         "--cursor ADDRESS|ID",
-        "--print ADDRESS|ID",
+        "--print [ADDRESS|ID]",
         "--add-child-to ADDRESS|ID",
         "--install-desktop",
     ):
@@ -132,6 +132,7 @@ def test_the_help_ends_with_an_example_of_each_format(monkeypatch, capsys):
 
     scripting = examples[examples.index("SCRIPTING A MAP") + 1 :]
     assert scripting == [
+        "spoider notes.spoider --print",
         "spoider notes.spoider --print 9f2c1a8b",
         'spoider notes.spoider --add-child-to 9f2c1a8b --text "new idea" --set-id idea-1',
         'spoider notes.spoider --add-to-cut-stack --text "parked" --set-id parked-1',
