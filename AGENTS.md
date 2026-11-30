@@ -559,6 +559,12 @@ app: its id *is* its action, and `handle_edit_key` asks `input_action` once per 
 instead of walking a chain of comparisons. `TEXT_MOVES` and `TEXT_STEPS` say which buffer
 method an action calls; the rest are the few that are a step of their own.
 
+**Enter and esc are one action.** `finish_cell` answers to both: the text is kept and the cell is
+left. A cell that was made and left empty goes away with either key, because there is nothing in it
+to keep, and a cell that was already there with nothing in it stays: it was made by something other
+than this visit. The two used to be separate ids differing only in that rule, which read in the file
+as two names for one act.
+
 **The same chord is never five lines.** Before the split, `ctrl+k` was one binding and the
 buffer looked it up itself; the split made it two ids with a situation each. It is one again:
 `cut` is shared, and `handle_edit_key` answers it through `_run_input_action`, which cuts the

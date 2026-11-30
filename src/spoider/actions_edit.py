@@ -222,12 +222,9 @@ class EditActions:
         elif action in TEXT_STEPS:
             getattr(buffer, TEXT_STEPS[action])()
         elif action == "finish_cell":
-            self.finish_edit(commit=True)
-            return
-        elif action == "leave_cell":
-            # esc finishes the cell the way enter does: the text is what you typed, and ^Z is
-            # the way back if it was not what you meant. A new cell nobody typed into is the one
-            # exception: there is nothing to keep, so it goes as it always did.
+            # the text is what was typed, and ^Z is the way back if it was not meant. A cell that
+            # was made and left empty is the exception: there is nothing in it to keep, so it goes,
+            # whichever of the two keys left it
             typed = (buffer.text or "").strip()
             self.finish_edit(commit=bool(typed) or not self._edit_fresh)
             return

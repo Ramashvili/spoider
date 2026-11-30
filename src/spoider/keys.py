@@ -121,8 +121,9 @@ def _input(ident: str, chords: str, label: str, *, show: bool = False) -> Bindin
 #: what Backspace does.
 INPUT_BINDINGS: list[Binding] = [
     # leaving the text
-    _input("finish_cell", "enter", "done", show=True),
-    _input("leave_cell", "escape", "done"),
+    # enter and esc are one act: keep the text and leave. A cell that was made and left empty
+    # goes away with either key, because there is nothing in it to keep
+    _input("finish_cell", "enter,escape", "done", show=True),
     _input("discard_cell", "ctrl+c", "cancel", show=True),
     _input("insert_line_break", "shift+enter", "new line", show=True),
     _input("insert_tab", "tab", "tab"),
@@ -213,7 +214,7 @@ GROUPS: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
     "input": (
         (
             "leaving the cell: Enter, Esc and ^C",
-            ("finish_cell", "leave_cell", "discard_cell", "insert_line_break", "insert_tab"),
+            ("finish_cell", "discard_cell", "insert_line_break", "insert_tab"),
         ),
         (
             "erasing",

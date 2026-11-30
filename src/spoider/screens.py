@@ -123,7 +123,7 @@ HELP: tuple[HelpSection, ...] = (
     (
         "Input mode: applies to all places where user edits text",
         (
-            (("finish_cell", "leave_cell"), "done: keep the text and leave the cell"),
+            (("finish_cell",), "done: keep the text and leave; a cell left empty goes away"),
             (("discard_cell",), "cancel: leave the cell without the change"),
             (("insert_line_break",), "start a new line"),
             (("insert_tab",), "type a tab"),

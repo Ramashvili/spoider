@@ -361,7 +361,7 @@ def compose_footer(width: int, hints: Sequence[Text], pinned: Text | None = None
 #: a reader can guess are not here: Backspace needs no reminder.
 EDIT_HINTS: tuple[tuple[tuple[str, ...], str], ...] = (
     # enter and esc both keep the text and leave; only ^C leaves without it
-    (("finish_cell", "leave_cell"), "done"),
+    (("finish_cell",), "done"),
     (("insert_line_break",), "new line"),
     (("discard_cell",), "cancel"),
     (("cut",), "cut"),
@@ -380,17 +380,17 @@ SEARCH_HINTS = (
 )
 
 
-def edit_chunks(keymap: dict[str, str] | None = None) -> list[Text]:
-    """The bar while typing, with each cap read from the input keymap.
+def edit_chunks(chords: dict[str, list[str]] | None = None) -> list[Text]:
+    """The bar while typing, with every cap read from the input table.
 
+    All the chords of an action are shown, so a key that can be left two ways reads as both of them.
     A row whose actions all lost their chords is dropped: the bar says what can be pressed, and a
     label with no key in front of it reads as furniture.
     """
-    keymap = keymap or {}
+    chords = chords or {}
     chunks: list[Text] = []
     for actions, label in EDIT_HINTS:
-        caps = [key_cap(keymap.get(action) or "") for action in actions]
-        caps = [cap for index, cap in enumerate(caps) if cap and cap not in caps[:index]]
+        caps = [key_cap(chord) for action in actions for chord in chords.get(action) or []]
         if caps:
             chunks.append(entry("/".join(caps), label, literal=True))
     return chunks
@@ -503,7 +503,7 @@ class FooterBar(Widget):
             return Text("")
         spoider = cast("SpoiderApp", self.app)
         if self.mode == "edit":
-            hints = edit_chunks(spoider.input_keymap)
+            hints = edit_chunks(spoider.input_chords)
         elif self.mode == "stack":
             spoider = cast("SpoiderApp", self.app)
             hints = stack_chunks(BINDINGS, spoider.keymap)

@@ -608,23 +608,43 @@ async def test_escape_keeps_what_was_typed_into_a_new_node(tmp_path: Path):
         assert app.mm.root.children == [], "and ^Z is how it goes away"
 
 
-async def test_an_empty_cell_stays_where_it_was_made(tmp_path: Path):
-    """Enter on an empty new cell leaves the cell; `^C` is the key that takes it back."""
-    from spoider.layout import lines_of
-
+@pytest.mark.parametrize("key", ("enter", "escape"))
+async def test_a_cell_made_and_left_empty_goes_away(tmp_path: Path, key: str):
+    """Leaving a cell nobody typed into takes it back, whichever of the two keys leaves it."""
     app = SpoiderApp(tmp_path / "map.json", demo=False)
     async with app.run_test() as pilot:
         await pilot.press("tab")
         await pilot.pause()
-        await pilot.press("enter")
+        made = app.selected
+        await pilot.press(key)
         await pilot.pause()
 
         assert app.editing is False
-        assert len(app.mm.root.children) == 1, "an empty cell is a cell"
-        cell = app.mm.root.children[0]
-        assert cell.text == ""
-        assert app.selected == cell.id, "the cursor stands on it, as on any new cell"
-        assert lines_of(cell) == ["(empty)"], "and the screen says so"
+        assert len(app.mm.root.children) == 0, "there was nothing in it to keep"
+        assert app.mm.find(made) is None
+        assert app.selected == app.mm.root.id, "the cursor falls back to the cell it came from"
+
+
+async def test_an_empty_cell_that_was_already_there_stays(tmp_path: Path):
+    """A cell with nothing in it is a cell when something else made it: leaving it keeps it."""
+    from spoider.layout import lines_of
+
+    path = tmp_path / "map.spoider"
+    mm = MindMap(Node("root"))
+    empty = mm.add_child(mm.root.id, "")
+    mm.save(path)
+
+    app = SpoiderApp(path, demo=False)
+    async with app.run_test() as pilot:
+        await pilot.pause()
+        app.select(empty.id)
+        await pilot.press("e")
+        await pilot.pause()
+        await pilot.press("enter")
+        await pilot.pause()
+
+        assert app.mm.find(empty.id) is not None, "an empty cell that existed is not taken back"
+        assert lines_of(app.mm.find(empty.id)) == ["(empty)"]
 
 
 async def test_the_root_may_be_emptied(tmp_path: Path):
@@ -658,7 +678,7 @@ async def _a_cut_in_the_panel(pilot, app):
     return app.mm.cut_stack[0]
 
 
-async def test_an_empty_cell_stays_in_the_panel_too(tmp_path: Path):
+async def test_an_empty_cell_left_in_the_panel_goes_too(tmp_path: Path):
     app = SpoiderApp(tmp_path / "map.json", demo=False)
     async with app.run_test() as pilot:
         entry = await _a_cut_in_the_panel(pilot, app)
@@ -668,7 +688,7 @@ async def test_an_empty_cell_stays_in_the_panel_too(tmp_path: Path):
         await pilot.press("enter")
         await pilot.pause()
 
-        assert [child.text for child in entry.children] == [""], "the panel keeps it too"
+        assert [child.text for child in entry.children] == [], "the panel takes it back too"
 
 
 async def test_escape_removes_a_new_cell_in_the_panel(tmp_path: Path):
@@ -8443,6 +8463,8 @@ async def test_a_new_empty_cell_in_the_panel_is_as_wide_as_the_word_it_shows(tmp
     mm = MindMap(Node("root"))
     mm.add_child(mm.root.id, "keep")
     entry = mm.add_child(mm.root.id, "cut")
+    # an empty cell a program made: the keyboard takes one back when it is left untouched
+    made = mm.add_child(entry.id, "").id
     mm.cut_stack.append(entry)
     mm.save(path)
 
@@ -8451,16 +8473,7 @@ async def test_a_new_empty_cell_in_the_panel_is_as_wide_as_the_word_it_shows(tmp
         await pilot.pause()
         await pilot.press("p")
         await pilot.pause()
-
-        # enter is add_sibling here, in the panel as on the map: a new entry, empty, opened
-        await pilot.press("enter")
-        await pilot.pause()
-        made = app.selected
-        assert app.editing, "the new entry opens for typing"
-        assert app.document.find(made).text == ""
-
-        # finish it without typing: an empty cell is a cell, and it is kept
-        await pilot.press("enter")
+        app.select(made)
         await pilot.pause()
         assert app.document.find(made) is not None
 
