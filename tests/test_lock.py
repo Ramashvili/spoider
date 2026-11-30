@@ -287,6 +287,7 @@ async def test_the_lock_blinks_without_this_instance_typing_anything(tmp_path: P
         if app._blink_timer is not None:
             app._blink_timer.stop()
 
+        app._lock_since = 1.0  # the lock arrived here, and the phase is the test's to choose
         app._blink_lock(1.0)   # the first half of a second: lit
         assert app.lock_visible
         shown = "".join(glyph for row in app.view.screen_cells() for glyph, _ in row)
@@ -547,3 +548,28 @@ async def test_a_quit_that_is_called_off_keeps_the_lock(tmp_path: Path):
         await pilot.pause()
         assert app.is_running, "the question is up"
         assert locks_in(path) == {INSTANCE: cell}, "and the lock is still ours"
+
+
+async def test_a_lock_arrives_lit_and_blinks_from_that_moment(tmp_path: Path):
+    """A lock's first half-second is the half the eye needs: dark first reads as an empty cell."""
+    path = tmp_path / "map.spoider"
+    mm = map_on_disk(path, "alpha")
+    cell = mm.root.children[0].id
+    app = SpoiderApp(path, demo=False, config_path=config(tmp_path, hot_reload="true"))
+    async with app.run_test(size=(100, 20)) as pilot:
+        await pilot.pause()
+        if app._blink_timer is not None:
+            app._blink_timer.stop()
+
+        a_foreign_lock(path, cell)
+        app._claim_read_at = 0.0  # a look at the directory is due
+        app._blink_lock(100.0)  # a moment nothing shares with the epoch
+        await pilot.pause()
+
+        assert app.locked_cells == frozenset({cell})
+        assert app.lock_visible, "it is lit the moment it appears"
+
+        app._blink_lock(100.0 + 0.5)
+        assert not app.lock_visible, "and a half-second later it is dark, as it blinks"
+        app._blink_lock(100.0 + 1.0)
+        assert app.lock_visible

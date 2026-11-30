@@ -407,6 +407,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         #: The cell another instance has open, as the picture last knew it, and whether its lock is
         #: in the lit half of the blink. The view reads both.
         self._lock_cells: frozenset[str] = frozenset()
+        #: When the first lock appeared, so its blink begins lit rather than wherever the clock is.
+        self._lock_since: float = 0.0
         #: When this instance last said its claim was fresh; the lease's own clock, monotonic
         self._beat_at: float = 0.0
         #: Said once when a lock cannot be written, so the reader is not told on every beat.
@@ -1886,11 +1888,15 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             was = self._lock_cells
             self._lock_cells = frozenset(self._claim_holders())
             if self._lock_cells != was:
+                if self._lock_cells and not was:
+                    # it arrives lit and blinks from there: a lock that spends its first half-second
+                    # dark reads as a cell that has nobody in it
+                    self._lock_since = now
                 try:
                     self.view.refresh_map()
                 except NoMatches:
                     return
-        want = bool(self._lock_cells) and int(now / LOCK_BLINK) % 2 == 0
+        want = bool(self._lock_cells) and (now - self._lock_since) // LOCK_BLINK % 2 == 0
         if want != self.lock_visible:
             self.lock_visible = want
             try:
