@@ -2175,7 +2175,15 @@ def main(argv: list[str] | None = None) -> None:
             "  spoider notes.spoider --export markdown -o notes.md\n"
             "  spoider notes.spoider --export text -o notes.txt\n"
             "  spoider notes.spoider --export mermaid -o notes.mmd\n"
-            "  spoider notes.spoider --export markdown > notes.md"
+            "  spoider notes.spoider --export markdown > notes.md\n"
+            "\n"
+            "SCRIPTING A MAP\n"
+            "  spoider notes.spoider --print 9f2c1a8b\n"
+            '  spoider notes.spoider --add-child-to 9f2c1a8b --text "new idea" --set-id idea-1\n'
+            '  spoider notes.spoider --add-to-cut-stack --text "parked" --set-id parked-1\n'
+            '  spoider notes.spoider --edit 9f2c1a8b --text "renamed"\n'
+            "  spoider notes.spoider --edit 9f2c1a8b --mark 📌 --collapsed true\n"
+            "  spoider notes.spoider --edit 9f2c1a8b --justify 24"
         ),
         formatter_class=_Help,
     )

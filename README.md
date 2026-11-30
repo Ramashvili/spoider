@@ -135,13 +135,28 @@ spoider --install-desktop               #install will register MIME type and cre
 spoider                                 # start a new buffer
 spoider file.spoider                    # open a map, or create one at that path
 spoider --demo                          # open the interactive manual
-spoider --position 7.4.3 file.spoider   # land on the 3rd child of the 4th child of the 7th
-spoider --position s2.1 file.spoider    # land on the 1st child of the 2nd cut; opens the stack
-spoider --id 9f2c1a8b file.spoider      # land on the cell with that id
+spoider --cursor 7.4.3 file.spoider     # land on the 3rd child of the 4th child of the 7th
+spoider --cursor s2.1 file.spoider      # land on the 1st child of the 2nd cut; opens the stack
+spoider --cursor 9f2c1a8b file.spoider  # land on the cell with that id
 ```
 
-`--id` refuses a cell the map does not hold, and exits with code 2, so a program that
-launches a map can tell. A cut's id opens the stack panel.
+`--cursor` takes an address (`0` for the root, `7.4.9` for a path down) or a cell's id, and
+refuses one the map does not hold with exit code 2, so a program that launches a map can
+tell. A cut's address or id opens the stack panel.
+
+## Scripting it
+
+A script need not open the editor to read or change a map: every verb takes a cell by its
+address or id, and prints what it did.
+
+```bash
+spoider map.spoider --print 9f2c1a8b                              # one cell as JSON
+spoider map.spoider --add-child-to 9f2c1a8b --text "new idea" --set-id idea-1
+spoider map.spoider --add-to-cut-stack --text "parked" --set-id parked-1
+spoider map.spoider --edit 9f2c1a8b --text "renamed"              # where it stands
+spoider map.spoider --edit 9f2c1a8b --mark 📌 --collapsed true
+spoider map.spoider --edit 9f2c1a8b --justify 24                  # reflow the cell's text
+```
 
 ## Keys
 

@@ -121,13 +121,24 @@ def test_the_help_ends_with_an_example_of_each_format(monkeypatch, capsys):
 
     assert "EXAMPLES" in tail, "the block has a name"
     examples = tail[tail.index("EXAMPLES") + 1 :]
-    assert examples[0] == "spoider notes.spoider --export svg -o notes.svg"
-    assert examples[1].endswith('--font "JetBrainsMono Nerd Font"')
-    assert examples[2] == "spoider notes.spoider --export markdown -o notes.md"
-    assert examples[3] == "spoider notes.spoider --export text -o notes.txt"
-    assert examples[4] == "spoider notes.spoider --export mermaid -o notes.mmd"
-    assert examples[5] == "spoider notes.spoider --export markdown > notes.md"
-    assert len(examples) == 6, "and nothing after them"
+    assert examples[:6] == [
+        "spoider notes.spoider --export svg -o notes.svg",
+        'spoider notes.spoider --export svg -o notes.svg --palette ink --font "JetBrainsMono Nerd Font"',
+        "spoider notes.spoider --export markdown -o notes.md",
+        "spoider notes.spoider --export text -o notes.txt",
+        "spoider notes.spoider --export mermaid -o notes.mmd",
+        "spoider notes.spoider --export markdown > notes.md",
+    ]
+
+    scripting = examples[examples.index("SCRIPTING A MAP") + 1 :]
+    assert scripting == [
+        "spoider notes.spoider --print 9f2c1a8b",
+        'spoider notes.spoider --add-child-to 9f2c1a8b --text "new idea" --set-id idea-1',
+        'spoider notes.spoider --add-to-cut-stack --text "parked" --set-id parked-1',
+        'spoider notes.spoider --edit 9f2c1a8b --text "renamed"',
+        "spoider notes.spoider --edit 9f2c1a8b --mark 📌 --collapsed true",
+        "spoider notes.spoider --edit 9f2c1a8b --justify 24",
+    ]
 
 
 def test_the_demo_flag_is_what_asks_for_the_demo_map(monkeypatch):
