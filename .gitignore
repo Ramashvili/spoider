@@ -9,6 +9,8 @@ build/
 *.spoider
 !examples/*.spoider
 !src/spoider/data/*.spoider
+# a lock directory appears beside a map while a cell is open in it
+.*.locks/
 # the map this project plans itself with: a document, kept with the code it is about
 !issues-and-plans.spoider
 # takes are delivered as an attachment, not committed
