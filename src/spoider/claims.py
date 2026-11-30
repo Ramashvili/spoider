@@ -95,13 +95,25 @@ def dead(by: str) -> bool:
 
 
 def stale(stamp: float, now: float | None = None) -> bool:
-    """Whether a lock's time is older than the lease: the one verdict for another machine."""
-    return (time.time() if now is None else now) - stamp > LEASE
+    """Whether a lock's time is further than the lease from now, in either direction.
+
+    Both directions matter: a stamp in the future is a timer running ahead of this reader, and
+    treating it as fresh would let one crashed editor hold a cell for as long as its clock is off.
+    """
+    return abs((time.time() if now is None else now) - stamp) > LEASE
 
 
 def expired(instance: str, stamp: float, now: float | None = None) -> bool:
-    """Whether a lock is nobody's: its process is gone from here, or its time has gone quiet."""
-    return dead(instance) or stale(stamp, now)
+    """Whether a lock is nobody's, judged by whoever can actually answer for it.
+
+    On this host the kernel answers exactly, so a pid that is still running is a live editor even
+    if its event loop has not run for a minute, which is what a suspended process looks like; the
+    lease would otherwise take a cell away from somebody who is coming back. On another host there
+    is nobody to ask, so the file's own time is the whole verdict.
+    """
+    if parse(instance)[0] == socket.gethostname():
+        return dead(instance)
+    return stale(stamp, now)
 
 
 def held(path: Path, *, now: float | None = None) -> dict[str, str]:
@@ -111,12 +123,21 @@ def held(path: Path, *, now: float | None = None) -> dict[str, str]:
     make this directory grow, and a reader is already looking at the directory.
     """
     found: dict[str, str] = {}
+    swept = False
     for entry, stamp, cell in _entries(path):
         if expired(entry.name, stamp, now):
-            entry.unlink(missing_ok=True)
+            try:
+                entry.unlink(missing_ok=True)
+                swept = True
+            except OSError:
+                # a directory this reader may look into but not write in: the lock stays, which is
+                # the safe way round, and nothing here is worth taking the editor down for
+                pass
             continue
         if cell:
             found[entry.name] = cell
+    if swept:
+        _tidy(path)
     return found
 
 
@@ -136,14 +157,28 @@ def _entries(path: Path) -> list[tuple[Path, float, str]]:
     except OSError:
         return []
     found: list[tuple[Path, float, str]] = []
+    now = time.time()
     for entry in listing:
-        if entry.name.startswith("."):  # a write on its way in, under its temporary name
-            continue
         try:
-            found.append((entry, entry.stat().st_mtime, entry.read_text(encoding="utf-8").strip()))
+            stamp = entry.stat().st_mtime
+            if entry.name.startswith("."):
+                # a write on its way in, under its temporary name; one that has sat there longer
+                # than a lease is the leavings of a crash in the middle of `write_atomic`
+                if now - stamp > LEASE:
+                    entry.unlink(missing_ok=True)
+                continue
+            found.append((entry, stamp, entry.read_text(encoding="utf-8").strip()))
         except OSError:
             continue
     return found
+
+
+def _tidy(path: Path) -> None:
+    """Take the directory away when the sweep left nothing in it. A peer still in there says no."""
+    try:
+        directory(path).rmdir()
+    except OSError:
+        pass
 
 
 def write(path: Path, instance: str, cell: str) -> None:
@@ -177,3 +212,12 @@ def sweep(path: Path) -> int:
     held(path)
     after = {entry.name for entry, _stamp, _cell in _entries(path)}
     return len(before - after)
+
+
+def began_at(pid: int) -> float | None:
+    """When a process began, from the kernel's own record: the name's third field, clock-free.
+
+    A reader decides liveness by comparing this with what an instance calls itself, so an instance
+    that takes its name from here cannot be undone by a clock that steps backwards under it.
+    """
+    return _began_at(pid)

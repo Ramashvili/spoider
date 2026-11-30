@@ -3,6 +3,7 @@
 import json
 import os
 import socket
+import stat
 import subprocess
 import sys
 import time
@@ -194,3 +195,70 @@ def test_a_link_and_the_file_it_names_share_their_locks(tmp_path: Path):
 
     assert claims.held(path) == {MINE: mm.root.children[0].id}
     assert not (tmp_path / f".{link.name}.locks").exists()
+
+
+def test_a_lock_on_this_machine_is_judged_by_its_process_and_nothing_else(tmp_path: Path):
+    """A suspended editor is still an editor: its event loop stops, its process does not."""
+    path, mm = a_map(tmp_path)
+    cell = mm.root.children[0].id
+    claims.write(path, MINE, cell)
+    entry = claims.directory(path) / MINE
+    old = time.time() - claims.LEASE - 60
+    os.utime(entry, (old, old))
+
+    assert claims.held(path) == {MINE: cell}, "the pid is running, so the cell is theirs"
+    assert entry.exists()
+
+
+def test_a_lock_from_another_machine_whose_time_runs_ahead_is_nobody_s(tmp_path: Path):
+    """The mtime can be ahead of this reader too, and a stamp from the future never goes quiet."""
+    path, mm = a_map(tmp_path)
+    cell = mm.root.children[0].id
+    elsewhere = "elsewhere.example:1:0"
+    claims.write(path, elsewhere, cell)
+    entry = claims.directory(path) / elsewhere
+    ahead = time.time() + claims.LEASE + 60
+    os.utime(entry, (ahead, ahead))
+
+    assert claims.held(path) == {}
+    assert not entry.exists()
+
+
+def test_a_directory_that_cannot_be_written_degrades_to_no_locks(tmp_path: Path):
+    """A read-only lock directory is a directory this reader cannot tidy, not a crash."""
+    path, mm = a_map(tmp_path)
+    cell = mm.root.children[0].id
+    claims.write(path, "elsewhere.example:1:0", cell)
+    entry = claims.directory(path) / "elsewhere.example:1:0"
+    old = time.time() - claims.LEASE - 5
+    os.utime(entry, (old, old))
+    where = claims.directory(path)
+    os.chmod(where, stat.S_IRUSR | stat.S_IXUSR)
+    try:
+        assert claims.held(path) == {}, "the lock is nobody's, though it cannot be removed"
+        assert claims.sweep(path) == 0
+        assert entry.exists(), "left where it is, since this reader may not remove it"
+    finally:
+        os.chmod(where, stat.S_IRWXU)
+
+
+def test_a_sweep_that_clears_the_last_lock_takes_the_directory_too(tmp_path: Path):
+    path, mm = a_map(tmp_path)
+    claims.write(path, f"{socket.gethostname()}:{a_dead_pid()}:1", mm.root.children[0].id)
+
+    assert claims.sweep(path) == 1
+    assert not claims.directory(path).exists()
+
+
+def test_leavings_of_an_interrupted_write_are_cleared_once_they_are_old(tmp_path: Path):
+    """`write_atomic` cleans up after itself, but a process killed mid-write cannot."""
+    path, mm = a_map(tmp_path)
+    claims.write(path, MINE, mm.root.children[0].id)
+    leavings = claims.directory(path) / f".{MINE}.abcd1234.tmp"
+    leavings.write_text("half a cell id")
+    old = time.time() - claims.LEASE - 5
+    os.utime(leavings, (old, old))
+
+    claims.held(path)
+
+    assert not leavings.exists()
