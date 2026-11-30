@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -86,34 +87,34 @@ def test_the_picture_is_the_maps_colour_mode(manual):
     assert svg(family) != svg(sheet_of(manual))
 
 
-def lines_of(text: str) -> list[tuple[float, str, list[float]]]:
-    """(y, the characters of one line, the column of each character) for every line drawn."""
-    tree = ET.fromstring(text)
-    return [
-        (
-            float(element.get("y")),
-            element.text or "",
-            [float(column) for column in (element.get("x") or "").split()],
-        )
-        for element in tree.findall(".//s:text", SVG)
-    ]
-
-
-def cells_of(text: str) -> float:
-    """How wide one cell is in the picture, from the narrowest gap between two columns."""
-    columns = sorted({column for _y, _shown, columns in lines_of(text) for column in columns})
-    return min(round(b - a, 6) for a, b in zip(columns, columns[1:]))
-
-
 def test_the_svg_is_well_formed_and_keeps_awkward_text(manual):
-    """Words are read back by putting each line's characters together in the order drawn."""
+    """A glyph per element, so the words are read back by joining each row in the order it is drawn."""
     manual.root.text = "cells <with> & signs"
-    text = svg(sheet_of(manual))
-    ET.fromstring(text)  # well formed, with the angle brackets escaped
-    picture = " ".join(shown for _y, shown, _columns in sorted(lines_of(text)))
-    assert "<with>" in picture and "& signs" in picture, (
-        "the awkward text survives, whole and in order, spaces and all"
+    tree = ET.fromstring(svg(sheet_of(manual)))
+    rows: dict[float, list[tuple[float, str]]] = {}
+    for element in tree.findall(".//s:text", SVG):
+        rows.setdefault(float(element.get("y")), []).append(
+            (float(element.get("x")), element.text or "")
+        )
+    picture = " ".join(
+        "".join(ch for _x, ch in sorted(cells)) for _y, cells in sorted(rows.items())
     )
+    assert "<with>" in picture and "&signs" in picture, "the awkward text survives, whole and in order"
+
+def test_every_glyph_is_pinned_to_its_own_cell(manual):
+    """Each glyph carries its column, so no viewer's spacing can move it off the grid."""
+    text = svg(sheet_of(manual))
+    assert "textLength" not in text and "lengthAdjust" not in text, (
+        "stretching a run is what let a viewer place the letters where it liked"
+    )
+    assert text.count('text-anchor="start"') == text.count("<text "), (
+        "every glyph is drawn from the left edge of its cell, never centred in it"
+    )
+    xs = sorted({float(x) for x in re.findall(r'<text x="([0-9.]+)"', text)})
+    steps = [round(b - a, 6) for a, b in zip(xs, xs[1:])]
+    cell = min(steps)
+    off = [(x - xs[0]) / cell for x in xs]
+    assert all(abs(v - round(v)) < 1e-6 for v in off), "every column is a whole number of cells"
 
 
 def test_the_face_travels_inside_the_file(manual):
@@ -193,25 +194,20 @@ def test_the_canvas_is_the_cells_times_the_faces_own_metrics(manual):
 
 
 def test_a_wide_glyph_takes_two_columns_and_the_next_starts_after_them():
-    """An emoji is one character in two cells: the glyph after it starts two columns on."""
+    """An emoji is one character and two cells: counting characters came up a cell short."""
     from spoider.model import MindMap
 
     document = MindMap()
     document.root.text = "⭐x"
     text = svg(sheet_of(document))
-    cell = cells_of(text)
-    line = next(
-        (shown, columns) for _y, shown, columns in lines_of(text) if "⭐" in shown and "x" in shown
+    every = sorted({float(x) for x in re.findall(r'<text x="([0-9.]+)"', text)})
+    cell = min(round(b - a, 6) for a, b in zip(every, every[1:]))
+    glyphs = {
+        ch: float(x) for x, ch in re.findall(r'<text x="([0-9.]+)"[^>]*>([^<]*)</text>', text)
+    }
+    assert round((glyphs["x"] - glyphs["⭐"]) / cell) == 2, (
+        "the star holds two columns, and the next glyph waits for the second"
     )
-    shown, columns = line
-    star = shown.index("⭐")
-    after = shown.index("x")
-    assert round((columns[after] - columns[star]) / cell) == 2, (
-        "the mark holds two columns and the letter waits for the second"
-    )
-
-
-
 
 def test_an_export_never_replaces_a_file_without_being_asked(tmp_path: Path):
     """A command that writes where it is pointed can write over a person's notes."""
@@ -269,8 +265,7 @@ def test_a_short_last_line_is_not_spread_across_the_box(manual):
     The words of a line and the spaces padding it to the box used to be one text run, and a viewer
     that drops trailing whitespace was left with a run narrower than its `textLength`; the
     difference came back out as spacing between the letters, so the last line read as stretched or
-    centred. A line is now one element whose characters each carry their column, and its padding is
-    not in the string at all.
+    centred. One glyph per element leaves nothing to stretch.
     """
     from spoider.commands import edit
     from spoider.model import MindMap
@@ -279,23 +274,33 @@ def test_a_short_last_line_is_not_spread_across_the_box(manual):
     document.root.text = "one two three four five six seven eight nine ten eleven"
     edit(document, "0", justify="24", path=None)
     text = svg(sheet_of(document))
-    cell = cells_of(text)
+
+    assert "textLength" not in text and "lengthAdjust" not in text
+    tree = ET.fromstring(text)
+    rows: dict[float, list[tuple[float, str]]] = {}
+    for element in tree.findall(".//s:text", SVG):
+        rows.setdefault(float(element.get("y")), []).append(
+            (float(element.get("x")), element.text or "")
+        )
+    assert all(len(ch) == 1 for cells in rows.values() for _x, ch in cells), (
+        "a glyph per element, or a viewer is free to space a run out"
+    )
 
     lines = [
-        (shown, columns)
-        for _y, shown, columns in sorted(lines_of(text))
-        if shown.startswith("│")  # the box's own rows, not its caption
+        sorted(cells)
+        for _y, cells in sorted(rows.items())
+        if cells and sorted(cells)[0][1] == "│"  # the box's own rows, not its caption
     ]
     assert len(lines) == 3, "the text wrapped into three lines"
-    starts = [next(columns[i] for i, ch in enumerate(shown) if ch.isalpha()) for shown, columns in lines]
+    starts = [next(x for x, ch in cells if ch.isalpha()) for cells in lines]
     assert len(set(starts)) == 1, f"every line starts at the same column: {starts}"
 
-    shown, columns = lines[-1]
-    word = [(ch, columns[i]) for i, ch in enumerate(shown) if ch.isalpha()]
-    assert "".join(ch for ch, _x in word) == "eleven"
-    assert all(
-        round(b - a, 4) == cell for (_ch, a), (_ch2, b) in zip(word, word[1:])
-    ), "and its letters sit one cell apart, not spread over the box"
+    last = [(x, ch) for x, ch in lines[-1] if ch.isalpha()]  # the borders are the box's, not the word
+    assert "".join(ch for _x, ch in last) == "eleven"
+    cell = round(last[1][0] - last[0][0], 4)
+    assert all(round(b[0] - a[0], 4) == cell for a, b in zip(last, last[1:])), (
+        "and its letters sit one cell apart, not spread over the box"
+    )
 
 
 def test_a_mark_names_the_emoji_faces_first(manual):
@@ -306,13 +311,11 @@ def test_a_mark_names_the_emoji_faces_first(manual):
     document.root.text = "x ⭐"
     text = svg(sheet_of(document))
     tree = ET.fromstring(text)
-    marked = [element for element in tree.findall(".//s:text", SVG) if "⭐" in (element.text or "")]
-    plain = [element for element in tree.findall(".//s:text", SVG) if (element.text or "").strip() == "x"]
-    assert marked, "the star is drawn"
-    assert all(
-        element.get("font-family", "").startswith("Noto Color Emoji") for element in marked
-    ), "a viewer that takes the first family it is given would draw an empty box"
-    assert "Adwaita Mono" in marked[0].get("font-family", ""), "and the text faces are still behind it"
-    assert all(not element.get("font-family") for element in plain), (
-        "a line with no mark in it inherits the map's own face"
+    elements = list(tree.findall(".//s:text", SVG))
+    star = next(element for element in elements if element.text == "⭐")
+    plain = next(element for element in elements if element.text == "x")
+    assert star.get("font-family", "").startswith("Noto Color Emoji"), (
+        "a viewer that takes the first family it is given would draw an empty box"
     )
+    assert "Adwaita Mono" in star.get("font-family", ""), "and the text faces are still behind it"
+    assert not plain.get("font-family"), "an ordinary glyph inherits the map's own face"
