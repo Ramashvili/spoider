@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import socket
+import time
 from pathlib import Path
 
 from spoider.app import INSTANCE, SpoiderApp
@@ -44,7 +45,7 @@ def claim_in(path: Path) -> dict:
 
 
 def foreign(cell: str, who: str = "elsewhere.example:1:0") -> dict:
-    return {who: {"cell": cell, "at": 1}}
+    return {who: {"cell": cell, "at": time.time()}}
 
 
 def notice(app: SpoiderApp) -> str:
@@ -102,7 +103,9 @@ async def test_another_instance_having_the_cell_keeps_this_one_out(tmp_path: Pat
 
         assert not app.editing, "the cell stays shut"
         assert "open in elsewhere.example" in notice(app)
-        assert claim_in(path) == foreign(cell), "and the claim is still theirs"
+        kept = claim_in(path)
+        assert list(kept) == ["elsewhere.example:1:0"], "and the claim is still theirs"
+        assert kept["elsewhere.example:1:0"]["cell"] == cell
 
 
 async def test_a_second_press_takes_the_cell_anyway(tmp_path: Path):
@@ -300,7 +303,7 @@ async def test_our_own_visit_leaves_another_instances_lock_where_it_is(tmp_path:
     mm = map_on_disk(path, "alpha", "beta")
     theirs, mine = (child.id for child in mm.root.children)
     data = json.loads(path.read_text())
-    data["editing"] = {"elsewhere.example:1:0": {"cell": theirs, "at": 1}}
+    data["editing"] = {"elsewhere.example:1:0": {"cell": theirs, "at": time.time()}}
     path.write_text(json.dumps(data))
     app = SpoiderApp(path, demo=False, config_path=config(tmp_path, hot_reload="true"))
     async with app.run_test(size=(120, 30)) as pilot:
@@ -315,7 +318,8 @@ async def test_our_own_visit_leaves_another_instances_lock_where_it_is(tmp_path:
         app.finish_edit(commit=False)
         await pilot.pause()
 
-        assert claim_in(path) == {"elsewhere.example:1:0": {"cell": theirs, "at": 1}}
+        kept = claim_in(path)["elsewhere.example:1:0"]
+        assert kept["cell"] == theirs, "the other instance's claim is left where it was"
         assert app.locked_cells == frozenset({theirs}), "and the lock is still on their cell"
 
 
@@ -329,7 +333,7 @@ async def test_a_cut_stack_entry_wears_the_lock_too(tmp_path: Path):
     mm.cut_stack.append(entry)
     mm.save(path)
     data = json.loads(path.read_text())
-    data["editing"] = {"elsewhere.example:1:0": {"cell": entry.id, "at": 1}}
+    data["editing"] = {"elsewhere.example:1:0": {"cell": entry.id, "at": time.time()}}
     path.write_text(json.dumps(data))
     app = SpoiderApp(path, demo=False, config_path=config(tmp_path, hot_reload="true"))
     async with app.run_test(size=(110, 24)) as pilot:
@@ -399,3 +403,44 @@ async def test_a_reload_that_empties_the_stack_closes_the_panel(tmp_path: Path):
 
         assert not app.stack_open, "there is nothing left to show"
         assert app.selected == app.mm.root.id
+
+
+async def test_a_claim_is_kept_fresh_while_the_cell_stays_open(tmp_path: Path):
+    """The lease is only as good as the beat: an open cell says so again every BEAT seconds."""
+    from spoider import claims
+
+    path = tmp_path / "map.spoider"
+    mm = map_on_disk(path, "alpha")
+    cell = mm.root.children[0].id
+    app = SpoiderApp(path, demo=False, config_path=config(tmp_path, hot_reload="true"))
+    async with app.run_test(size=(100, 26)) as pilot:
+        await pilot.pause()
+        app.begin_edit(cell)
+        await pilot.pause()
+        first = claim_in(path)[INSTANCE]["at"]
+
+        # a beat is due, so the next look at the lock says the claim is still this instance's
+        app._beat_at = time.monotonic() - claims.BEAT - 1
+        app._blink_lock(time.monotonic())
+        await pilot.pause()
+        second = claim_in(path)[INSTANCE]["at"]
+
+        assert second >= first
+        assert {"cell": cell, "at": second} == claim_in(path)[INSTANCE]
+
+
+async def test_a_claim_inside_the_lease_still_holds_the_cell(tmp_path: Path):
+    """A beat may be missed: the lease is three of them, and the lock outlives one quiet beat."""
+    from spoider import claims
+
+    path = tmp_path / "map.spoider"
+    mm = map_on_disk(path, "alpha")
+    cell = mm.root.children[0].id
+    data = json.loads(path.read_text())
+    data["editing"] = {"elsewhere.example:1:0": {"cell": cell, "at": time.time() - claims.BEAT - 1}}
+    path.write_text(json.dumps(data))
+
+    app = SpoiderApp(path, demo=False, config_path=config(tmp_path, hot_reload="true"))
+    async with app.run_test(size=(140, 30)) as pilot:
+        await pilot.pause()
+        assert cell in app.locked_cells, "one missed beat is not a dead instance"

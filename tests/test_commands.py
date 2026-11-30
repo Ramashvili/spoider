@@ -5,6 +5,7 @@ change leaves alone: the presentation state a hand-written file would lose.
 """
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -325,7 +326,7 @@ def _claimed(tmp_path: Path, node_id: str) -> tuple[Path, MindMap]:
 def test_editing_a_locked_cell_is_refused(tmp_path: Path):
     path, mm = _claimed(tmp_path, "000000000000")
     alpha = mm.root.children[0]
-    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": 1}}
+    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": time.time()}}
     mm.save(path)
     loaded = MindMap.load(path)
 
@@ -338,7 +339,7 @@ def test_editing_a_locked_cell_is_refused(tmp_path: Path):
 def test_a_child_can_be_added_under_a_locked_cell(tmp_path: Path):
     path, mm = a_map(tmp_path)
     alpha = mm.root.children[0]
-    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": 1}}
+    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": time.time()}}
     mm.save(path)
 
     run_cli([str(path), "--add-child-to", alpha.id, "--text", "while they type"])
@@ -350,7 +351,7 @@ def test_a_child_can_be_added_under_a_locked_cell(tmp_path: Path):
 def test_reading_a_locked_cell_is_allowed(tmp_path: Path, capsys):
     path, mm = a_map(tmp_path)
     alpha = mm.root.children[0]
-    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": 1}}
+    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": time.time()}}
     mm.save(path)
 
     run_cli([str(path), "--print", alpha.id])
@@ -361,7 +362,7 @@ def test_reading_a_locked_cell_is_allowed(tmp_path: Path, capsys):
 def test_a_lock_on_one_cell_does_not_refuse_another(tmp_path: Path):
     path, mm = a_map(tmp_path)
     alpha = mm.root.children[0]
-    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": 1}}
+    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": time.time()}}
     mm.save(path)
 
     loaded = MindMap.load(path)
@@ -374,7 +375,7 @@ def test_a_lock_on_one_cell_does_not_refuse_another(tmp_path: Path):
 def test_the_refusal_says_which_cell_and_whose(tmp_path: Path, capsys):
     path, mm = a_map(tmp_path)
     alpha = mm.root.children[0]
-    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": 1}}
+    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": time.time()}}
     mm.save(path)
 
     try:
@@ -422,6 +423,7 @@ def test_a_claim_from_a_dead_instance_does_not_lock_the_cell(tmp_path):
     import socket
     import subprocess
     import sys
+    import time
 
     from spoider.commands import locked
     from spoider.model import MindMap, Node
@@ -433,15 +435,15 @@ def test_a_claim_from_a_dead_instance_does_not_lock_the_cell(tmp_path):
     dead_pid.wait()
 
     # a claim from a process that has exited, on this host: nobody's
-    mm.editing[f"{socket.gethostname()}:{dead_pid.pid}:1"] = {"cell": cell.id, "at": 0}
+    mm.editing[f"{socket.gethostname()}:{dead_pid.pid}:1"] = {"cell": cell.id, "at": time.time()}
     assert locked(mm, cell.id) is False
 
     # and one from a process that is running: somebody's
-    mm.editing[f"{socket.gethostname()}:{os.getpid()}:1"] = {"cell": cell.id, "at": 0}
+    mm.editing[f"{socket.gethostname()}:{os.getpid()}:1"] = {"cell": cell.id, "at": time.time()}
     assert locked(mm, cell.id) is True
 
     # a claim from another machine is never called dead here
-    mm.editing["elsewhere:1:1"] = {"cell": cell.id, "at": 0}
+    mm.editing["elsewhere:1:1"] = {"cell": cell.id, "at": time.time()}
     assert locked(mm, cell.id) is True
 
 

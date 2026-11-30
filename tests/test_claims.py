@@ -2,6 +2,7 @@
 
 import os
 import socket
+import time
 from pathlib import Path
 
 from spoider import claims
@@ -40,8 +41,8 @@ def test_holders_names_the_live_ones_and_skips_mine(tmp_path: Path):
     _path, mm = a_map(tmp_path)
     alpha = mm.root.children[0]
     mm.editing = {
-        MINE: {"cell": "000000000000", "at": 1},
-        "elsewhere.example:1:0": {"cell": alpha.id, "at": 1},
+        MINE: {"cell": "000000000000", "at": time.time()},
+        "elsewhere.example:1:0": {"cell": alpha.id, "at": time.time()},
     }
 
     held = claims.holders(mm, mine=MINE)
@@ -53,8 +54,8 @@ def test_pruning_drops_a_dead_instance_and_keeps_the_living(tmp_path: Path, monk
     _path, mm = a_map(tmp_path)
     alpha = mm.root.children[0]
     mm.editing = {
-        MINE: {"cell": "000000000000", "at": 1},
-        "gone.example:1:0": {"cell": alpha.id, "at": 1},
+        MINE: {"cell": "000000000000", "at": time.time()},
+        "gone.example:1:0": {"cell": alpha.id, "at": time.time()},
     }
     monkeypatch.setattr(claims, "dead", lambda by: by.startswith("gone."))
 
@@ -64,7 +65,7 @@ def test_pruning_drops_a_dead_instance_and_keeps_the_living(tmp_path: Path, monk
 
 def test_nothing_to_prune_says_so(tmp_path: Path):
     _path, mm = a_map(tmp_path)
-    mm.editing = {MINE: {"cell": "000000000000", "at": 1}}
+    mm.editing = {MINE: {"cell": "000000000000", "at": time.time()}}
     assert claims.prune(mm) == 0
 
 
@@ -82,8 +83,8 @@ def test_a_save_takes_the_claims_of_dead_instances_out(tmp_path):
     gone = subprocess.Popen([sys.executable, "-c", "pass"])
     gone.wait()
 
-    mm.editing[f"{socket.gethostname()}:{gone.pid}:1"] = {"cell": cell.id, "at": 0}
-    mm.editing[f"{socket.gethostname()}:{os.getpid()}:1"] = {"cell": cell.id, "at": 0}
+    mm.editing[f"{socket.gethostname()}:{gone.pid}:1"] = {"cell": cell.id, "at": time.time()}
+    mm.editing[f"{socket.gethostname()}:{os.getpid()}:1"] = {"cell": cell.id, "at": time.time()}
 
     path = tmp_path / "map.spoider"
     mm.save(path)
@@ -91,3 +92,47 @@ def test_a_save_takes_the_claims_of_dead_instances_out(tmp_path):
 
     assert f"{socket.gethostname()}:{gone.pid}:1" not in kept, "the dead claim went with the save"
     assert f"{socket.gethostname()}:{os.getpid()}:1" in kept, "a live one stays where it is"
+
+
+def test_a_claim_that_has_gone_quiet_is_nobody_s():
+    """The lease is what answers for an instance on another machine, where no pid can be checked."""
+    import time
+
+    from spoider.claims import LEASE, expired, stale
+
+    assert stale({"cell": "c", "at": time.time()}) is False
+    assert stale({"cell": "c", "at": time.time() - LEASE - 1}) is True
+    assert stale({"cell": "c"}) is True, "a claim with no time was never a heartbeat"
+    assert stale({"cell": "c", "at": "soon"}) is True
+
+    # a claim from another host: only the lease can say anything about it
+    other = f"elsewhere:{2**22}:1"
+    assert expired(other, {"cell": "c", "at": time.time()}) is False
+    assert expired(other, {"cell": "c", "at": time.time() - LEASE - 1}) is True
+
+
+def test_holders_and_a_save_skip_both_kinds_of_ghost(tmp_path):
+    """A dead process here, and a claim from anywhere that stopped beating."""
+    import os
+    import socket
+    import subprocess
+    import sys
+    import time
+
+    from spoider.claims import LEASE, holders, prune
+    from spoider.model import MindMap, Node
+
+    mm = MindMap(Node("root"))
+    cell = mm.add_child(mm.root.id, "one")
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait()
+
+    mm.editing[f"{socket.gethostname()}:{gone.pid}:1"] = {"cell": cell.id, "at": time.time()}
+    quiet = f"elsewhere:{os.getpid()}:1"
+    mm.editing[quiet] = {"cell": cell.id, "at": time.time() - LEASE - 5}
+    mine = f"{socket.gethostname()}:{os.getpid()}:1"
+    mm.editing[mine] = {"cell": cell.id, "at": time.time()}
+
+    assert holders(mm, mine=mine) == {}, "the dead and the quiet are nobody's"
+    assert prune(mm) == 2
+    assert list(mm.editing) == [mine]

@@ -647,9 +647,13 @@ class MindMap:
                     and isinstance(claim, dict)
                     and isinstance(claim.get("cell"), str)
                 ):
+                    stamp = claim.get("at")
                     mm.editing[instance] = {
                         "cell": claim["cell"],
-                        "at": claim.get("at") if isinstance(claim.get("at"), int) else 0,
+                        # a claim's time is a heartbeat, and `time.time()` is a float: reading only
+                        # whole numbers turned every claim in every file into one from 1970, which
+                        # is ancient enough for any lease to call it nobody's
+                        "at": stamp if isinstance(stamp, (int, float)) else 0,
                     }
         return mm
 

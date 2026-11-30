@@ -24,6 +24,7 @@ from textual.notifications import SeverityLevel
 from textual.screen import Screen
 from textual.timer import Timer
 
+from . import claims
 from .actions_edit import EditActions
 from .actions_map import MapActions
 from .actions_stack import StackActions
@@ -402,6 +403,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         #: The cell another instance has open, as the picture last knew it, and whether its lock is
         #: in the lit half of the blink. The view reads both.
         self._lock_cells: frozenset[str] = frozenset()
+        #: When this instance last said its claim was fresh; the lease's own clock, monotonic
+        self._beat_at: float = 0.0
         self.lock_visible = True
         #: A value in the past, so the very first tick reads the claims rather than waiting a second
         #: for the clock to pass a zero that monotonic time left behind at boot.
@@ -1830,6 +1833,22 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         if self._watcher is not None:
             self._watcher.stop()
 
+    def _beat_claim(self, now: float) -> None:
+        """Say the claim is still this instance's while the cell stays open.
+
+        A heartbeat rather than a keystroke: the claim lives in the map file, so rewriting it per key
+        would rewrite the document and wake every other instance's watch on every letter typed.
+        """
+        self._beat_at = now
+        cell = self._edit_id
+        if cell is None or self.path is None:
+            return
+        claim = {"cell": cell, "at": int(time.time())}
+        self.mm.editing[INSTANCE] = claim
+        written = write_claim(self.path, INSTANCE, claim)
+        if written is not None:
+            self._own_write(written)
+
     def _blink_lock(self, now: float) -> None:
         """Keep the claim read for the picture, and blink the lock it wears.
 
@@ -1839,6 +1858,9 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         """
         if not self.is_mounted:
             return
+        if self.editing and self.config.hot_reload and self.path is not None:
+            if now - self._beat_at >= claims.BEAT:
+                self._beat_claim(now)
         if now - self._claim_read_at >= 1.0:
             self._claim_read_at = now
             was = self._lock_cells

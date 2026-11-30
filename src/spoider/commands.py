@@ -88,12 +88,12 @@ def locked(mm: MindMap, node_id: str) -> bool:
     children, which merges without a conflict, while a change to the cell's own text would be
     reverted by the other instance's next save, since that save takes its side of the cell.
     """
-    from .claims import dead
+    from .claims import expired
 
     for instance, claim in (mm.editing or {}).items():
         if not isinstance(claim, dict) or claim.get("cell") != node_id:
             continue
-        if dead(str(instance)):
+        if expired(str(instance), claim):
             continue
         return True
     return False
