@@ -372,6 +372,12 @@ def shape_version() -> str:
     return __version__ if version_key(__version__) >= version_key(newest) else newest
 
 
+#: The step a setting sits in from the margin, in the template and in a line the app edits later.
+#: A comment puts its # in the first column and keeps this step behind it, so an editor's uncomment
+#: leaves a live line where the file keeps live lines.
+INDENT = "    "
+
+
 def render_config(
     config: Config,
     entries: Mapping[str, Sequence[tuple[str, str, str]]],
@@ -405,9 +411,9 @@ def render_config(
     def setting_lines(section: Sequence[tuple[str, str, str]]) -> list[str]:
         """The lines of one run, indented, live where the reader has a value and commented where not."""
         return [
-            f"    {ident} = {config.keys[ident]}"
+            f"{INDENT}{ident} = {config.keys[ident]}"
             if ident in config.keys
-            else f"#    {ident} = {default}"
+            else f"#{INDENT}{ident} = {default}"
             for ident, default, _group in section
         ]
 
@@ -513,7 +519,8 @@ def update_config(path: Path, changes: dict[str, str]) -> None:
             continue
         key = line.split("=", 1)[0].strip()
         if key in pending:
-            lines[index] = f"{key} = {pending.pop(key)}"
+            indent = line[: len(line) - len(line.lstrip())]
+            lines[index] = f"{indent}{key} = {pending.pop(key)}"
     for key, value in pending.items():
-        lines.append(f"{key} = {value}")
+        lines.append(f"{INDENT}{key} = {value}")
     write_atomic(path, "\n".join(lines).rstrip() + "\n")

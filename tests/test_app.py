@@ -8968,7 +8968,7 @@ def test_a_file_written_with_every_line_live_reads_back_unchanged(tmp_path: Path
 
 
 async def test_the_keys_the_conventions_added_reach_their_actions(tmp_path: Path):
-    """`/` searches, `i` edits, `F8` deletes, `m` marks, `M-m` opens the marks prompt."""
+    """`/` searches, `i` edits, `F8` deletes, `w` marks, `^W` opens the marks prompt."""
     app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=tmp_path / "c.conf")
     async with app.run_test(size=(120, 30)) as pilot:
         one = app.mm.add_child(app.mm.root.id, "one")
@@ -9000,3 +9000,20 @@ async def test_the_keys_the_conventions_added_reach_their_actions(tmp_path: Path
         await pilot.press("ctrl+w")
         await pilot.pause()
         assert app.mode == "marks", "M-m sets the marks, where ^M may be Return"
+
+
+def test_the_setting_the_app_writes_keeps_the_files_own_shape(tmp_path: Path):
+    """`desktop_asked` is the one setting the app changes itself, and it lands in the indent."""
+    from spoider.config import Config, update_config, write_config
+
+    path = tmp_path / "c.conf"
+    write_config(Config(), path)
+    assert "    desktop_asked = false" in path.read_text()
+
+    update_config(path, {"desktop_asked": "true", "hide_footer": "true"})
+
+    text = path.read_text()
+    assert "    desktop_asked = true" in text
+    assert "    hide_footer = true" in text
+    assert "\ndesktop_asked" not in text, "no setting sits in the first column"
+    assert "\nhide_footer" not in text
