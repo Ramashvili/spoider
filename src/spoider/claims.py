@@ -42,9 +42,14 @@ def parse(instance: str) -> tuple[str, str, str]:
 
 
 def directory(path: Path) -> Path:
-    """Where a map's locks live: hidden, beside it, one file per instance."""
-    path = Path(path)
-    return path.parent / f".{path.name}.locks"
+    """Where a map's locks live: hidden, beside the file it names, one file per instance.
+
+    The real path is what decides, so an instance that opened the map through a link and one that
+    opened the file itself meet in the same directory: two names for one map would otherwise have
+    two sets of locks and neither would see the other.
+    """
+    real = Path(os.path.realpath(path))
+    return real.parent / f".{real.name}.locks"
 
 
 def _began_at(pid: int) -> float | None:

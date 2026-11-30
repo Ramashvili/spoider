@@ -182,3 +182,15 @@ def test_a_map_written_by_an_older_build_loses_its_claims_and_keeps_its_cells(tm
 
     loaded.save(path)
     assert "editing" not in json.loads(path.read_text())
+
+
+def test_a_link_and_the_file_it_names_share_their_locks(tmp_path: Path):
+    """Two names for one map are one map: a lock written through the link is read at the file."""
+    path, mm = a_map(tmp_path)
+    link = tmp_path / "shortcut.spoider"
+    link.symlink_to(path)
+
+    claims.write(link, MINE, mm.root.children[0].id)
+
+    assert claims.held(path) == {MINE: mm.root.children[0].id}
+    assert not (tmp_path / f".{link.name}.locks").exists()
