@@ -2,7 +2,9 @@
 
 An address is a path of 1-based child numbers, `0` for the root itself: `9` is the ninth
 child of the root, `7.4.9` the ninth child of the fourth grandchild of the seventh child.
-`0` inside a path is not a cell, so it is rejected rather than silently guessed at.
+An address may begin with that `0`, since the root is the centre cell and saying where a path
+starts from is no harm: `0.7.4.9` is the same cell as `7.4.9`. A `0` anywhere else is not a
+cell, so it is rejected rather than silently guessed at.
 
 The cut stack is addressed with a leading `s`, in the order the panel shows it (newest
 first): `s2` is the second cut, `s2.1` its first child. A malformed or out-of-range address
@@ -38,7 +40,11 @@ def parse(text: str) -> Address | None:
     if not parts or any(not part.isdigit() for part in parts):
         return None
     numbers = tuple(int(part) for part in parts)
-    if not stack and numbers == (0,):
+    if not stack and numbers[:1] == (0,):
+        # the leading zero is the centre cell, named before the path that leaves it; dropping it
+        # leaves exactly the address that never said it
+        numbers = numbers[1:]
+    if not numbers:
         return Address(stack=False, steps=())
     if any(number < 1 for number in numbers):
         return None

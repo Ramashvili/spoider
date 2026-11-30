@@ -443,3 +443,19 @@ def test_a_claim_from_a_dead_instance_does_not_lock_the_cell(tmp_path):
     # a claim from another machine is never called dead here
     mm.editing["elsewhere:1:1"] = {"cell": cell.id, "at": 0}
     assert locked(mm, cell.id) is True
+
+
+def test_a_leading_zero_names_the_cell_the_plain_address_names(tmp_path):
+    """`0.1.1` and `1.1` are one cell: the zero is the root, and the path leaves it either way."""
+    from spoider.commands import describe, one_cell
+    from spoider.model import MindMap, Node
+
+    mm = MindMap(Node("root"))
+    one = mm.add_child(mm.root.id, "one")
+    two = mm.add_child(one.id, "two")
+
+    plain = describe(mm, one_cell(mm, "1.1")[0].id)
+    written = describe(mm, one_cell(mm, "0.1.1")[0].id)
+    assert plain == written
+    assert plain["text"] == "two"
+    assert two.id == plain["id"]

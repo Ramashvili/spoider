@@ -1,4 +1,4 @@
-"""`--position`: reading an address and finding the cell it names."""
+"""`--cursor` and the verbs: reading an address and finding the cell it names."""
 
 from __future__ import annotations
 
@@ -34,15 +34,30 @@ def map_with_path() -> tuple[MindMap, dict[str, Node]]:
         ("s1", Address(stack=True, steps=(1,))),
         ("S2.1", Address(stack=True, steps=(2, 1))),
         (" 7.4.9 ", Address(stack=False, steps=(7, 4, 9))),
+        # the root may be named at the start of a path: it is the centre cell, and saying so
+        # changes nothing about where the path goes
+        ("0.1", Address(stack=False, steps=(1,))),
+        ("0.7.4.9", Address(stack=False, steps=(7, 4, 9))),
     ],
 )
 def test_an_address_is_a_path_of_one_based_children(text: str, expected: Address):
     assert parse(text) == expected
 
 
-@pytest.mark.parametrize("text", ["", " ", "x", "1..2", "1.a", "0.1", "1.0", "s", "-2", "s-2"])
+@pytest.mark.parametrize(
+    "text", ["", " ", "x", "1..2", "1.a", "1.0", "0.0", "0.0.7", "0.1.0", "0.s1", "s0", "s", "-2", "s-2"]
+)
 def test_words_that_name_no_cell_are_rejected(text: str):
     assert parse(text) is None
+
+
+def test_saying_the_root_first_names_the_same_cell_as_leaving_it_out():
+    mm, nodes = map_with_path()
+    for written, plain in (("0.2", "2"), ("0.1.2", "1.2")):
+        assert parse(written) == parse(plain), written
+        assert resolve(mm, parse(written)) == resolve(mm, parse(plain)) == nodes[
+            {"2": "two", "1.2": "one-two"}[plain]
+        ].id
 
 
 def test_the_root_is_zero_and_the_nth_child_is_n():
