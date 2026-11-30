@@ -175,7 +175,7 @@ is read, and a line the program cannot read is left out rather than guessed at.
 | Key | Does |
 | --- | --- |
 | `Tab` / `Return` | add a child, add a sibling |
-| `e` | edit the cell's text |
+| `e` `i` | edit the cell's text |
 | `↑↓←→` `hjkl` | walk the tree |
 | `Shift+↑↓←→` / `Esc` | select a run of cells, or drop the selection |
 | `^A` | select the whole text in a cell, or every sibling of this one |
@@ -184,16 +184,16 @@ is read, and a line the program cannot read is left out rather than guessed at.
 | `^K` / `^U` | cut a branch to the stack, paste it under the current cell |
 | `p` | open the cut stack panel to inspect or edit cut branches |
 | `^D` | delete a branch |
-| `w` / `^W` | cycle a cell's mark, or choose which marks this map uses |
+| `m` / `^M` | cycle a cell's mark, or choose which marks this map uses |
 | `t` | fold or unfold children |
 | `,` | the file's properties and where the cursor stands |
 | `Home` | the main cell of this tree |
 | `End` | the deepest cell below this one |
 | `PgUp` | the first sibling under the same parent |
 | `PgDn` | the last sibling under the same parent |
-| `Del` | delete the cell, as `^D` does |
+| `Del` `F8` | delete the cell, as `^D` does |
 | `^J` | wrap a cell's text to a chosen column width, keeping the blank line between paragraphs |
-| `^F` | search cells, in the map and on the stack |
+| `^F` `/` | search cells, in the map and on the stack |
 | `Alt+F` / `Alt+B` | the next or previous hit; the stack panel opens for a cut |
 | `^L` / `c` | cycle the layout shape, switch colour mode |
 | `=` / `-` | loosen or tighten the spacing |

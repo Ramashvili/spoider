@@ -48,12 +48,14 @@ def test_every_shortcut_uses_a_modifier():
         "l",
         "e",
         "t",
-        "w",
+        "m",
+        "i",
         "c",
         "p",
         "equals_sign",
         "grave_accent",
         "question_mark",
+        "/",
         "full_stop",
         "comma",
         "home",
@@ -965,7 +967,7 @@ async def test_mark_cycles_through_the_emoji_then_off(tmp_path: Path):
 
         seen = []
         for _ in range(len(MARKS) + 1):
-            await pilot.press("w")
+            await pilot.press("m")
             await pilot.pause()
             seen.append(app.mm.find(node.id).mark)
         assert seen == [*MARKS, None]
@@ -1039,7 +1041,7 @@ async def test_marks_survive_a_write(tmp_path: Path):
     async with app.run_test() as pilot:
         node = app.mm.add_child(app.mm.root.id, "checked")
         app.select(node.id)
-        await pilot.press("w")
+        await pilot.press("m")
         await pilot.pause()
         await pilot.press("ctrl+s")
         await pilot.pause()
@@ -1392,7 +1394,7 @@ async def test_ctrl_w_sets_the_marks_of_the_map(tmp_path: Path):
     path = tmp_path / "map.json"
     app = SpoiderApp(path, demo=False, config_path=config_path)
     async with app.run_test() as pilot:
-        await pilot.press("ctrl+w")
+        await pilot.press("alt+m")
         await pilot.pause()
         assert app.mode == "marks"
         field = app.query_one(PromptBar)
@@ -1426,7 +1428,7 @@ async def test_the_mark_key_cycles_the_configured_marks(tmp_path: Path):
 
         seen = []
         for _ in range(4):
-            await pilot.press("w")
+            await pilot.press("m")
             await pilot.pause()
             seen.append(app.mm.find(node.id).mark)
         assert seen == ["🔴", "🟢", None, "🔴"]
@@ -1458,7 +1460,7 @@ async def test_the_info_box_says_where_the_keys_are(tmp_path: Path):
         await pilot.press("escape")
         await pilot.pause()
 
-        await pilot.press("ctrl+w")
+        await pilot.press("alt+m")
         await pilot.pause()
         assert app.place.startswith("prompt:"), app.place
         await pilot.press("escape")
@@ -1571,7 +1573,7 @@ async def test_alt_delete_takes_the_word_ahead_in_a_cell_and_in_a_prompt(tmp_pat
         await pilot.press("escape")
         await pilot.pause()
 
-        await pilot.press("ctrl+w")
+        await pilot.press("alt+m")
         await pilot.pause()
         field = app.query_one(PromptBar)
         await pilot.press("home")
@@ -1590,7 +1592,7 @@ async def test_a_rebound_undo_is_the_only_undo_a_prompt_knows(tmp_path: Path):
     config_path.write_text("undo = ctrl+alt+z\n")
     app = SpoiderApp(tmp_path / "map.json", config_path=config_path, demo=False)
     async with app.run_test(size=(140, 24)) as pilot:
-        await pilot.press("ctrl+w")
+        await pilot.press("alt+m")
         await pilot.pause()
         bar = app.query_one("#footer").render().plain
         assert "M-^Z undo" in bar, bar
@@ -1614,7 +1616,7 @@ async def test_a_run_in_a_prompt_stands_out_of_the_band(tmp_path: Path):
     is drawn plain, which is the one style that shows against the band."""
     app = SpoiderApp(tmp_path / "map.json", demo=False)
     async with app.run_test(size=(120, 24)) as pilot:
-        await pilot.press("ctrl+w")
+        await pilot.press("alt+m")
         await pilot.pause()
         field = app.query_one(PromptBar)
         await pilot.press("home")
@@ -1636,7 +1638,7 @@ async def test_a_run_in_a_prompt_stands_out_of_the_band(tmp_path: Path):
 async def test_prompt_undoes_redoes_and_selects_like_a_cell(tmp_path: Path):
     app = SpoiderApp(tmp_path / "map.json", demo=False)
     async with app.run_test() as pilot:
-        await pilot.press("ctrl+w")
+        await pilot.press("alt+m")
         await pilot.pause()
         assert app.mode == "marks"
 
@@ -3504,7 +3506,7 @@ def test_the_bar_ranks_its_hints_from_leaving_down_to_the_air():
         "^Z undo",
         "^F search",
         "e edit",
-        "w mark",
+        "m mark",
         "^J justify",
         "^D del",
         "^K cut",
@@ -4125,7 +4127,7 @@ async def test_one_mark_press_marks_the_whole_run(tmp_path: Path):
         app.select(a.id)
         await pilot.press("shift+down")
 
-        await pilot.press("w")
+        await pilot.press("m")
         await pilot.pause()
 
         assert app.marks[0] == "⭐"
@@ -4643,7 +4645,7 @@ async def test_undo_lets_go_of_the_selected_run(tmp_path: Path):
         await pilot.press("shift+down")  # a and its sibling
         assert app.anchor == a.id
 
-        await pilot.press("w")  # mark both: an undoable change, run intact
+        await pilot.press("m")  # mark both: an undoable change, run intact
         await pilot.pause()
         await pilot.press("ctrl+z")
         await pilot.pause()
@@ -7561,7 +7563,7 @@ async def test_a_paste_lands_in_the_open_prompt(tmp_path: Path):
     use, so a pasted column of words arrives as one line."""
     app = SpoiderApp(tmp_path / "map.spoider", config_path=tmp_path / "k.conf", demo=False)
     async with app.run_test(size=(100, 30)) as pilot:
-        await pilot.press("ctrl+w")
+        await pilot.press("alt+m")
         await pilot.pause()
         field = app.query_one(PromptBar)
         field.buffer.select_all()
@@ -8405,7 +8407,7 @@ async def test_clearing_every_mark_in_the_prompt_asks_for_the_configured_ones(tm
         await pilot.pause()
         assert app.mm.marks == ("x", "y")
 
-        await pilot.press("ctrl+w")
+        await pilot.press("alt+m")
         await pilot.pause()
         field = app.query_one(PromptBar)
         for _ in range(len(field.value)):
@@ -8956,3 +8958,38 @@ def test_a_file_written_with_every_line_live_reads_back_unchanged(tmp_path: Path
     assert loaded.marks_default == ("🔴", "🟢", "🔵")
     assert loaded.desktop_asked is True
     assert loaded.bad == () and loaded.repeated == ()
+
+
+async def test_the_keys_the_conventions_added_reach_their_actions(tmp_path: Path):
+    """`/` searches, `i` edits, `F8` deletes, `m` marks, `M-m` opens the marks prompt."""
+    app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=tmp_path / "c.conf")
+    async with app.run_test(size=(120, 30)) as pilot:
+        one = app.mm.add_child(app.mm.root.id, "one")
+        app.view.refresh_map()
+        app.select(one.id)
+        await pilot.pause()
+
+        await pilot.press("f8")
+        await pilot.pause()
+        assert app.mm.find(one.id) is None, "F8 deletes the cell, as MC's key does"
+
+        two = app.mm.add_child(app.mm.root.id, "two")
+        app.select(two.id)
+        await pilot.press("m")
+        await pilot.pause()
+        assert app.mm.find(two.id).mark is not None, "m cycles the mark"
+
+        await pilot.press("slash")
+        await pilot.pause()
+        assert app.mode == "search", "/ opens the search prompt"
+
+        await pilot.press("escape")
+        await pilot.press("i")
+        await pilot.pause()
+        assert app.editing, "i opens the cell, as vim's insert does"
+        await pilot.press("escape")
+        await pilot.pause()
+
+        await pilot.press("alt+m")
+        await pilot.pause()
+        assert app.mode == "marks", "M-m sets the marks, where ^M may be Return"

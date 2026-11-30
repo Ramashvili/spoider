@@ -18,7 +18,7 @@ SHARED_BINDINGS: list[Binding] = [
     Binding("ctrl+a", "select_all", show=False, id="select_all"),
     Binding("ctrl+j", "justify", "justify", id="justify"),
     Binding("ctrl+z,f3", "undo", "undo", id="undo"),
-    Binding("ctrl+r", "redo", "redo", id="redo"),
+    Binding("ctrl+r,ctrl+shift+z", "redo", "redo", id="redo"),
 ]
 
 #: The map's own keys, which only a map can answer.
@@ -27,27 +27,28 @@ COMMAND_BINDINGS: list[Binding] = [
     # tab needs priority to beat Textual's focus-next binding.
     Binding("tab", "add_child", "child", priority=True, id="add_child"),
     Binding("enter", "add_sibling", "sib", id="add_sibling"),
-    # Seven of these have earned a bare key: they are reached for constantly and
-    # collide with nothing, since h/j/k/l are the only bare letters spoken for. The
-    # stack is `p` because ^I is Tab on a terminal without the kitty protocol.
+    # Seven of these have earned a bare key: they are reached for constantly and collide with
+    # nothing, since h/j/k/l are the only bare letters spoken for. The stack is `p` because ^I is
+    # Tab on a terminal without the kitty protocol. Marks are `m` for vim's own reason, and setting
+    # them answers to ^M where the terminal reports it apart from Return, and to M-m everywhere.
     #
     # One binding per action, carrying every chord it answers to: an alias is a
     # second chord on this line, not a second line. Textual splits the list on commas
     # itself, which is also why the punctuation keys are spelled by name here — a
     # bare comma would read as a separator.
-    Binding("e,ctrl+e", "edit", "edit", id="edit"),
+    Binding("e,ctrl+e,i", "edit", "edit", id="edit"),
     Binding("p", "toggle_stack", "show stack", id="toggle_stack"),
-    Binding("ctrl+d,delete", "delete", "del", id="delete"),
+    Binding("ctrl+d,delete,f8", "delete", "del", id="delete"),
     # the label matches the help screen, which has always called this the file's properties:
     # "debug" read as developer internals, and half of what it shows is where the cursor stands
     Binding("comma,grave_accent", "toggle_properties", "info", show=False,
             id="toggle_properties"),
     Binding("t,ctrl+t", "fold", "fold", id="fold"),
-    Binding("w", "mark", "mark", id="mark"),
-    Binding("ctrl+w", "set_marks", "set marks", id="set_marks"),
+    Binding("m", "mark", "mark", id="mark"),
+    Binding("ctrl+m,alt+m", "set_marks", "set marks", id="set_marks"),
     # search sits with the other editing keys: it is what you reach for while
     # reading a map, and the bar has room for one more
-    Binding("ctrl+f", "search", "search", id="search"),
+    Binding("ctrl+f,/", "search", "search", id="search"),
     Binding("alt+f", "next_match", "next match", show=False, id="next_match"),
     Binding("alt+b", "previous_match", "prev match", show=False, id="previous_match"),
     # rendered as the pinned cluster at the right edge, not among the hints
