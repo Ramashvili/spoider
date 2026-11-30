@@ -382,6 +382,10 @@ def render_config(
     told apart at a glance, and the lines a section holds are indented one step under its comments.
     A key line has no note of its own: the help screen describes every one, and the run it belongs to
     is named once above it.
+
+    Every comment puts its # in the first column, and the text under it keeps its indent. A reader
+    who reaches for their editor's uncomment (nano's M-3) then wakes one line up and changes nothing
+    else: what comes back is a setting, in the place the file keeps settings.
     """
 
     def yes(value: bool) -> str:
@@ -403,7 +407,7 @@ def render_config(
         return [
             f"    {ident} = {config.keys[ident]}"
             if ident in config.keys
-            else f"    # {ident} = {default}"
+            else f"#    {ident} = {default}"
             for ident, default, _group in section
         ]
 

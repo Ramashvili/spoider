@@ -48,7 +48,7 @@ def test_every_shortcut_uses_a_modifier():
         "l",
         "e",
         "t",
-        "m",
+        "w",
         "i",
         "c",
         "p",
@@ -967,7 +967,7 @@ async def test_mark_cycles_through_the_emoji_then_off(tmp_path: Path):
 
         seen = []
         for _ in range(len(MARKS) + 1):
-            await pilot.press("m")
+            await pilot.press("w")
             await pilot.pause()
             seen.append(app.mm.find(node.id).mark)
         assert seen == [*MARKS, None]
@@ -1041,7 +1041,7 @@ async def test_marks_survive_a_write(tmp_path: Path):
     async with app.run_test() as pilot:
         node = app.mm.add_child(app.mm.root.id, "checked")
         app.select(node.id)
-        await pilot.press("m")
+        await pilot.press("w")
         await pilot.pause()
         await pilot.press("ctrl+s")
         await pilot.pause()
@@ -1271,7 +1271,7 @@ def test_config_is_a_flat_rc_file_with_every_key_prefilled(tmp_path: Path):
     assert "{" not in text and "}" not in text and "[" not in text  # no JSON, no sections
     assert "autosave = false" in text
     assert "marks_default = ⭐ 💡 ❓ ⚠️ ✅ 📌 ⌛ 🤡" in text  # space separated, no quotes
-    assert "# add_child = tab" in text  # prefilled, but switched off
+    assert "#    add_child = tab" in text  # prefilled, but switched off
 
     config = load_config(path)
     assert config.autosave is False
@@ -1279,7 +1279,7 @@ def test_config_is_a_flat_rc_file_with_every_key_prefilled(tmp_path: Path):
 
     # uncommenting one line is all it takes to rebind
     # the line lists every chord the action answers to, so the replacement is the whole line
-    path.write_text(text.replace("# save = ctrl+s f2", "save = ctrl+w"))
+    path.write_text(text.replace("#    save = ctrl+s f2", "    save = ctrl+w"))
     assert load_config(path).keys["save"] == "ctrl+w"
     assert SpoiderApp(tmp_path / "map.json", config_path=path).keymap["save"] == "ctrl+w"
 
@@ -1394,7 +1394,7 @@ async def test_ctrl_w_sets_the_marks_of_the_map(tmp_path: Path):
     path = tmp_path / "map.json"
     app = SpoiderApp(path, demo=False, config_path=config_path)
     async with app.run_test() as pilot:
-        await pilot.press("alt+m")
+        await pilot.press("ctrl+w")
         await pilot.pause()
         assert app.mode == "marks"
         field = app.query_one(PromptBar)
@@ -1428,7 +1428,7 @@ async def test_the_mark_key_cycles_the_configured_marks(tmp_path: Path):
 
         seen = []
         for _ in range(4):
-            await pilot.press("m")
+            await pilot.press("w")
             await pilot.pause()
             seen.append(app.mm.find(node.id).mark)
         assert seen == ["🔴", "🟢", None, "🔴"]
@@ -1460,7 +1460,7 @@ async def test_the_info_box_says_where_the_keys_are(tmp_path: Path):
         await pilot.press("escape")
         await pilot.pause()
 
-        await pilot.press("alt+m")
+        await pilot.press("ctrl+w")
         await pilot.pause()
         assert app.place.startswith("prompt:"), app.place
         await pilot.press("escape")
@@ -1573,7 +1573,7 @@ async def test_alt_delete_takes_the_word_ahead_in_a_cell_and_in_a_prompt(tmp_pat
         await pilot.press("escape")
         await pilot.pause()
 
-        await pilot.press("alt+m")
+        await pilot.press("ctrl+w")
         await pilot.pause()
         field = app.query_one(PromptBar)
         await pilot.press("home")
@@ -1592,7 +1592,7 @@ async def test_a_rebound_undo_is_the_only_undo_a_prompt_knows(tmp_path: Path):
     config_path.write_text("undo = ctrl+alt+z\n")
     app = SpoiderApp(tmp_path / "map.json", config_path=config_path, demo=False)
     async with app.run_test(size=(140, 24)) as pilot:
-        await pilot.press("alt+m")
+        await pilot.press("ctrl+w")
         await pilot.pause()
         bar = app.query_one("#footer").render().plain
         assert "M-^Z undo" in bar, bar
@@ -1616,7 +1616,7 @@ async def test_a_run_in_a_prompt_stands_out_of_the_band(tmp_path: Path):
     is drawn plain, which is the one style that shows against the band."""
     app = SpoiderApp(tmp_path / "map.json", demo=False)
     async with app.run_test(size=(120, 24)) as pilot:
-        await pilot.press("alt+m")
+        await pilot.press("ctrl+w")
         await pilot.pause()
         field = app.query_one(PromptBar)
         await pilot.press("home")
@@ -1638,7 +1638,7 @@ async def test_a_run_in_a_prompt_stands_out_of_the_band(tmp_path: Path):
 async def test_prompt_undoes_redoes_and_selects_like_a_cell(tmp_path: Path):
     app = SpoiderApp(tmp_path / "map.json", demo=False)
     async with app.run_test() as pilot:
-        await pilot.press("alt+m")
+        await pilot.press("ctrl+w")
         await pilot.pause()
         assert app.mode == "marks"
 
@@ -2727,12 +2727,12 @@ def test_the_saved_config_mentions_every_rebindable_chord(tmp_path: Path):
     chords = action_chords()
     entries = app._key_entries()
     for ident, listed, _ in entries:
-        assert f"# {ident} = {listed}" in text, ident
+        assert f"#    {ident} = {listed}" in text, ident
         action = next(binding.action for binding in BINDINGS if binding.id == ident)
         assert listed.split() == chords[action], f"{ident} lists all of its chords"
 
     assert "edit_alt" not in text and "prev_vim" not in text, "aliases are not lines"
-    assert "# edit = e ctrl+e" in text, "and the aliases are on the line that matters"
+    assert "#    edit = e ctrl+e" in text, "and the aliases are on the line that matters"
 
 
 async def test_autosave_writes_after_every_edit(tmp_path: Path):
@@ -3506,7 +3506,7 @@ def test_the_bar_ranks_its_hints_from_leaving_down_to_the_air():
         "^Z undo",
         "^F search",
         "e edit",
-        "m mark",
+        "w mark",
         "^J justify",
         "^D del",
         "^K cut",
@@ -4127,7 +4127,7 @@ async def test_one_mark_press_marks_the_whole_run(tmp_path: Path):
         app.select(a.id)
         await pilot.press("shift+down")
 
-        await pilot.press("m")
+        await pilot.press("w")
         await pilot.pause()
 
         assert app.marks[0] == "⭐"
@@ -4645,7 +4645,7 @@ async def test_undo_lets_go_of_the_selected_run(tmp_path: Path):
         await pilot.press("shift+down")  # a and its sibling
         assert app.anchor == a.id
 
-        await pilot.press("m")  # mark both: an undoable change, run intact
+        await pilot.press("w")  # mark both: an undoable change, run intact
         await pilot.pause()
         await pilot.press("ctrl+z")
         await pilot.pause()
@@ -7435,7 +7435,7 @@ async def test_a_missing_config_is_written_as_the_template(tmp_path: Path):
         await pilot.pause()
     text = config.read_text(encoding="utf-8")
     assert "editor settings" in text, "the commented template"
-    assert "# go_up = " in text, "the keys are listed, commented out"
+    assert "#    go_up = " in text, "the keys are listed, commented out"
     assert "autosave = " in text
 
 
@@ -7563,7 +7563,7 @@ async def test_a_paste_lands_in_the_open_prompt(tmp_path: Path):
     use, so a pasted column of words arrives as one line."""
     app = SpoiderApp(tmp_path / "map.spoider", config_path=tmp_path / "k.conf", demo=False)
     async with app.run_test(size=(100, 30)) as pilot:
-        await pilot.press("alt+m")
+        await pilot.press("ctrl+w")
         await pilot.pause()
         field = app.query_one(PromptBar)
         field.buffer.select_all()
@@ -8407,7 +8407,7 @@ async def test_clearing_every_mark_in_the_prompt_asks_for_the_configured_ones(tm
         await pilot.pause()
         assert app.mm.marks == ("x", "y")
 
-        await pilot.press("alt+m")
+        await pilot.press("ctrl+w")
         await pilot.pause()
         field = app.query_one(PromptBar)
         for _ in range(len(field.value)):
@@ -8554,8 +8554,8 @@ def test_the_config_puts_the_shared_keys_first_and_says_so(tmp_path: Path):
     input_mode = text.index("# Input mode: applies to all places where user edits text")
     assert shared < command < input_mode, "the shared keys come before either mode"
     for ident in ("cut", "copy", "paste", "select_all", "justify", "undo", "redo"):
-        assert f"# {ident} = " in text[shared:command], f"{ident} is in the shared block"
-        assert f"# {ident} = " not in text[command:], f"{ident} is listed once"
+        assert f"#    {ident} = " in text[shared:command], f"{ident} is in the shared block"
+        assert f"#    {ident} = " not in text[command:], f"{ident} is listed once"
 
 
 async def test_a_shared_chord_cuts_the_cells_and_the_text(tmp_path: Path):
@@ -8696,27 +8696,34 @@ def test_a_line_answers_to_the_group_above_it(tmp_path: Path):
             (
                 index
                 for index, line in enumerate(rest)
-                if line and not line.startswith(" ")
+                # the run ends at the next heading, which is a comment with no line under it
+                if (line.startswith("#") and not line.startswith("#    "))
+                or (line and not line.startswith((" ", "#")))
             ),
             len(rest),
         )
         inside = [line.strip() for line in rest[:end] if " = " in line]
         assert len(inside) == len(members), (group, inside)
-        assert all(line.startswith("    ") for line in rest[:end] if " = " in line), group
+        assert all(line.startswith("#    ") for line in rest[:end] if " = " in line), group
 
 
 def test_every_settings_line_is_indented_under_its_comment(tmp_path: Path):
-    """A comment keeps the margin and what it is about sits one step in, as he drew the file."""
+    """A live line keeps the margin one step in, and every # sits in the first column."""
     app = SpoiderApp(tmp_path / "map.json", demo=False, config_path=tmp_path / "c.conf")
     app._save_config()
-    for line in (tmp_path / "c.conf").read_text().splitlines():
+    text = (tmp_path / "c.conf").read_text()
+    for line in text.splitlines():
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
             continue
         assert line.startswith("    ") and not line.startswith("     "), repr(line)
         assert " = " in stripped, repr(line)
-    # and a commented key is indented the same way, so the two read as one column
-    assert "    # cut = ctrl+k" in (tmp_path / "c.conf").read_text()
+    # a commented key keeps its indent behind the #, so an editor's uncomment wakes it in place
+    assert "#    cut = ctrl+k" in text
+    assert "    # " not in text
+    for line in text.splitlines():
+        if "#" in line:
+            assert line.startswith("#"), repr(line)
 
 
 # -- migrating a settings file from an older build -------------------------
@@ -8975,7 +8982,7 @@ async def test_the_keys_the_conventions_added_reach_their_actions(tmp_path: Path
 
         two = app.mm.add_child(app.mm.root.id, "two")
         app.select(two.id)
-        await pilot.press("m")
+        await pilot.press("w")
         await pilot.pause()
         assert app.mm.find(two.id).mark is not None, "m cycles the mark"
 
@@ -8990,6 +8997,6 @@ async def test_the_keys_the_conventions_added_reach_their_actions(tmp_path: Path
         await pilot.press("escape")
         await pilot.pause()
 
-        await pilot.press("alt+m")
+        await pilot.press("ctrl+w")
         await pilot.pause()
         assert app.mode == "marks", "M-m sets the marks, where ^M may be Return"

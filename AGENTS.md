@@ -791,10 +791,9 @@ rather than read as a chord, which is what keeps a leftover setting from rebindi
 - `App.clipboard` already exists (Textual's OSC 52 bridge) — shadowing it raises at
   construction. The clipboard the editor uses is its own, under another name.
 - `^M` arrives as `Return` wherever the kitty keyboard protocol is missing, which is most
-  terminals, and `^I` as `Tab`. `Tab` is bound to `add_child` and `Enter` to `add_sibling`, so
-  nothing may hang on their ctrl twins alone: `set_marks` carries `^M` for the terminals that
-  report it apart from Return and `M-m` for every other, and the stack panel is bare `p`.
-  Marks themselves are `m`, vim's own key.
+  terminals, and `^I` as `Tab`. `Tab` is bound to `add_child` and `Enter` to `add_sibling`, and
+  `ctrl+shift+z` is `^Z` there, so none of the three may carry an action: marks are `w` and
+  `^W`, the stack panel is bare `p`, and redo is `^R` alone.
 - Installing cannot do anything: `uv tool install` and a wheel run no code at install
   time, so the offer to register `.spoider` with the desktop happens on the first launch
   instead, once, recorded in the config as `desktop_asked`.

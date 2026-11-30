@@ -184,7 +184,7 @@ is read, and a line the program cannot read is left out rather than guessed at.
 | `^K` / `^U` | cut a branch to the stack, paste it under the current cell |
 | `p` | open the cut stack panel to inspect or edit cut branches |
 | `^D` | delete a branch |
-| `m` / `^M` | cycle a cell's mark, or choose which marks this map uses |
+| `w` / `^W` | cycle a cell's mark, or choose which marks this map uses |
 | `t` | fold or unfold children |
 | `,` | the file's properties and where the cursor stands |
 | `Home` | the main cell of this tree |

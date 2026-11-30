@@ -18,7 +18,7 @@ SHARED_BINDINGS: list[Binding] = [
     Binding("ctrl+a", "select_all", show=False, id="select_all"),
     Binding("ctrl+j", "justify", "justify", id="justify"),
     Binding("ctrl+z,f3", "undo", "undo", id="undo"),
-    Binding("ctrl+r,ctrl+shift+z", "redo", "redo", id="redo"),
+    Binding("ctrl+r", "redo", "redo", id="redo"),
 ]
 
 #: The map's own keys, which only a map can answer.
@@ -29,8 +29,8 @@ COMMAND_BINDINGS: list[Binding] = [
     Binding("enter", "add_sibling", "sib", id="add_sibling"),
     # Seven of these have earned a bare key: they are reached for constantly and collide with
     # nothing, since h/j/k/l are the only bare letters spoken for. The stack is `p` because ^I is
-    # Tab on a terminal without the kitty protocol. Marks are `m` for vim's own reason, and setting
-    # them answers to ^M where the terminal reports it apart from Return, and to M-m everywhere.
+    # Tab on a terminal without the kitty protocol, and marks are `w` and `^W` because ^M is Return
+    # on every terminal that does not report the two apart.
     #
     # One binding per action, carrying every chord it answers to: an alias is a
     # second chord on this line, not a second line. Textual splits the list on commas
@@ -44,8 +44,8 @@ COMMAND_BINDINGS: list[Binding] = [
     Binding("comma,grave_accent", "toggle_properties", "info", show=False,
             id="toggle_properties"),
     Binding("t,ctrl+t", "fold", "fold", id="fold"),
-    Binding("m", "mark", "mark", id="mark"),
-    Binding("ctrl+m,alt+m", "set_marks", "set marks", id="set_marks"),
+    Binding("w", "mark", "mark", id="mark"),
+    Binding("ctrl+w", "set_marks", "set marks", id="set_marks"),
     # search sits with the other editing keys: it is what you reach for while
     # reading a map, and the bar has room for one more
     Binding("ctrl+f,/", "search", "search", id="search"),
