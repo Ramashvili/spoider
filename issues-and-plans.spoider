@@ -12,7 +12,7 @@
     "💤"
   ],
   "justify": 10,
-  "cursor": "0756737968d6",
+  "cursor": "6863a86e73b3",
   "root": {
     "id": "08048bdbb41d",
     "text": "spoider development",
@@ -25,43 +25,6 @@
         "collapsed": false,
         "mark": null,
         "children": [
-          {
-            "id": "6863a86e73b3",
-            "text": "add hot reload option. Editor monitors the\nfile and reloads changes on the fly.",
-            "collapsed": true,
-            "mark": "📌",
-            "children": [
-              {
-                "id": "37241d55c572",
-                "text": "It implies autosave.",
-                "collapsed": false,
-                "mark": null,
-                "children": []
-              },
-              {
-                "id": "35a1cd8ead35",
-                "text": "two editor instances will\nstay synchronised",
-                "collapsed": false,
-                "mark": null,
-                "children": [
-                  {
-                    "id": "900f64b35947",
-                    "text": "each can claim a cell and that becomes locked\nuntill editing is finished",
-                    "collapsed": false,
-                    "mark": null,
-                    "children": []
-                  }
-                ]
-              },
-              {
-                "id": "880c807e85e4",
-                "text": "this is potentially useful if I want to\nallow clanker to write into my file\nwhile I have it opened",
-                "collapsed": false,
-                "mark": null,
-                "children": []
-              }
-            ]
-          },
           {
             "id": "0d9f355649a8",
             "text": "bring back mouse support",
@@ -1402,7 +1365,52 @@
       "text": "split action keys into 2 main sections. Input mode and Command mode",
       "collapsed": false,
       "mark": "✅",
-      "children": []
+      "children": [
+        {
+          "id": "00685277d445",
+          "text": "remove vim section from conf. Too much clutter",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "6863a86e73b3",
+      "text": "add hot reload option. Editor monitors the\nfile and reloads changes on the fly.",
+      "collapsed": true,
+      "mark": "✅",
+      "children": [
+        {
+          "id": "37241d55c572",
+          "text": "It implies autosave.",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        },
+        {
+          "id": "35a1cd8ead35",
+          "text": "two editor instances will\nstay synchronised",
+          "collapsed": false,
+          "mark": null,
+          "children": [
+            {
+              "id": "900f64b35947",
+              "text": "each can claim a cell and that becomes locked\nuntill editing is finished",
+              "collapsed": false,
+              "mark": null,
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "880c807e85e4",
+          "text": "this is potentially useful if I want to\nallow clanker to write into my file\nwhile I have it opened",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        }
+      ]
     }
   ]
 }
