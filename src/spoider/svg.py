@@ -160,25 +160,31 @@ def _framed(grid: Grid) -> Grid:
     return out
 
 
-def _runs(sheet: Sheet, row_number: int) -> list[tuple[int, str, int, Ink]]:
-    """Cells on one row, joined into runs that share an ink and touch each other.
+def _row(sheet: Sheet, row_number: int) -> list[tuple[int, str, Ink]]:
+    """The cells of one row as (column, glyph, ink), left to right."""
+    return [
+        (x, ch, ink(sheet.palette, style))
+        for (x, y), (ch, style) in sorted(sheet.grid.cells.items())
+        if y == row_number
+    ]
 
-    Each run comes with the number of *cells* it covers, not the number of characters: an
-    emoji is one character and two cells, and a run measured in characters would come up a
-    cell short for every one of them.
+
+def _spans(sheet: Sheet, row_number: int) -> list[tuple[int, int, Ink]]:
+    """The row's cells joined into spans that share an ink and touch each other.
+
+    A span comes with the number of *cells* it covers, not the number of characters: an emoji is
+    one character and two cells, and a span measured in characters would come up a cell short for
+    every one of them. Spans are what reverse video is painted on.
     """
-    row = sorted(
-        (x, ch, style) for (x, y), (ch, style) in sheet.grid.cells.items() if y == row_number
-    )
-    runs: list[tuple[int, str, int, Ink, int]] = []
-    for x, ch, style in row:
-        current = ink(sheet.palette, style)
-        if runs and runs[-1][3] == current and runs[-1][4] == x:
-            start, text, cells, same, _end = runs[-1]
-            runs[-1] = (start, text + ch, cells + cell_len(ch), same, x + cell_len(ch))
+    spans: list[list] = []
+    for x, ch, current in _row(sheet, row_number):
+        width = cell_len(ch)
+        if spans and spans[-1][2] == current and spans[-1][3] == x:
+            spans[-1][1] += width
+            spans[-1][3] = x + width
         else:
-            runs.append((x, ch, cell_len(ch), current, x + cell_len(ch)))
-    return [(start, text, cells, current) for start, text, cells, current, _end in runs]
+            spans.append([x, width, current, x + width])
+    return [(start, cells, current) for start, cells, current, _end in spans]
 
 
 def svg(sheet: Sheet) -> str:
@@ -219,24 +225,34 @@ def svg(sheet: Sheet) -> str:
     ]
 
     for row_number in sorted({y for _x, y in sheet.grid.cells}):
-        for start, text, cells, current in _runs(sheet, row_number):
-            if not text.strip() and not current.reverse:
-                continue
-            y = row_number * cell_h
-            if current.reverse:
+        y = row_number * cell_h
+        for start, cells, current in _spans(sheet, row_number):
+            if current.reverse and cells:
                 parts.append(
                     f'<rect x="{start * cell_w:.2f}" y="{y:.2f}" '
-                    f'width="{max(cells, 1) * cell_w:.2f}" height="{cell_h:.2f}" '
+                    f'width="{cells * cell_w:.2f}" height="{cell_h:.2f}" '
                     f'fill="{current.background}"/>'
                 )
+        # One glyph per cell element, each pinned to its own column. A run of text with a
+        # textLength is only as good as the viewer's idea of what a cell is wide: a viewer that
+        # draws a glyph narrower than its cell, or cannot draw it at all, has to put the difference
+        # somewhere, and where it goes moves every letter after it. Pinning the column takes that
+        # decision away from the viewer, so the grid in the file is the grid in the terminal, and
+        # every glyph starts at the left edge of its cell, whatever it is drawn in.
+        for x, ch, current in _row(sheet, row_number):
+            if ch == " ":  # nothing to draw: the columns around it say where it is
+                continue
             foreground, _fill = current.resolved()
             decoration = ' text-decoration="underline"' if current.underline else ""
-            # textLength is the cell span, counted in cells: a face with its own advance still
-            # lands on the grid, and an emoji still takes the two cells it was given
+            # A wide glyph is a mark, and the face the map is drawn in carries no mark. Naming the
+            # emoji families first on that one element keeps the embedded face out of its way: a
+            # viewer that takes the first family it is given would otherwise draw its empty box.
+            family_here = ""
+            if cell_len(ch) > 1:
+                family_here = f" font-family={quoteattr(sheet.font.mark_families)}"
             parts.append(
-                f'<text x="{start * cell_w:.2f}" y="{y + baseline:.2f}" '
-                f'textLength="{cells * cell_w:.2f}" lengthAdjust="spacing" '
-                f'fill="{foreground}"{decoration}>{escape(text)}</text>'
+                f'<text x="{x * cell_w:.2f}" y="{y + baseline:.2f}" text-anchor="start"'
+                f"{family_here} fill=\"{foreground}\"{decoration}>{escape(ch)}</text>"
             )
 
     parts.append("</g>")

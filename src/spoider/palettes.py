@@ -116,6 +116,12 @@ def ink(palette: Palette, style: str | None) -> Ink:
 # -- typefaces --------------------------------------------------------------
 
 
+#: Faces a map's marks may live in, in the order they are offered. The face a picture is drawn in
+#: is a monospace, and a monospace almost never carries an emoji: without these in the chain the
+#: cell a mark stands in comes out blank, which reads as a cell with nothing in it.
+EMOJI_FAMILIES = ("Noto Color Emoji", "Noto Emoji", "Apple Color Emoji", "Segoe UI Emoji", "Emoji")
+
+
 @dataclass(frozen=True)
 class Font:
     """A typeface an export can carry: a family name, and the file behind it."""
@@ -131,13 +137,31 @@ class Font:
 
     @property
     def families(self) -> str:
-        """What a `font-family` should say: this face's families, then a generic monospace.
+        """What a `font-family` should say: this face, a generic monospace, then the emoji faces.
 
-        The generic comes last so a machine without the face still gets a monospace rather
-        than the default sans, which would pull every cell off the grid it was drawn on.
+        The generic comes before the last of them so a machine without the face still gets a
+        monospace rather than the default sans, which would pull every cell off the grid it was
+        drawn on. The emoji faces come after it for the same kind of reason: a monospace face
+        carries no mark, and a mark nobody can draw is a cell that reads as empty.
         """
-        names = [part.strip() for part in self.family.split(",") if part.strip()]
-        return ", ".join([*names, "monospace"]) if names else "monospace"
+        names = self.named
+        return ", ".join([*names, "monospace", *EMOJI_FAMILIES])
+
+    @property
+    def named(self) -> list[str]:
+        """The face's own family names, as fontconfig spells them, without the fallbacks."""
+        return [part.strip() for part in self.family.split(",") if part.strip()]
+
+    @property
+    def mark_families(self) -> str:
+        """What a mark's own element should say: the emoji faces first, then the text faces.
+
+        A mark is a wide glyph, and the face a map is drawn in is a monospace with no mark in it.
+        A viewer that takes the first family it is offered would draw that face's empty box, so the
+        emoji faces come first here, and the face itself is still there for whatever else the cell
+        may hold.
+        """
+        return ", ".join([*EMOJI_FAMILIES, *self.named, "monospace"])
 
 
 def _fontconfig(*args: str) -> list[tuple[str, str]]:

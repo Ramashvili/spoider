@@ -88,17 +88,33 @@ def test_the_picture_is_the_maps_colour_mode(manual):
 
 
 def test_the_svg_is_well_formed_and_keeps_awkward_text(manual):
+    """A glyph per element, so the words are read back by joining each row in the order it is drawn."""
     manual.root.text = "cells <with> & signs"
     tree = ET.fromstring(svg(sheet_of(manual)))
-    written = "".join(text.text or "" for text in tree.findall(".//s:text", SVG))
-    assert "<with>" in written and "& signs" in written
+    rows: dict[float, list[tuple[float, str]]] = {}
+    for element in tree.findall(".//s:text", SVG):
+        rows.setdefault(float(element.get("y")), []).append(
+            (float(element.get("x")), element.text or "")
+        )
+    picture = " ".join(
+        "".join(ch for _x, ch in sorted(cells)) for _y, cells in sorted(rows.items())
+    )
+    assert "<with>" in picture and "&signs" in picture, "the awkward text survives, whole and in order"
 
-
-def test_every_run_carries_its_cell_span(manual):
-    """A face whose advance is not 0.6 em still lands on the grid."""
+def test_every_glyph_is_pinned_to_its_own_cell(manual):
+    """Each glyph carries its column, so no viewer's spacing can move it off the grid."""
     text = svg(sheet_of(manual))
-    assert 'lengthAdjust="spacing"' in text
-    assert text.count("textLength=") == text.count("<text ")
+    assert "textLength" not in text and "lengthAdjust" not in text, (
+        "stretching a run is what let a viewer place the letters where it liked"
+    )
+    assert text.count('text-anchor="start"') == text.count("<text "), (
+        "every glyph is drawn from the left edge of its cell, never centred in it"
+    )
+    xs = sorted({float(x) for x in re.findall(r'<text x="([0-9.]+)"', text)})
+    steps = [round(b - a, 6) for a, b in zip(xs, xs[1:])]
+    cell = min(steps)
+    off = [(x - xs[0]) / cell for x in xs]
+    assert all(abs(v - round(v)) < 1e-6 for v in off), "every column is a whole number of cells"
 
 
 def test_the_face_travels_inside_the_file(manual):
@@ -177,31 +193,21 @@ def test_the_canvas_is_the_cells_times_the_faces_own_metrics(manual):
     assert f'height="{sheet.height * FONT_SIZE * line:.2f}"' in text
 
 
-def test_a_run_is_measured_in_cells_not_characters():
+def test_a_wide_glyph_takes_two_columns_and_the_next_starts_after_them():
     """An emoji is one character and two cells: counting characters came up a cell short."""
     from spoider.model import MindMap
-    from spoider.text import cell_len
 
     document = MindMap()
-    document.root.text = "x ⭐ y"
-    document.root.mark = "⭐"
+    document.root.text = "⭐x"
     text = svg(sheet_of(document))
-    runs = re.findall(r'<text x="[0-9.]+"[^>]*textLength="([0-9.]+)"[^>]*>([^<]*)</text>', text)
-    # The face decides how wide a cell is: Adwaita Mono says 0.6 em, DejaVu Sans Mono 0.60205.
-    # So the runs are measured against each other, not against a number: a face is free to
-    # advance as it likes, and only counting characters would make the runs disagree.
-    per_cell = [
-        float(width) / sum(cell_len(ch) for ch in run)
-        for width, run in runs
-        if sum(cell_len(ch) for ch in run)
-    ]
-    # a textLength carries two decimals, so a six-cell run rounds harder than a thirteen-cell
-    # one: 43.35 / 6 is 7.2250 where 93.92 / 13 is 7.2246, both from the same 7.2246. A
-    # thousandth apart is the arithmetic; counting characters would be a fifth apart.
-    spread = (max(per_cell) - min(per_cell)) / max(per_cell)
-    assert spread < 1e-3, f"the runs disagree about the width of a cell: {sorted(per_cell)}"
-    assert any("⭐" in run for _width, run in runs), "the star is drawn"
-
+    every = sorted({float(x) for x in re.findall(r'<text x="([0-9.]+)"', text)})
+    cell = min(round(b - a, 6) for a, b in zip(every, every[1:]))
+    glyphs = {
+        ch: float(x) for x, ch in re.findall(r'<text x="([0-9.]+)"[^>]*>([^<]*)</text>', text)
+    }
+    assert round((glyphs["x"] - glyphs["⭐"]) / cell) == 2, (
+        "the star holds two columns, and the next glyph waits for the second"
+    )
 
 def test_an_export_never_replaces_a_file_without_being_asked(tmp_path: Path):
     """A command that writes where it is pointed can write over a person's notes."""
@@ -251,3 +257,65 @@ def test_an_export_refuses_a_directory_and_does_not_offer_force(tmp_path: Path):
     assert f"{folder} is a directory" in said
     assert "--force" not in said, "a flag that cannot work is not offered"
     assert folder.is_dir()
+
+
+def test_a_short_last_line_is_not_spread_across_the_box(manual):
+    """A cell whose last line is shorter must be drawn tight at the left, never stretched.
+
+    The words of a line and the spaces padding it to the box used to be one text run, and a viewer
+    that drops trailing whitespace was left with a run narrower than its `textLength`; the
+    difference came back out as spacing between the letters, so the last line read as stretched or
+    centred. One glyph per element leaves nothing to stretch.
+    """
+    from spoider.commands import edit
+    from spoider.model import MindMap
+
+    document = MindMap()
+    document.root.text = "one two three four five six seven eight nine ten eleven"
+    edit(document, "0", justify="24", path=None)
+    text = svg(sheet_of(document))
+
+    assert "textLength" not in text and "lengthAdjust" not in text
+    tree = ET.fromstring(text)
+    rows: dict[float, list[tuple[float, str]]] = {}
+    for element in tree.findall(".//s:text", SVG):
+        rows.setdefault(float(element.get("y")), []).append(
+            (float(element.get("x")), element.text or "")
+        )
+    assert all(len(ch) == 1 for cells in rows.values() for _x, ch in cells), (
+        "a glyph per element, or a viewer is free to space a run out"
+    )
+
+    lines = [
+        sorted(cells)
+        for _y, cells in sorted(rows.items())
+        if cells and sorted(cells)[0][1] == "│"  # the box's own rows, not its caption
+    ]
+    assert len(lines) == 3, "the text wrapped into three lines"
+    starts = [next(x for x, ch in cells if ch.isalpha()) for cells in lines]
+    assert len(set(starts)) == 1, f"every line starts at the same column: {starts}"
+
+    last = [(x, ch) for x, ch in lines[-1] if ch.isalpha()]  # the borders are the box's, not the word
+    assert "".join(ch for _x, ch in last) == "eleven"
+    cell = round(last[1][0] - last[0][0], 4)
+    assert all(round(b[0] - a[0], 4) == cell for a, b in zip(last, last[1:])), (
+        "and its letters sit one cell apart, not spread over the box"
+    )
+
+
+def test_a_mark_names_the_emoji_faces_first(manual):
+    """The face a map is drawn in carries no mark, so a mark must not be offered that face first."""
+    from spoider.model import MindMap
+
+    document = MindMap()
+    document.root.text = "x ⭐"
+    text = svg(sheet_of(document))
+    tree = ET.fromstring(text)
+    elements = list(tree.findall(".//s:text", SVG))
+    star = next(element for element in elements if element.text == "⭐")
+    plain = next(element for element in elements if element.text == "x")
+    assert star.get("font-family", "").startswith("Noto Color Emoji"), (
+        "a viewer that takes the first family it is given would draw an empty box"
+    )
+    assert "Adwaita Mono" in star.get("font-family", ""), "and the text faces are still behind it"
+    assert not plain.get("font-family"), "an ordinary glyph inherits the map's own face"
