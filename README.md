@@ -126,18 +126,20 @@ icon they wear.
 ```bash
 chmod +x ~/Downloads/spoider-0.7.0-pyc.pyz                     # make archive executable
 ln -s ~/Downloads/spoider-0.7.0-pyc.pyz ~/.local/bin/spoider   # create symlink in bin
-spoider --install-desktop               #install will register MIME type and create a .desktop file
+spoider --install-desktop               # register the file type, the launcher and the icon
 ```
 
 ## Run in the terminal
+
+Examples:
 
 ```bash
 spoider                                 # start a new buffer
 spoider file.spoider                    # open a map, or create one at that path
 spoider --demo                          # open the interactive manual
-spoider --cursor 7.4.3 file.spoider     # land on the 3rd child of the 4th child of the 7th
-spoider --cursor s2.1 file.spoider      # land on the 1st child of the 2nd cut; opens the stack
-spoider --cursor 9f2c1a8b file.spoider  # land on the cell with that id
+spoider --cursor 9f2c1a8b file.spoider  # open and land on the cell with that id
+spoider --cursor 7.4.3 file.spoider     # open and land on the 3rd child of the 4th child of the 7th
+spoider --cursor s2.1 file.spoider      # open and land on the 1st child of the 2nd cut in the stack
 ```
 
 `--cursor` takes an address (`0` for the root, `7.4.9` for a path down) or a cell's id, and
@@ -149,6 +151,8 @@ tell. A cut's address or id opens the stack panel.
 A script need not open the editor to read or change a map: every verb takes a cell by its
 address or id, and prints what it did. These commands are suitable for editing mind map
 programmatically.
+
+Examples:
 
 ```bash
 spoider map.spoider --print                                       # the whole map as JSON
@@ -293,14 +297,15 @@ spoider notes.spoider --export text -o notes.txt
 spoider notes.spoider --export mermaid -o notes.mmd
 ```
 
-Without `-o` a document goes to standard output, so `spoider notes.spoider --export markdown > notes.md` works and the line about what the map holds goes to stderr, out of the way of a pipe. A picture still needs a file: `svg` is written with `-o`.
+Without `-o` a document goes to standard output, so
+`spoider notes.spoider --export markdown > notes.md` works and the line about what the map holds
+goes to stderr, out of the way of a pipe. A picture still needs a file: `svg` is written with `-o`.
 
 `markdown` makes the map's first three levels headings — `#` for the root, `##` for its children,
 `###` for theirs — and everything below them a nested list, with the cut stack under a heading of
-its own at the end of the file. `text` is that same tree
-with no headings and no dashes, one tab for every level down, which is the shape to paste into a
-note, a message or a comment. `mermaid` writes a Mermaid mind map, for a page that renders
-Mermaid.
+its own at the end of the file. `text` is that same tree with no headings and no dashes, one tab
+for every level down, which is the shape to paste into a note, a message or a comment. `mermaid`
+writes a Mermaid mind map, for a page that renders Mermaid.
 
 None of the three takes `--palette` or `--font`: a document has no colours and no face. Every
 format prints a cell's mark before its text, the way the cell is drawn, so a map read on paper
