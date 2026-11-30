@@ -134,8 +134,8 @@ async def test_a_claim_from_a_dead_process_is_ignored(tmp_path: Path):
         assert not (claims.directory(path) / f"{socket.gethostname()}:999999:0").exists()
 
 
-async def test_a_map_nobody_follows_carries_no_claim(tmp_path: Path):
-    """Two extra writes per visit are not worth it for a claim no second instance will read."""
+async def test_a_buffer_that_follows_nothing_still_says_which_cell_is_open(tmp_path: Path):
+    """The reader of a lock is the other instance, so not following the file says nothing about it."""
     path = tmp_path / "map.spoider"
     mm = map_on_disk(path, "alpha")
     cell = mm.root.children[0].id
@@ -147,8 +147,18 @@ async def test_a_map_nobody_follows_carries_no_claim(tmp_path: Path):
         await pilot.pause()
 
         assert app.editing
-        assert path.read_bytes() == before, "the file was not touched"
-        assert not claims.directory(path).exists(), "and no directory was built beside it"
+        assert locks_in(path) == {INSTANCE: cell}, "the lock is there for whoever is following"
+        assert claims.directory(path).exists()
+        assert path.read_bytes() == before, "and the map was not touched"
+
+        # and it is kept alive, or a peer would take the cell in forty-five seconds
+        entry = claims.directory(path) / INSTANCE
+        old = time.time() - claims.LEASE - 1
+        os.utime(entry, (old, old))
+        app._beat_at = time.monotonic() - claims.BEAT - 1
+        app._blink_lock(time.monotonic())
+        await pilot.pause()
+        assert entry.stat().st_mtime > old + claims.LEASE
 
 
 async def test_a_visit_leaves_the_map_exactly_as_it_found_it(tmp_path: Path):
@@ -427,35 +437,34 @@ async def test_a_lock_inside_the_lease_still_holds_the_cell(tmp_path: Path):
 
 
 async def test_a_peers_lock_keeps_showing_while_this_instance_types(tmp_path: Path):
-    """The lock is read from the directory on every ask, so our own visit cannot age it.
+    """The lock is read from the directory on every ask, never from a copy taken at some point.
 
     Reading it from the buffer was the bug: a buffer in a visit stops following the file, so a live
-    peer's lock went stale here after the lease and the first press took the cell it was using.
+    peer's lock aged here, vanished after the lease, and the first press took the cell it was using.
+    The lock in this test is written *after* this instance has mounted and is typing, so a snapshot
+    taken at any earlier moment cannot contain it.
     """
     path = tmp_path / "map.spoider"
     mm = map_on_disk(path, "alpha", "beta")
     theirs, mine = (child.id for child in mm.root.children)
-    a_foreign_lock(path, theirs)
     app = SpoiderApp(path, demo=False, config_path=config(tmp_path, hot_reload="true"))
     async with app.run_test(size=(120, 30)) as pilot:
         await pilot.pause()
         app.begin_edit(mine)
         await pilot.pause()
+        assert app.locked_cells == frozenset(), "nobody else is in the map yet"
 
-        # the peer keeps beating while we type: its file is fresh, and nothing here reloads
+        a_foreign_lock(path, theirs)
+        app._blink_lock(time.monotonic() + 2)  # past the once-a-second look at the directory
+        await pilot.pause()
+        assert theirs in app.locked_cells, "a lock written after we started is seen"
+        assert app._may_open(theirs) is False, "and the first press does not take their cell"
+
+        # the peer beats, and keeps typing while we do: the lock stays
         claims.beat(path, "elsewhere.example:1:0", theirs)
-        app._blink_lock(time.monotonic())
+        app._blink_lock(time.monotonic() + 4)
         await pilot.pause()
         assert theirs in app.locked_cells
-        assert app._may_open(theirs) is False, "and the press does not take their cell"
-
-        # and it goes on: the peer beats again and the lock is still read fresh from the directory
-        claims.beat(path, "elsewhere.example:1:0", theirs)
-        app._blink_lock(time.monotonic())
-        await pilot.pause()
-        assert theirs in app.locked_cells
-        app._lock_insisted = None  # a press of its own, not the insist that follows the first one
-        assert app._may_open(theirs) is False
 
 
 async def test_a_save_leaves_a_peers_lock_alone(tmp_path: Path):
@@ -505,3 +514,28 @@ async def test_a_peers_save_does_not_take_this_instances_history(tmp_path: Path)
         assert len(app._undo) == 3, "the history is where it was"
         assert app.mm.find(cell).text == "alpha 2", "and so is the text"
         assert app.mm.cursor == theirs.cursor, "the cursor came across quietly"
+
+
+async def test_a_quit_that_is_called_off_keeps_the_lock(tmp_path: Path):
+    """The lock goes with the editor, not with the question: answering no to saving stays here."""
+    path = tmp_path / "map.spoider"
+    mm = map_on_disk(path, "alpha")
+    cell = mm.root.children[0].id
+    app = SpoiderApp(path, demo=False, config_path=config(tmp_path, hot_reload="true"))
+    async with app.run_test(size=(120, 30)) as pilot:
+        await pilot.pause()
+        app.begin_edit(cell)
+        app._buffer.text = "alpha, edited"
+        app.finish_edit(commit=True)
+        await pilot.pause()
+        assert locks_in(path) == {}
+
+        app.begin_edit(cell)
+        await pilot.pause()
+        assert locks_in(path) == {INSTANCE: cell}
+
+        app._buffer.text = "still editing"
+        await pilot.press("ctrl+x")  # a dirty buffer asks before it leaves
+        await pilot.pause()
+        assert app.is_running, "the question is up"
+        assert locks_in(path) == {INSTANCE: cell}, "and the lock is still ours"

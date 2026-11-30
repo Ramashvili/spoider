@@ -121,7 +121,7 @@ class EditActions:
         # the picture is new to this cell, so the first synchronisation must rebuild it
         self._picture_key = None
         self._state_key = None
-        # the claim goes into the file, so another instance can see the cell is somebody's
+        # the lock goes beside the map, so another instance can see the cell is somebody's
         self._claim_cell(node_id)
         self._sync_preview()
         self._sync_footer()
@@ -420,6 +420,6 @@ class EditActions:
         else:
             self.view.refresh_map()
         self._sync_footer()
-        # the visit is over: the claim comes out of the file, with the words it was holding
+        # the visit is over: the lock comes out, with the words it was holding
         self._release_cell()
 

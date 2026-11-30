@@ -29,7 +29,7 @@ STACK = "\x00stack"
 
 #: Settings that are one value for the whole file, merged field by field, ours first.
 #: Settings that are one value for the whole file. Claims are not among them: each instance's is its
-#: own line, and they merge key by key (`_merge_claims`).
+#: own line. Who has which cell open is not here: locks live beside the map and never merge.
 SETTINGS = ("spacing", "layout", "colours", "marks", "justify", "cursor")
 
 

@@ -8984,7 +8984,7 @@ async def test_the_keys_the_conventions_added_reach_their_actions(tmp_path: Path
         app.select(two.id)
         await pilot.press("w")
         await pilot.pause()
-        assert app.mm.find(two.id).mark is not None, "m cycles the mark"
+        assert app.mm.find(two.id).mark is not None, "w cycles the mark"
 
         await pilot.press("slash")
         await pilot.pause()
@@ -8999,7 +8999,7 @@ async def test_the_keys_the_conventions_added_reach_their_actions(tmp_path: Path
 
         await pilot.press("ctrl+w")
         await pilot.pause()
-        assert app.mode == "marks", "M-m sets the marks, where ^M may be Return"
+        assert app.mode == "marks", "w and ^W are the mark keys"
 
 
 def test_the_setting_the_app_writes_keeps_the_files_own_shape(tmp_path: Path):

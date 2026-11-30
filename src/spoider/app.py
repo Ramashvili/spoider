@@ -213,7 +213,13 @@ HOT_RELOAD_BACKSTOP = 10.0
 
 #: Who this process is, as the file records it: host, pid and the moment it started, so a claim left
 #: by a process that is gone can be told apart from one that is merely on another machine.
-INSTANCE = f"{socket.gethostname()}:{os.getpid()}:{int(time.time())}"
+#: This instance's name in the lock directory: the host, the pid, and when that process began, as
+#: the kernel reckons it. Two instances on this machine agree on the third field without agreeing on
+#: their clocks, which is what makes a reused pid recognisable.
+INSTANCE = (
+    f"{socket.gethostname()}:{os.getpid()}:"
+    f"{int(claims.began_at(os.getpid()) or time.time())}"
+)
 
 #: How fast the lock over a cell somebody else has open blinks, in seconds on and off.
 LOCK_BLINK = 0.5
@@ -1425,15 +1431,15 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
     # -- a cell open for typing -----------------------------------------
 
     def _claim_cell(self, node_id: str) -> None:
-        """Say in the file which cell this instance has open.
+        """Say, beside the map, which cell this instance has open.
 
         Advisory by design: it is written when a cell opens and taken out when it closes, so another
-        instance can see the cell is somebody's and stay out of it, and a text editor opening the map
-        can see the same field. Writing it costs one save at each end of a visit, not one a keystroke.
+        instance can see the cell is somebody's and stay out of it. It is written whether or not this
+        instance follows the file, because the reader it is for is the other instance: a buffer that
+        follows nothing may still be the one somebody else is trying to stay out of.
         """
-        if not self.config.hot_reload or self.path is None or not self.has_file:
-            # a buffer with no file of its own has nothing to share, and a map nobody is following
-            # does not need a directory built beside it for a lock no one will read
+        if self.path is None or not self.has_file:
+            # a buffer with no file of its own has nothing to share, and nowhere to say it
             return
         try:
             claims.write(self.path, INSTANCE, node_id)
@@ -1467,14 +1473,6 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         if self.path is None:
             return {}
         return claims.holders(self.path, mine=INSTANCE)
-
-    def _claim_holder(self) -> tuple[str, str] | None:
-        """(cell, who) for one cell another instance has open, or None when none is."""
-        held = self._claim_holders()
-        if not held:
-            return None
-        cell = next(iter(held))
-        return (cell, held[cell])
 
     def _may_open(self, node_id: str) -> bool:
         """Whether this instance may take the cell, when another one has it open.
@@ -1520,7 +1518,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
                 # look again on the next tick, since a red line every second is worse than a wait
                 return False
             was = self.mm
-            if not self.dirty and {
+            if {
                 key: value for key, value in theirs.to_dict().items() if key != "cursor"
             } == self._content():
                 # only the cursor moved: it is where that reader was, not what the map says
@@ -1768,7 +1766,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
 
     def _finish_write(self, target: Path) -> None:
         if self._write(target) and self._write_then_quit:
-            self.exit()
+            self._leave()
 
     def _drawn(self, node_id: str) -> bool:
         """Whether the pane in front draws this cell.
@@ -1852,10 +1850,10 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             self._watcher.stop()
 
     def _beat_claim(self, now: float) -> None:
-        """Say the claim is still this instance's while the cell stays open.
+        """Say the lock is still this instance's while the cell stays open.
 
-        A heartbeat rather than a keystroke: the claim lives in the map file, so rewriting it per key
-        would rewrite the document and wake every other instance's watch on every letter typed.
+        A timestamp rather than a keystroke: the beat is a touch on our own small file, so it costs a
+        keystroke nothing and gives a reader on another machine something to judge.
         """
         cell = self._edit_id
         if cell is None or self.path is None:
@@ -1875,7 +1873,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         """
         if not self.is_mounted:
             return
-        if self.editing and self.config.hot_reload and self.path is not None:
+        if self.editing and self.path is not None:
             if now - self._beat_at >= claims.BEAT:
                 self._beat_claim(now)
         if now - self._claim_read_at >= 1.0:
@@ -2157,26 +2155,33 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
 
     async def action_quit(self) -> None:
         """^X — nano's Exit: never throw away a modified buffer silently."""
-        # a claim left behind would keep the cell out of reach for whoever opens the map next
-        self._release_cell()
         if self.autosave and self.path is not None:
             if self.dirty and not self._autosave(quiet=True):
                 # autosave could not write, so the reader is asked rather than held here: the
                 # question, then the overwrite question, then the way out
                 self._ask_to_save()
                 return
-            self.exit()
+            self._leave()
             return
         if not self.dirty:
-            self.exit()
+            self._leave()
             return
 
         self._ask_to_save()
 
+    def _leave(self) -> None:
+        """Go: the lock is taken out here, where leaving cannot be called off any more.
+
+        Releasing it any earlier would take the cell out of reach of a peer for an exit the reader
+        may still cancel, and the cell would sit open there while this one went on typing in it.
+        """
+        self._release_cell()
+        self.exit()
+
     def _save_answered(self, choice: str | None) -> None:
         self._close_drawers()
         if choice == "no":
-            self.exit()
+            self._leave()
         elif choice == "yes":
             if self.path is not None and self._disk_changed():
                 # the file under the buffer belongs to someone else now, so the overwrite is its own
@@ -2257,9 +2262,10 @@ def main(argv: list[str] | None = None) -> None:
         nargs="?",
         const="",
         metavar="ADDRESS|ID",
-        help="print the map as JSON and exit: the whole map when no cell is named, that cell and "
-        "everything under it when one is; every cell carries its id, its text and its mark, and "
-        "the whole map ends with the cut stack",
+        help="print the map as JSON and exit: the whole map when no cell is named, or when the "
+        "root is; that cell and everything under it otherwise; every cell carries its id, its text "
+        "and its mark, and the whole map carries the cut stack, which tells a document print from "
+        "a cell print",
     )
 
     editing = parser.add_argument_group("editing a map without opening it")

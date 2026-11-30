@@ -3,7 +3,7 @@
 Everything here goes through `MindMap`: the file is loaded, changed, and saved by the model, so
 the document's own state survives an edit made from a script. A program that rewrites the JSON
 by hand loses what it does not know about, which is `spacing`, `layout`, `colours`, `marks`,
-`justify`, `cursor`, and the claims other instances have written.
+`justify` and `cursor`.
 
 A cell can be named either way, the same as `--cursor`: an address (`0`, `7.4.9`, `s2.1`) or an
 id. Omission keeps what is there; an empty `--text` or `--mark` clears the field it names.
@@ -91,7 +91,12 @@ def locked(path: Path, node_id: str) -> bool:
     """
     from .claims import holders
 
-    return node_id in holders(path, mine=None)
+    try:
+        return node_id in holders(path, mine=None)
+    except OSError:
+        # a directory this reader cannot look into answers nothing, and an advisory lock is not
+        # worth refusing an edit over: the editor would be told about a lock it cannot see either
+        return False
 
 
 def _wrapped(text: str, justify: str | None) -> str:
@@ -213,6 +218,8 @@ def document(mm: MindMap, where: str | None = None) -> dict[str, object]:
     it is a second document, its cells are not in the tree, and a cell printed from it needs no
     list of its neighbours. The whole map always carries the key, empty or not, so its presence is
     what tells a document print from a cell print, exactly as `children` tells a leaf from a branch.
+    Naming the root is naming the whole map, so `--print 0` and a bare `--print` are one document
+    and print one thing.
     """
     if where is None:
         node, on_stack = mm.root, False

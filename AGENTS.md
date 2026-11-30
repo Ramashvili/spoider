@@ -467,8 +467,10 @@ It is advisory, and three things follow. Another instance's lock keeps this one 
 one line naming the host, and a second press within `LOCK_INSIST` (five seconds) takes it over,
 because a lock that cannot be taken is a cell nobody can edit after a crash on another machine. A lock
 whose process is gone is ignored and removed as it is read, so the directory never collects ghosts.
-And the lock is written only when `hot_reload` is on: with no follower there is nobody to read it, and
-a directory built beside a map nobody follows is litter.
+And the lock is written whenever the map has a file, whatever `hot_reload` says: the reader it is for
+is the other instance, so a buffer that follows nothing may still be the one somebody else is trying to
+stay out of. Its beat runs on the same terms, or the lock would expire in forty-five seconds while its
+owner was still typing.
 
 The claim is drawn, not just recorded: the cell wears `LOCK` (🔒) where its mark would stand, in the
 link colour, blinking at `LOCK_BLINK` (half a second). The layout reserves the columns whether the
@@ -978,7 +980,10 @@ live where the last two drawing bugs lived.
 
 `--cursor`, `--print`, `--add-child-to`, `--add-to-cut-stack` and `--edit` all name a cell the same
 two ways: an address (`0`, `7.4.9`, `s2.1`) or an id. `--print` writes what a cell says and wears,
-not how it is being viewed: a fold is left out and its children are printed either way. `--print` hands back ids for the reason the
+not how it is being viewed: a fold is left out and its children are printed either way. The whole map
+always carries a `stack` key, empty when nothing is parked, so a script can tell a document print from
+a cell print by its presence; naming the root (`--print 0`) is naming the whole map, and prints the
+same document a bare `--print` does. `--print` hands back ids for the reason the
 edits take them: an address moves when a sibling is inserted or deleted, so a script that read
 addresses and wrote them back would edit the wrong cell after its own first write. `addressing.find` decides, address first,
 because ids are twelve hex characters, so anything that parses and resolves is an address and an
