@@ -20,7 +20,7 @@ uses to draw the link.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 
 from rich.cells import cell_len
@@ -68,9 +68,15 @@ class Gaps:
     y: int = GAP_Y
     #: False at the tightest spacing: a cell is its text, with no walls and no box.
     walls: bool = True
+    #: The cells other instances have open. Each wears a lock where its mark would stand, so it is as
+    #: wide as the wider of the two: the columns are reserved whether or not the lock is showing, or
+    #: the map would reflow twice a second as it blinked.
+    taken: Collection[str] = ()
 
 
-def gaps_for(spacing: int, layout: str = DEFAULT_LAYOUT) -> Gaps:
+def gaps_for(
+    spacing: int, layout: str = DEFAULT_LAYOUT, taken: Collection[str] = ()
+) -> Gaps:
     """The gaps for a spacing setting in a given shape.
 
     Zero is the default look. Tightening the sideways shapes takes a column out
@@ -115,7 +121,7 @@ def gaps_for(spacing: int, layout: str = DEFAULT_LAYOUT) -> Gaps:
         # to spare and lets the texts touch; -4 and -3 keep the one blank row the shape was drawn
         # with.
         y = {-5: 0, -4: 1, -3: 1, -2: -1}.get(spacing, max(-1, GAP_Y + spacing))
-        return Gaps(walls=not bare, x=x, y=y)
+        return Gaps(walls=not bare, x=x, y=y, taken=taken)
     if layout in ("spider", "branch", "branch-left"):
         x = tight.get(spacing, (max(1, GAP_X + spacing), 0))[0]
     elif spacing >= 0:
@@ -125,6 +131,7 @@ def gaps_for(spacing: int, layout: str = DEFAULT_LAYOUT) -> Gaps:
     return Gaps(
         walls=spacing > BARE_SPACING,
         x=x,
+        taken=taken,
         # -1 lets two boxes share a border row: they touch, but each keeps its own
         # text row. With the walls gone a cell is a single row, so the floor needs a
         # row of its own instead of sharing the row that held two borders.
@@ -164,11 +171,23 @@ def lines_of(node: Node) -> list[str]:
     return expand_tabs(text).split("\n")
 
 
-def mark_cells(node: Node) -> int:
-    """The columns a mark takes at the left of its cell: the glyph and a space after it."""
-    if not node.mark:
-        return 0
-    return cell_len(clean(node.mark)) + 1
+#: What a cell wears while another instance has it open. Two columns wide, like the emoji marks it
+#: stands among, and drawn in the link colour so it reads as a state of the map rather than a mark
+#: somebody chose.
+LOCK = "🔒"
+
+
+def mark_cells(node: Node, taken: Collection[str] = ()) -> int:
+    """The columns a mark takes at the left of its cell: the glyph and a space after it.
+
+    A cell another instance has open wears a lock in that place instead, so it takes the room the
+    wider of the two needs: a cell whose mark is one letter grows to hold the lock, and one with an
+    emoji mark already has the room.
+    """
+    mark = cell_len(clean(node.mark)) + 1 if node.mark else 0
+    if node.id in taken:
+        return max(mark, cell_len(LOCK) + 1)
+    return mark
 
 
 def mark_row(node: Node) -> int:
@@ -184,7 +203,9 @@ def label(node: Node) -> str:
     return "\n".join(lines)
 
 
-def selection_span(node: Node, line: int) -> tuple[int, int] | None:
+def selection_span(
+    node: Node, line: int, taken: Collection[str] = ()
+) -> tuple[int, int] | None:
     """The selected columns of display line `line`, in cells, or None.
 
     The mark rides on the first line, so its width shifts the columns there; the
@@ -206,14 +227,14 @@ def selection_span(node: Node, line: int) -> tuple[int, int] | None:
     left = text_width(text[offset:low])
     right = text_width(text[offset:high])
     # the mark's column is reserved on every line, so the text of every line starts past it
-    shift = mark_cells(node)
+    shift = mark_cells(node, taken)
     return left + shift, right + shift
 
 
-def box_width(node: Node, walls: bool = True) -> int:
+def box_width(node: Node, walls: bool = True, taken: Collection[str] = ()) -> int:
     edge = 2 if walls else 0
     width = max((cell_len(line) for line in lines_of(node)), default=0) + 2 * PAD + edge
-    width += mark_cells(node)
+    width += mark_cells(node, taken)
     # the count keeps its columns at the right of the box, with the same breath before the wall that
     # the text has, so a long cell never runs into it
     note = fold_note(node)
@@ -306,8 +327,10 @@ class Layout:
         return None
 
 
-def compute(root: Node, spacing: int = 0, layout: str = DEFAULT_LAYOUT) -> Layout:
-    return compute_with(root, gaps_for(spacing, layout), layout)
+def compute(
+    root: Node, spacing: int = 0, layout: str = DEFAULT_LAYOUT, taken: Collection[str] = ()
+) -> Layout:
+    return compute_with(root, gaps_for(spacing, layout, taken), layout)
 
 
 def families_of(root: Node) -> dict[str, int]:
@@ -334,7 +357,7 @@ def compute_with(root: Node, gaps: Gaps, layout: str = DEFAULT_LAYOUT) -> Layout
         flow = DOWN if layout == "pyramid" else UP
         _place_stack(boxes, root, gaps, flow)
     else:
-        root_width = box_width(root, gaps.walls)
+        root_width = box_width(root, gaps.walls, gaps.taken)
         root_height = box_height(root, gaps.walls)
         root_box = Placed(root, -root_width // 2, -(root_height // 2), root_width, root_height, 0, 1, RIGHT)
         boxes[root.id] = root_box
@@ -373,7 +396,9 @@ def compute_with(root: Node, gaps: Gaps, layout: str = DEFAULT_LAYOUT) -> Layout
     return Layout(boxes, width, height, families_of(root), walls=gaps.walls, bands=bands)
 
 
-def compute_stack(entries: Sequence[Node], spacing: int = 0) -> Layout:
+def compute_stack(
+    entries: Sequence[Node], spacing: int = 0, taken: Collection[str] = ()
+) -> Layout:
     """The cut stack as a picture: newest at the top, one blank row between
     entries, and each entry's branch hanging to the right of it.
 
@@ -386,7 +411,7 @@ def compute_stack(entries: Sequence[Node], spacing: int = 0) -> Layout:
     width = 0
     height = 0
     for entry in entries:
-        layer = compute(entry, spacing, "branch")
+        layer = compute(entry, spacing, "branch", taken)
         for box in layer.boxes.values():
             boxes[box.node.id] = Placed(
                 box.node, box.x, box.y + height, box.w, box.h, box.depth, 1, RIGHT
@@ -426,7 +451,7 @@ def _place_subtree(
     gaps: Gaps,
     flow: str,
 ) -> None:
-    width = box_width(node, gaps.walls)
+    width = box_width(node, gaps.walls, gaps.taken)
     left = x if side > 0 else x - width
     height = box_height(node, gaps.walls)
     box = Placed(node, left, cy - height // 2, width, height, depth, side, flow)
@@ -460,7 +485,7 @@ def _place_column(boxes: dict[str, Placed], root: Node, gaps: Gaps) -> None:
     pending = [(root, 0, 0)]
     while pending:
         node, x, depth = pending.pop()
-        width = box_width(node, gaps.walls)
+        width = box_width(node, gaps.walls, gaps.taken)
         height = box_height(node, gaps.walls)
         boxes[node.id] = Placed(node, x, row, width, height, depth, 1, COLUMN)
         row += height + gaps.y
@@ -501,7 +526,7 @@ def _place_stack(boxes: dict[str, Placed], root: Node, gaps: Gaps, flow: str) ->
     while pending:
         node = pending.pop()
         centre = centres[node.id]
-        width = box_width(node, gaps.walls)
+        width = box_width(node, gaps.walls, gaps.taken)
         height = box_height(node, gaps.walls)
         depth = depths[node.id]
         top = top_of.get(depth, 0)
@@ -544,7 +569,7 @@ def _stack_outline(
 
     `offsets` collects each child's column relative to its parent's centre.
     """
-    width = box_width(node, gaps.walls)
+    width = box_width(node, gaps.walls, gaps.taken)
     half = width // 2
     depths[node.id] = depth
     own = (-half, width - 1 - half)

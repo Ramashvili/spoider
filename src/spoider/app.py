@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import shlex
+import socket
 import subprocess
 import sys
 import time
@@ -27,8 +27,7 @@ from textual.timer import Timer
 from .actions_edit import EditActions
 from .actions_map import MapActions
 from .actions_stack import StackActions
-from .addressing import parse as parse_address
-from .addressing import resolve as resolve_address
+from .addressing import find as find_cell
 from .build import version_string
 from .chrome import (
     FAILURE,
@@ -42,6 +41,8 @@ from .chrome import (
     help_chunks,
     prompt_chunks,
 )
+from .claims import holders as claim_holders
+from .claims import prune as prune_claims
 from .config import (
     Config,
     Migration,
@@ -57,7 +58,7 @@ from .desktop import desktop_available, install_desktop
 from .desktop import plan as desktop_plan
 from .drawers import AskBar, ErrorBar, NoticeBar, PanelBar, PromptBar
 from .editing import MAX_UNDO, Buffer
-from .files import SUFFIX
+from .files import SUFFIX, digest
 from .formats import EXPORT_FORMATS, TEXT_FORMATS
 from .history import CellSteps, Step
 from .keys import (
@@ -69,7 +70,8 @@ from .keys import (
     resolve,
 )
 from .layout import Layout, label
-from .model import MapFileError, MindMap, Node, marks_of
+from .merge import conflicts_word, merge, mind_map_of
+from .model import MapFileError, MindMap, Node, marks_of, write_claim
 from .nav import to_end, to_extreme_sibling, to_home
 from .screens import help_text
 from .text import clean, find_all, one_line, set_tab_width
@@ -200,6 +202,32 @@ def editor_command() -> list[str]:
 #: A file larger than this is not a map, and is not worth reading to find out.
 _NOT_A_MAP_LIMIT = 64 * 1024 * 1024
 
+#: How often `hot_reload` looks at the file: four times a second. A look is a stat unless the
+#: timestamps moved, so a quarter of a second costs four stats and no reading, and a change shows up
+#: about as fast as an eye can miss it.
+HOT_RELOAD_SECONDS = 0.25
+
+#: A full read of the file at least this often, whatever the stat says: some filesystems stamp a
+#: modification time to the second, and two writes inside one second that leave the size alone are
+#: then invisible to both parts of the cheap check.
+HOT_RELOAD_BACKSTOP = 10.0
+
+#: Who this process is, as the file records it: host, pid and the moment it started, so a claim left
+#: by a process that is gone can be told apart from one that is merely on another machine.
+INSTANCE = f"{socket.gethostname()}:{os.getpid()}:{int(time.time())}"
+
+#: How fast the lock over a cell somebody else has open blinks, in seconds on and off.
+LOCK_BLINK = 0.5
+
+#: A second press on a cell somebody else has open is a reader insisting: within this many seconds it
+#: takes the claim over instead of refusing again.
+LOCK_INSIST = 5.0
+
+#: Modes that hold text somebody is in the middle of. A document replaced under one of them would
+#: take the line away with it, so the watch waits. Help is not one of these: it draws its own rows
+#: and holds nothing, and a reader looking at it is exactly a reader who wants the map to keep up.
+HOLDING_MODES = ("search", "write", "marks", "justify", "ask")
+
 
 def _not_a_map(path: Path) -> str | None:
     """What is wrong with this existing file, phrased to follow its name, or None when it is
@@ -306,7 +334,7 @@ def edit_in_editor(path: Path) -> None:
 
 
 class UnknownCell(Exception):
-    """`--id` named a cell the map does not hold.
+    """`--cursor` named a cell the map does not hold.
 
     A program that launches a map wants to know that, so this leaves the process with a
     non-zero code rather than opening the file at the root.
@@ -333,9 +361,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         *,
         demo: bool = False,
         config_path: Path | None = None,
+        cursor: str | None = None,
         migration: Migration | None = None,
-        position: str | None = None,
-        cell_id: str | None = None,
     ) -> None:
         super().__init__()
         self.config_path = Path(config_path) if config_path is not None else default_config_path()
@@ -345,10 +372,30 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         self.theme = "textual-ansi"
         # No file named means a new buffer: spoider never guesses at one. The
         # default location is only *offered* when you first write it out.
-        #: sha1 of the file as this buffer last read or wrote it. Another instance writing in the
-        #: meantime shows up as a mismatch, and a save that would bury that work asks first. A short
-        #: hash on purpose: this compares one file with itself, and no one is forging collisions.
+        #: A short blake2b of the file as this buffer last read or wrote it. Another instance writing
+        #: in the meantime shows up as a mismatch, and a save that would bury that work asks first. A
+        #: short hash on purpose: this compares one file with itself, and no one is forging collisions.
         self._seen: str | None = None
+        #: The watch that follows the file when `hot_reload` is on.
+        self._watcher: Timer | None = None
+        #: (mtime_ns, size) of the file as this buffer last read or wrote it: the cheap screen that
+        #: says whether a read is worth it.
+        self._disk_stamp: tuple[int, int] | None = None
+        #: The document as this buffer last saw the file, packed. The base a merge needs when both
+        #: sides changed, taken when the file is read or written rather than per keystroke.
+        self._base: bytes | None = None
+        self._hashed_at = 0.0
+        self._adopting = False
+        #: (cell, when) of a press refused because another instance has the cell open: a press soon
+        #: after it takes the claim over.
+        self._lock_insisted: tuple[str, float] | None = None
+        #: The cell another instance has open, as the picture last knew it, and whether its lock is
+        #: in the lit half of the blink. The view reads both.
+        self._lock_cells: frozenset[str] = frozenset()
+        self.lock_visible = True
+        #: A value in the past, so the very first tick reads the claims rather than waiting a second
+        #: for the clock to pass a zero that monotonic time left behind at boot.
+        self._claim_read_at = -1.0
         self.path: Path | None = Path(path) if path is not None else None
         self.has_file = self.path is not None and self.path.exists()
         self.load_error: str | None = None
@@ -367,15 +414,16 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             self.mm = MindMap.demo() if demo else MindMap(marks=self.config.marks_default)
         self._remember_disk()
         self.selected: str = self.mm.root.id
-        #: Where `--position` asked the cursor to start; resolved once the screen exists.
-        self.start_position = position
-        #: The cell `--id` named, in the map or on the cut stack. Checked before the
-        #: screen exists, so a wrong id never opens a window.
-        self.start_id = cell_id
-        if cell_id is not None:
-            found, _in_stack = self._find_saved_cursor(cell_id)
-            if found is None:
-                raise UnknownCell(f"{cell_id} is not a cell in this map")
+        #: Where `--cursor` asked the cursor to start: the cell, and which of the two documents
+        #: holds it. An address or an id, resolved here so a name that spells no cell is refused
+        #: before the screen exists rather than quietly opening the map at its root.
+        self.start_at: tuple[str, bool] | None = None
+        if cursor is not None:
+            asked = find_cell(self.mm, cursor)
+            if asked is None:
+                raise UnknownCell(f"{clean(cursor)} is not a cell in this map")
+            node, in_stack = asked
+            self.start_at = (node.id, in_stack)
         #: The properties overlay: off by default, a debugging aid rather than furniture.
         self.show_properties = False
         #: When the caret last moved, on the monotonic clock: the blink is measured from here, so a
@@ -485,6 +533,12 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         # ten looks a second, and each one does nothing unless a cell is open and the caret is due to
         # change: the blink is worked out from the clock rather than kept as a counter
         self._blink_timer = self.set_interval(0.1, self._blink_caret)
+        # always: the setting can be turned on by a config the app reloads while it runs, and a
+        # timer that only exists when the setting was there at the start would never notice
+        self._watcher = self.set_interval(HOT_RELOAD_SECONDS, self._watch_disk)
+        # a map opened while another instance has a cell open wears the lock from the first frame,
+        # rather than from the first tick a hundred milliseconds later
+        self._blink_lock(time.monotonic())
         self.query_one(NoticeBar).on_change = self._place_bars
         self._place_bars()
         # A config is the reader's file: written once when it is missing, then only ever
@@ -551,13 +605,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         """
         found: str | None = None
         in_stack = False
-        if self.start_id is not None:
-            found, in_stack = self._find_saved_cursor(self.start_id)
-        elif self.start_position is not None:
-            address = parse_address(self.start_position)
-            if address is not None:
-                found = resolve_address(self.mm, address)
-                in_stack = address.stack
+        if self.start_at is not None:
+            found, in_stack = self.start_at
         elif self.mm.cursor:
             found, in_stack = self._find_saved_cursor(self.mm.cursor)
         if not found:
@@ -824,8 +873,12 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
 
     @property
     def autosave(self) -> bool:
-        """Editor preference, not document state — written to the config file."""
-        return self.config.autosave
+        """Editor preference, not document state — written to the config file.
+
+        Following the file implies writing back: a buffer that takes the file's changes and keeps
+        its own to itself is the fork that `hot_reload` exists to avoid.
+        """
+        return self.config.autosave or self.config.hot_reload
 
     @property
     def keymap(self) -> dict[str, str]:
@@ -1230,16 +1283,22 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         if self.path is None:  # a new buffer has nowhere to go yet
             return False
         if self._disk_changed():
+            if self.config.hot_reload:
+                # a buffer that follows the file has already taken it in, or takes it in now
+                self._adopt_from_disk()
+                if not self.dirty:
+                    return True
             # the file is not the one this buffer has been editing, so a silent write would bury it.
             # Said every time it is tried: the reader is told on each change they make, not once and
             # then left to wonder why the buffer stays modified.
-            if not quiet:
+            if not quiet and not self.config.hot_reload:
                 self.notify(
                     "autosave failed: the file has been altered by another instance, save it yourself",
                     severity="error",
                     timeout=FAILURE,
                 )
             return False
+        prune_claims(self.mm)  # a dead instance's claim is not a fact worth writing back
         try:
             self.mm.save(self.path)
         except OSError as exc:
@@ -1264,14 +1323,42 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             self._autosave()  # one write per change, after the screen agrees
 
     def _remember_disk(self) -> None:
-        """Remember what the file holds, so a save that would bury another instance is seen."""
+        """Remember what the file holds, so a save that would bury another instance is seen.
+
+        Three things are kept, and each answers a different question: the hash says whether the
+        file is still the one this buffer is editing, the stamp says whether reading it again is
+        worth the disk, and the packed document is the base a later merge needs.
+        """
         self._seen = None
+        self._disk_stamp = None
+        self._base = self._pack()
         if self.path is None:
             return
         try:
-            self._seen = hashlib.sha1(self.path.read_bytes()).hexdigest()
+            self._seen = digest(self.path.read_bytes())
+            self._disk_stamp = self._file_stamp()
         except OSError:  # no file, or one that cannot be read: nothing to compare against
             self._seen = None
+            self._disk_stamp = None
+
+    def _file_stamp(self) -> tuple[int, int] | None:
+        """When the file was last written, and how big it is: the cheap half of the watch."""
+        if self.path is None:
+            return None
+        try:
+            info = self.path.stat()
+        except OSError:
+            return None
+        return (info.st_mtime_ns, info.st_size)
+
+    def _base_document(self) -> MindMap | None:
+        """The document this buffer last saw on disk, or None when it never saw one."""
+        if self._base is None:
+            return None
+        try:
+            return MindMap.from_dict(json.loads(zlib.decompress(self._base)), marks=self.mm.marks)
+        except (MapFileError, ValueError, zlib.error):  # a step that cannot be read is no base
+            return None
 
     def _disk_changed(self) -> bool:
         """Whether the file under this buffer is not the one it last read or wrote.
@@ -1282,12 +1369,237 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         if self.path is None or self._seen is None:
             return False
         try:
-            return hashlib.sha1(self.path.read_bytes()).hexdigest() != self._seen
+            return digest(self.path.read_bytes()) != self._seen
         except OSError:
             return True
 
-    def _write(self, path: Path) -> bool:
-        """Write the map, refusing to bury a file that is not one."""
+    # -- following the file ---------------------------------------------
+
+    def _watch_disk(self) -> None:
+        """One look at the file, for a buffer that follows it.
+
+        Nothing is adopted while a reader is in the middle of something: a document replaced under
+        an open prompt, or under a cell being typed into, would take the text away from the caret
+        that is in it. The look resumes on the next tick, so the change arrives when they are out.
+        """
+        if not self.config.hot_reload or self.path is None or self._adopting:
+            return
+        if self._mode in HOLDING_MODES or self.editing or not self.is_mounted:
+            return
+        stamp = self._file_stamp()
+        now = time.monotonic()
+        if stamp is not None and stamp == self._disk_stamp:
+            if now - self._hashed_at < HOT_RELOAD_BACKSTOP:
+                return
+        self._hashed_at = now
+        if not self._disk_changed():
+            self._disk_stamp = stamp
+            return
+        self._adopt_from_disk()
+
+    # -- a cell open for typing -----------------------------------------
+
+    def _claim_cell(self, node_id: str) -> None:
+        """Say in the file which cell this instance has open.
+
+        Advisory by design: it is written when a cell opens and taken out when it closes, so another
+        instance can see the cell is somebody's and stay out of it, and a text editor opening the map
+        can see the same field. Writing it costs one save at each end of a visit, not one a keystroke.
+        """
+        if not self.config.hot_reload or self.path is None or not self.has_file:
+            # a buffer with no file of its own has nothing to share, and a map nobody is following
+            # does not need two extra writes for a claim no one will read
+            return
+        self.mm.editing[INSTANCE] = {"cell": node_id, "at": int(time.time())}
+        written = write_claim(self.path, INSTANCE, self.mm.editing[INSTANCE])
+        if written is not None:
+            self._own_write(written)
+
+    def _release_cell(self) -> None:
+        """Take this instance's claim out of the file, leaving every other instance's where it is."""
+        if INSTANCE not in self.mm.editing:
+            return
+        del self.mm.editing[INSTANCE]
+        if self.path is not None:
+            written = write_claim(self.path, INSTANCE, None)
+            if written is not None:
+                self._own_write(written)
+
+    def _own_write(self, written: dict) -> None:
+        """A claim write is this instance's own line, unless the file says more than the buffer does.
+
+        The claim is written by rewriting the file, so the write can carry a change another instance
+        made in the moment between its read and its write. When the file says exactly what this
+        buffer says apart from the claims, it is this instance's own doing, and remembering it keeps
+        the watch from reading it as somebody's edit and adopting a document it already had, which
+        was taking the undo history with it every time a cell was opened. When it says more, nothing
+        is remembered, so the watch follows the file in its own time.
+        """
+        ours = self.mm.to_dict()
+        if {key: value for key, value in written.items() if key != "editing"} == {
+            key: value for key, value in ours.items() if key != "editing"
+        }:
+            self._remember_disk()
+
+    def _claim_holders(self) -> dict[str, str]:
+        """Cell -> instance, for every cell another live instance has open."""
+        return claim_holders(self.mm, mine=INSTANCE)
+
+    def _claim_holder(self) -> tuple[str, str] | None:
+        """(cell, who) for one cell another instance has open, or None when none is."""
+        held = self._claim_holders()
+        if not held:
+            return None
+        cell = next(iter(held))
+        return (cell, held[cell])
+
+    def _may_open(self, node_id: str) -> bool:
+        """Whether this instance may take the cell, when another one has it open.
+
+        The first press is refused and says whose the cell is. A press again within `LOCK_INSIST`
+        takes the claim over, because a claim that cannot be taken is a cell nobody can edit after a
+        crash on another machine.
+        """
+        held = self._claim_holders()
+        if node_id not in held:
+            self._lock_insisted = None
+            return True
+        now = time.monotonic()
+        if (
+            self._lock_insisted is not None
+            and self._lock_insisted[0] == node_id
+            and now - self._lock_insisted[1] <= LOCK_INSIST
+        ):
+            self._lock_insisted = None
+            return True
+        self._lock_insisted = (node_id, now)
+        who = held[node_id].partition(":")[0] or "another instance"
+        self.notify(f"open in {who}; press again to take it", severity="warning", timeout=NOTE)
+        return False
+
+    def _adopt_from_disk(self) -> bool:
+        """Take the file's version, merging the buffer into it when both sides wrote.
+
+        A clean buffer adopts the file. A buffer with work in it merges: the cells only the file
+        changed come from the file, the cells only this buffer changed stay, and a cell both sides
+        touched keeps what the reader has in front of them and is named in the notice. The result
+        goes back to the file, because a buffer that follows the file and keeps its own changes to
+        itself is the fork this setting exists to prevent.
+        """
+        if self.path is None or self._adopting:
+            return False
+        self._adopting = True
+        try:
+            try:
+                theirs = MindMap.load(self.path, marks=self.config.marks_default)
+            except MapFileError:
+                # a writer caught mid-write, or a path that stopped being a map: say nothing and
+                # look again on the next tick, since a red line every second is worse than a wait
+                return False
+            was = self.mm
+            ours_changed = self.dirty
+            base = self._base_document() if ours_changed else None
+            conflicts: tuple[str, ...] = ()
+            taken = 0
+            if not ours_changed or base is None:
+                merged = theirs
+            else:
+                result = merge(base, was, theirs)
+                merged = mind_map_of(result.document)
+                conflicts = result.conflicts
+                taken = len(result.taken)
+            merged_document = merged.to_dict()
+            theirs_document = theirs.to_dict()
+            same_on_screen = merged_document == was.to_dict()
+            if same_on_screen and merged_document == theirs_document:
+                # the file said exactly what the buffer already had: nothing to redraw, nothing to
+                # say, and the hash remembers it so the next look is cheap
+                self._remember_disk()
+                return False
+            # one step back, and no older one: the buffer as it stood before the file was followed
+            step = Step(self._pack(), ())
+            self.mm = merged
+            self._undo = [step]
+            self._redo.clear()
+            self._filed.clear()
+            if not same_on_screen:
+                self._keep_cursor(was)
+            if self.stack_open:
+                self._stay_in_the_stack(was)
+            self.mm.cursor = self.selected
+            # the buffer is in step with the file only when the merge is what the file holds; when
+            # ours won anywhere, the merged document is the one that has to go back
+            self.dirty = merged_document != theirs_document
+            self.revision += 1
+            self._remember_disk()
+            self._set_terminal_title()
+            self._refresh_chrome()
+            self.view.refresh_map()
+            name = clean(self.path.name)
+            if not self.dirty:
+                self.notify(f"reloaded {name} from disk", timeout=NOTE)
+                return True
+            if conflicts:
+                self.notify(
+                    f"{conflicts_word(len(conflicts))} changed on both sides, kept yours; "
+                    f"the rest came from {name}",
+                    severity="warning",
+                    timeout=FAILURE,
+                )
+            elif taken:
+                self.notify(f"merged {taken} cells from {name}", timeout=NOTE)
+            else:
+                self.notify(f"merged your changes into {name}", timeout=NOTE)
+            self._write(self.path, quiet=True)
+            return True
+        finally:
+            self._adopting = False
+
+    def _stay_in_the_stack(self, was: MindMap) -> None:
+        """A reload does not take the reader out of the panel.
+
+        The panel is a place they went on purpose and are still reading, so the reload leaves them
+        there: the cursor keeps its cell when that survived, takes the cell that now stands where it
+        stood when it did not, and the panel closes only when the stack itself is empty and there is
+        nothing left to show.
+        """
+        entries = self._stack_entries()
+        if not entries:
+            self._stack_open = False
+            self.selected = self.mm.root.id
+            return
+        shown = [node.id for entry in entries for node in entry.walk()]
+        if self.selected in shown:
+            return
+        before = [node.id for entry in was.cut_stack for node in entry.walk()]
+        index = before.index(self.selected) if self.selected in before else 0
+        self.selected = shown[min(index, len(shown) - 1)]
+
+    def _keep_cursor(self, was: MindMap) -> None:
+        """The cursor stays on its cell, or climbs to the nearest ancestor that survived.
+
+        A cell the other side deleted takes its id with it, so the chain the cursor came down is
+        the only thing that can place it: the deepest ancestor still in the document wins.
+        """
+        here = self.selected
+
+        def present(node_id: str) -> bool:
+            return self.mm.find(node_id) is not None or any(
+                node.id == node_id for entry in self.mm.cut_stack for node in entry.walk()
+            )
+
+        for node in reversed(was.path(here)):
+            if present(node.id):
+                self.selected = node.id
+                return
+        self.selected = self.mm.root.id
+
+    def _write(self, path: Path, *, quiet: bool = False) -> bool:
+        """Write the map, refusing to bury a file that is not one.
+
+        `quiet` is for a write the reader did not ask for, which is the write-back after a merge:
+        the notice for that already says what happened to their buffer.
+        """
         if path.exists() and path.is_file():
             reason = _not_a_map(path)
             if reason is not None:
@@ -1299,6 +1611,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
                 return False
         # the file remembers where the cursor was, so opening it returns there
         self.mm.cursor = self.selected
+        prune_claims(self.mm)  # a dead instance's claim is not a fact worth writing back
         try:
             self.mm.save(path)
         except (OSError, ValueError) as exc:
@@ -1316,7 +1629,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             # the overlay is painted by the map, not by the chrome, and a save changes three of its
             # lines: the state, the size and the moment the file was written
             self.view.refresh_map()
-        self.notify(f"wrote {self.mm.count()} nodes to {clean(path.name)}", timeout=NOTE)
+        if not quiet:
+            self.notify(f"wrote {self.mm.count()} nodes to {clean(path.name)}", timeout=NOTE)
         return True
 
     def _ask_where_to_write(self, *, then_quit: bool = False) -> None:
@@ -1503,16 +1817,55 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
     def on_unmount(self) -> None:
         if self._blink_timer is not None:
             self._blink_timer.stop()
+        if self._watcher is not None:
+            self._watcher.stop()
+
+    def _blink_lock(self, now: float) -> None:
+        """Keep the claim read for the picture, and blink the lock it wears.
+
+        The claim is looked at once a second rather than every tick, because reading it asks whether
+        the other instance is still alive, and the lock blinks at `LOCK_BLINK` from the clock rather
+        than from a counter.
+        """
+        if not self.is_mounted:
+            return
+        if now - self._claim_read_at >= 1.0:
+            self._claim_read_at = now
+            was = self._lock_cells
+            self._lock_cells = frozenset(self._claim_holders())
+            if self._lock_cells != was:
+                try:
+                    self.view.refresh_map()
+                except NoMatches:
+                    return
+        want = bool(self._lock_cells) and int(now / LOCK_BLINK) % 2 == 0
+        if want != self.lock_visible:
+            self.lock_visible = want
+            try:
+                self.view.refresh_lock()
+            except NoMatches:
+                return
+
+    @property
+    def locked_cells(self) -> frozenset[str]:
+        """The cells other instances have open, which wear the lock while they do."""
+        return self._lock_cells
 
     def _blink_caret(self) -> None:
-        """The timer's tick: turn the caret over if the half it is in has changed."""
+        """The timer's tick: turn the caret over if the half it is in has changed.
+
+        The lock is looked at first and without a cell of our own: it says what another instance is
+        doing, which is exactly the state in which this one is not editing anything.
+        """
+        now = time.monotonic()
+        self._blink_lock(now)
         if not self.editing or not self.is_mounted:
             return
         try:
             view = self.view
         except NoMatches:
             return  # the screen is coming down under the timer
-        want = self._caret_should_show(time.monotonic())
+        want = self._caret_should_show(now)
         if want != view.caret_visible:
             view.caret_visible = want
             view.refresh_caret()
@@ -1741,6 +2094,10 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             self._ask_where_to_write()
             return
         if self._disk_changed():
+            if self.config.hot_reload:
+                # following the file leaves nothing to ask: merge with it, then write
+                self._adopt_from_disk()
+                return
             self._ask_stale()
             return
         self._write(self.path)
@@ -1751,6 +2108,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
 
     async def action_quit(self) -> None:
         """^X — nano's Exit: never throw away a modified buffer silently."""
+        # a claim left behind would keep the cell out of reach for whoever opens the map next
+        self._release_cell()
         if self.autosave and self.path is not None:
             if self.dirty and not self._autosave(quiet=True):
                 # autosave could not write, so the reader is asked rather than held here: the
@@ -1824,20 +2183,75 @@ def main(argv: list[str] | None = None) -> None:
 
     opening = parser.add_argument_group("opening a map at a cell")
     opening.add_argument(
-        "-p",
-        "--position",
+        "--cursor",
         default=None,
-        metavar="ADDRESS",
+        metavar="ADDRESS|ID",
         help="open the map with the cursor on this cell: 0 is the root, 9 the ninth child, "
-        "7.4.9 a path down, s2 or s2.1 a cell on the cut stack; anything else starts at the root",
+        "7.4.9 a path down, s2 or s2.1 a cell on the cut stack, or the id of a cell; a name "
+        "that spells no cell exits 2",
     )
-    opening.add_argument(
-        "--id",
-        dest="cell_id",
+
+    reading = parser.add_argument_group("reading a map without opening it")
+    reading.add_argument(
+        "--print",
+        dest="print_cell",
+        default=None,
+        metavar="ADDRESS|ID",
+        help="print one cell as JSON and exit: its id, mark, text, parent, path and children",
+    )
+
+    editing = parser.add_argument_group("editing a map without opening it")
+    editing.add_argument(
+        "--add-child-to",
+        dest="add_child_to",
+        default=None,
+        metavar="ADDRESS|ID",
+        help="add a cell under this one as its last child, print its id and exit",
+    )
+    editing.add_argument(
+        "--add-to-cut-stack",
+        dest="add_stack",
+        action="store_true",
+        help="add a cell on top of the cut stack, print its id and exit",
+    )
+    editing.add_argument(
+        "--edit",
+        dest="edit_cell",
+        default=None,
+        metavar="ADDRESS|ID",
+        help="change a cell where it is, print its id and exit",
+    )
+    editing.add_argument(
+        "--set-id",
+        dest="set_id",
         default=None,
         metavar="ID",
-        help="open the map with the cursor on the cell with this id; a cut's id opens the cut "
-        "stack",
+        help="the id a new cell wears; one is made when this is left out",
+    )
+    editing.add_argument(
+        "--text",
+        default=None,
+        metavar="TEXT",
+        help="what the cell says; an empty value clears it, leaving it out keeps what is there",
+    )
+    editing.add_argument(
+        "--mark",
+        default=None,
+        metavar="MARK",
+        help="the mark the cell wears; an empty value clears it",
+    )
+    editing.add_argument(
+        "--collapsed",
+        default=None,
+        metavar="true|false",
+        help="whether the cell is folded: true or 1, false or 0; false when left out",
+    )
+    editing.add_argument(
+        "--justify",
+        default=None,
+        metavar="WIDTH",
+        help="reflow the cell's text to this width, 10 to 400, adding or removing line breaks "
+        "the way ^J does; the map's own width is left alone",
     )
 
     exporting = parser.add_argument_group("exporting a map")
@@ -1892,12 +2306,37 @@ def main(argv: list[str] | None = None) -> None:
         help="register .spoider files with the desktop, then exit",
     )
     args = parser.parse_args(argv)
-    if args.position is not None and not args.position.strip():
-        parser.error("-p/--position needs an address: 0 for the root, 7.4.9 for a path")
-    if args.cell_id is not None and not args.cell_id.strip():
-        parser.error("--id needs a cell id")
-    if args.position is not None and args.cell_id is not None:
-        parser.error("choose --position or --id, not both")
+    if args.cursor is not None and not args.cursor.strip():
+        parser.error("--cursor needs a cell: 0 for the root, 7.4.9 for a path, or an id")
+    verbs = [args.add_child_to is not None, args.add_stack, args.edit_cell is not None]
+    editing_asked = any(verbs)
+    if sum(verbs) > 1:
+        parser.error("one of --add-child-to, --add-to-cut-stack or --edit at a time")
+    knobs = (
+        ("--set-id", args.set_id),
+        ("--text", args.text),
+        ("--mark", args.mark),
+        ("--collapsed", args.collapsed),
+        ("--justify", args.justify),
+    )
+    named = [name for name, value in knobs if value is not None]
+    if named and not editing_asked:
+        verb = "belongs" if len(named) == 1 else "belong"
+        parser.error(
+            f"{', '.join(named)} {verb} to an edit: "
+            "name --add-child-to, --add-to-cut-stack or --edit"
+        )
+    if args.set_id is not None and args.edit_cell is not None:
+        parser.error("--set-id names a new cell; it goes with --add-child-to or --add-to-cut-stack")
+    if editing_asked and args.print_cell is not None:
+        parser.error("choose --print or an edit, not both")
+    if (editing_asked or args.print_cell is not None) and args.export:
+        parser.error("choose --print or an edit, or --export, not both")
+    if editing_asked or args.print_cell is not None:
+        if args.demo:
+            parser.error("--print and the edits work on a map file: no --demo")
+        if args.cursor is not None:
+            parser.error("--cursor opens the map; it does not go with --print or an edit")
     if args.output is not None and not args.export:
         parser.error("-o names where a map is written; use it with --export svg")
     if args.export and args.output is None and args.export not in TEXT_FORMATS:
@@ -1908,6 +2347,74 @@ def main(argv: list[str] | None = None) -> None:
         print("\n".join(desktop_plan()[0]))
         raise SystemExit(install_desktop())
     path = Path(args.path).expanduser() if args.path else None
+    if args.print_cell is not None or editing_asked:
+        from .commands import (
+            CommandError,
+            add_child,
+            add_to_cut_stack,
+            describe,
+            edit,
+        )
+
+        if path is None:
+            parser.error("--print and the edits need a map to read")
+        try:
+            before = digest(path.read_bytes())
+            document = MindMap.load(path)
+        except MapFileError as exc:
+            print(f"spoider: {exc}", file=sys.stderr)
+            raise SystemExit(2) from None
+        except OSError as exc:
+            print(f"spoider: cannot read {path}: {exc.strerror or exc}", file=sys.stderr)
+            raise SystemExit(2) from None
+        try:
+            if args.print_cell is not None:
+                print(json.dumps(describe(document, args.print_cell), ensure_ascii=False, indent=2))
+                raise SystemExit(0)
+            if args.add_child_to is not None:
+                made = add_child(
+                    document,
+                    args.add_child_to,
+                    set_id=args.set_id,
+                    text=args.text,
+                    mark=args.mark,
+                    collapsed=args.collapsed,
+                    justify=args.justify,
+                )
+            elif args.add_stack:
+                made = add_to_cut_stack(
+                    document,
+                    set_id=args.set_id,
+                    text=args.text,
+                    mark=args.mark,
+                    collapsed=args.collapsed,
+                    justify=args.justify,
+                )
+            else:
+                assert args.edit_cell is not None  # one of the three verbs was named
+                made = edit(
+                    document,
+                    args.edit_cell,
+                    text=args.text,
+                    mark=args.mark,
+                    collapsed=args.collapsed,
+                    justify=args.justify,
+                )
+            if digest(path.read_bytes()) != before:
+                # another script, or the editor, wrote between the read and this line: its work is
+                # newer than the change this verb would make, so nothing is written
+                raise CommandError(
+                    "the map changed while this was being written: nothing was saved"
+                )
+            document.save(path)
+        except CommandError as exc:
+            print(f"spoider: {exc}", file=sys.stderr)
+            raise SystemExit(2) from None
+        except OSError as exc:
+            print(f"spoider: cannot write {path}: {exc.strerror or exc}", file=sys.stderr)
+            raise SystemExit(2) from None
+        print(made.id)
+        raise SystemExit(0)
     if args.export:
         from .formats import ExportError
 
@@ -1968,7 +2475,7 @@ def main(argv: list[str] | None = None) -> None:
         print(f"spoider: {migration.said()}: {default_config_path()}")
     try:
         app = SpoiderApp(
-            path, demo=args.demo, position=args.position, cell_id=args.cell_id, migration=migration
+            path, demo=args.demo, cursor=args.cursor, migration=migration
         )
     except UnknownCell as exc:
         # a program that launched this map asked for a cell that is not there; say so

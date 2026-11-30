@@ -218,6 +218,47 @@ def _places(mm: MindMap) -> tuple[dict[str, tuple[str | None, int, tuple, tuple[
     return found, tuple(entry.id for entry in mm.cut_stack)
 
 
+def write_claim(
+    path: Path, instance: str, claim: dict[str, object] | None
+) -> dict | None:
+    """Put one instance's claim in a map file, or take it out, without touching the rest.
+
+    Only this instance's key moves: another instance's claim is somebody else's line, and opening a
+    cell here must not release the cell they have open there.
+
+    Freshness beats completeness here. The document on disk may be newer than this buffer's idea of
+    it, and a claim is only a note about who is typing where, so the file is read, the note is put in
+    or taken out, and everything else is written back as it was found. Writing the buffer's whole
+    document instead would answer "who has this cell" by burying whatever the other side wrote while
+    this one was typing.
+
+    Returns the document as it was written, so the caller can see whether the write carried anything
+    besides its own line, or None when there was nothing to write: a file that cannot be read, or is
+    not a map, is left alone.
+    """
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("root"), dict):
+        return None
+    claims = data.get("editing")
+    if not isinstance(claims, dict):
+        claims = {}
+    claims.pop(instance, None)
+    if claim is not None:
+        claims[instance] = claim
+    if claims:
+        data["editing"] = claims
+    else:
+        data.pop("editing", None)
+    try:
+        write_atomic(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    except OSError:
+        return None
+    return data
+
+
 class MindMap:
     """The whole document. Mutations are by node id so the UI can stay stateless."""
 
@@ -252,6 +293,11 @@ class MindMap:
         #: name a cell in the map or one waiting on the cut stack. Document state,
         #: because opening a file should put you back where you left it.
         self.cursor: str | None = None
+        #: Who has which cell open for typing: instance -> `{"cell": id, "at": unix time}`. Keyed by
+        #: instance, so two instances can hold different cells at once and releasing one is taking out
+        #: its own key rather than replacing the record. Document state, since the file is all two
+        #: instances share; a text editor opening the map sees the same keys.
+        self.editing: dict[str, dict[str, object]] = {}
         # Presentation that belongs to the document: a map with 40 cells wants a
         # different amount of air than one with 4, and it should look the same
         # wherever it is opened.
@@ -334,6 +380,12 @@ class MindMap:
         return len(self._by_id)
 
     # -- mutation -------------------------------------------------------
+
+    def insert(self, parent: Node, node: Node) -> None:
+        """Put a cell under `parent` as its last child, and keep the index honest."""
+        parent.children.append(node)
+        parent.collapsed = False
+        self._reindex()
 
     def add_child(self, parent_id: str, text: str = "") -> Node:
         parent = self.find(parent_id) or self.root
@@ -542,6 +594,7 @@ class MindMap:
             # the cursor is a property of the map, so it sits with them rather than
             # trailing both trees at the end of the file
             "cursor": self.cursor or "",
+            **({"editing": self.editing} if self.editing else {}),
             "root": self.root.to_dict(),
             "cut": [node.to_dict() for node in self.cut_stack],
         }
@@ -586,6 +639,18 @@ class MindMap:
         )
         cursor = data.get("cursor")
         mm.cursor = clean(cursor) if isinstance(cursor, str) and cursor else None
+        claims = data.get("editing")
+        if isinstance(claims, dict):
+            for instance, claim in claims.items():
+                if (
+                    isinstance(instance, str)
+                    and isinstance(claim, dict)
+                    and isinstance(claim.get("cell"), str)
+                ):
+                    mm.editing[instance] = {
+                        "cell": claim["cell"],
+                        "at": claim.get("at") if isinstance(claim.get("at"), int) else 0,
+                    }
         return mm
 
     def save(self, path: Path) -> None:

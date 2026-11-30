@@ -184,7 +184,12 @@ could not.
 | `layout.py` | places every visible node on a character grid |
 | `render.py` | grid → styled cells (boxes, connectors, the two colourings) → `rich.Text` |
 | `nav.py` | selection movement rules |
-| `addressing.py` | reading `-p/--position`: a path of 1-based children, `s` for the stack |
+| `addressing.py` | naming a cell: an address of 1-based children (`7.4.9`, `s2.1` for the
+  stack) or an id, in either document |
+| `commands.py` | `--print` and the three edits: one cell, named either way, changed through
+  the model |
+| `claims.py` | who has which cell open: `host:pid:started`, liveness on this machine, and the
+  sweep that keeps a dead claim out of the next save |
 | `properties.py` | the `,` info overlay: the file's own values, the cursor's address and id |
 | `widgets.py` | `MindMapView`: camera, hit-testing, the stack column, clicks |
 | `editing.py` | `Buffer`: the text inside a cell or a prompt, its caret, its selection,
@@ -392,6 +397,83 @@ justified to (`justify`). Anything about how the *editor* behaves goes in the rc
 through `parse(text, known)`: a name that is not a setting and not a binding id, or a
 value that is not a chord (`is_chord`), is a leftover and is dropped, so a stale line
 cannot silently rebind a key and cannot be written back.
+
+## Two buffers, one file
+
+A claim is written by rewriting the whole file, so the write has to tell the reader what it wrote:
+`write_claim` returns the document, and `_own_write` remembers it only when the file says exactly what
+the buffer says apart from `editing`. Remembering it unconditionally is what made opening a cell look
+like somebody else's edit, and the watch then adopted a document it already had, dropping the undo
+history each time a cell was opened; not remembering it at all loses a change another instance slipped
+in between the claim's read and its write, so the comparison is the whole point.
+
+`hot_reload = true` makes a buffer follow its file: another instance, or vim, or a script writes it,
+and the screen takes the change without a question. It implies autosave, because a buffer that takes
+the file's changes and keeps its own to itself is the fork the setting exists to avoid.
+
+The look costs a stat: `(mtime_ns, size)` against `_disk_stamp` four times a second
+(`HOT_RELOAD_SECONDS`), a read only when that moves, and the blake2b digest decides. A full read happens anyway every `HOT_RELOAD_BACKSTOP` seconds, because
+some filesystems stamp a modification time to the second and two writes inside one second that keep
+the size are invisible to the cheap half. A stat can never prove sameness, which is why it never
+decides.
+
+A clean buffer adopts the file. A buffer with work in it merges (`spoider.merge`), cell by cell over
+ids: the file where only it changed a cell, ours where only we did, ours where both did with the
+conflict named in the notice. Then the merged document goes back to the file, so the two agree
+afterwards; `self.dirty` is set from comparing the merge with the file, never from the merge alone.
+
+    cell in base   ours      theirs     answer
+    -------------  --------  ---------  ----------------------------------
+    changed        same      changed    theirs
+    changed        changed   same       ours
+    changed        changed   changed    conflict: ours kept, and said
+    absent         added     absent     ours
+    absent         absent    added      theirs
+    absent         added     added      both, ids are random
+    present        gone      changed    conflict: ours, the deletion, stands
+    present        changed   gone       conflict: ours, the cell, stands
+
+A reload is one undo step, the buffer as it stood before it and no older one, so `^Z` puts your
+version back once. Nothing is adopted while a cell is being typed into or a drawer is open:
+`_watch_disk` returns and the next tick tries again, because replacing the document under a caret
+takes the text away from it.
+
+With `hot_reload` on, `_ask_stale` never appears: `action_save` and `_autosave` call
+`_adopt_from_disk` instead of asking whether to overwrite. Same mechanism, different trigger.
+
+The cost worth knowing: a writer that saves constantly, another instance with autosave or a script in
+a loop, turns every tick into a merge, a write and a repaint. A second is invisible to a human
+typing; it is a slideshow for a chatty producer.
+
+A cell open for typing is a claim in the file: `"editing"` maps an instance to `{"cell", "at"}`, so
+two instances can have different cells open at once and releasing one is taking out its own key.
+`write_claim` moves only this instance's key, when the cell opens and when it closes, and writes the
+file *as it stands* (read, set the key, write back), never from the buffer's document: the file may be
+newer, and a claim must not answer "who has this cell" by burying what the other side wrote. A single
+shared claim was the first shape, and it made one instance's visit release another's lock.
+
+It is advisory, and three things follow. Another instance's claim keeps this one out of the cell with
+one line naming the host, and a second press within `LOCK_INSIST` (five seconds) takes it over,
+because a claim that cannot be taken is a cell nobody can edit after a crash on another machine. A
+claim from a pid that is gone, on this host, is ignored outright (`_claim_dead`). And the claim is
+written only when `hot_reload` is on: with no follower there is nobody to read it, and two writes a
+visit are not worth nothing. `merge` merges `editing` key by key (`_merge_claims`), never as one
+value, and keeps a claim the file has not seen yet.
+
+The claim is drawn, not just recorded: the cell wears `LOCK` (🔒) where its mark would stand, in the
+link colour, blinking at `LOCK_BLINK` (half a second). The layout reserves the columns whether the
+lock is lit or not (`Gaps.taken`, threaded through `mark_cells`, `box_width` and `compute`), because a
+box that widened and narrowed twice a second would reflow the map as it blinked. A cell whose mark is
+an emoji already has the room; one whose mark is a letter grows a column. The blink is worked out from
+the clock in the same tick as the caret, and it runs whether or not this instance is typing, since a
+lock is exactly the state of a buffer with nothing open in it.
+
+The panel draws the same claims: `compute_stack` takes `taken` the way `compute` does, `stack_layout`
+keys its memo on the set, and `_with_stack` passes it into the panel's own picture, so an entry
+somebody else is editing wears the lock where the map's cells do. And a reload leaves the reader where
+they were: an adoption does not touch `stack_open`, `_stay_in_the_stack` keeps the cursor on its entry
+and moves it to the cell now standing where it stood when that entry went, and the panel closes only
+when the stack itself is empty and there is nothing left to show.
 
 ## Maps are `.spoider` files
 
@@ -881,6 +963,36 @@ inside the shared character grid (about 2 ms, and it has to re-merge the connect
 the box's walls). Both pay off only on the very large maps, which are the rare ones, and both
 live where the last two drawing bugs lived.
 
+## Working on a map from a script
+
+`--cursor`, `--print`, `--add-child-to`, `--add-to-cut-stack` and `--edit` all name a cell the same
+two ways: an address (`0`, `7.4.9`, `s2.1`) or an id. `addressing.find` decides, address first,
+because ids are twelve hex characters, so anything that parses and resolves is an address and an
+address that names nothing falls through to the id lookup. A cell on the cut stack is found by
+walking the stack: `MindMap.find` indexes the tree only, so an id sitting on the stack is invisible
+to it.
+
+The three edits load through `MindMap`, change it, and `save` it, which is what keeps `spacing`,
+`layout`, `colours`, `marks`, `justify`, `cursor` and other instances' claims intact. That is the
+reason these verbs exist instead of a file format for writers: a program that rewrites the JSON by
+hand silently resets everything it does not know about. A name that spells no cell exits 2 with a
+sentence rather than opening at the root, and so does an id that is already taken, because a quiet
+repair would tell a caller a lie it cannot see.
+
+`--edit` refuses a cell the file says another instance has open, and says so; `--add-child-to` does
+not, because a new child changes the parent's list of children, which merges without a conflict,
+while a change to the cell's own text is reverted by the other instance's next save. The lock is read
+from the file and nothing else, so a claim left by an instance that died is still a claim here; that
+is why the app sweeps dead claims out of the document before it saves, and why `claims.py` is the one
+authority on what "dead" means (`host:pid:started`, and `os.kill(pid, 0)` on this machine only).
+
+`--justify` is a reflow of the cell's text, not a setting of the document: `editing.reflow` fills it
+to the width the way `^J` does, adding and removing line breaks, and the map's own `justify` field is
+left exactly as it was. The width is the editor's range, 10 to 400, and a number outside it is
+refused rather than clamped, since nobody typed it at a prompt. A verb also refuses to write when the
+file changed between its read and its save: `files.digest` of the bytes it read is compared just
+before the save, and two scripts on one map therefore take turns instead of burying each other.
+
 ## Navigating the map from a script
 
 Driving spoider from a key sequence is how the tour video and its checks are built, and
@@ -1039,6 +1151,6 @@ file the reader moves or replaces. `--install-desktop` still registers when aske
 - A prompt holds 512 characters, so a path longer than that cannot be typed or pasted into
   one.
 - Autosave is off by default and there is no backup file.
-- No file locking, but no silent burying either: `_seen` holds the sha1 of the file as the buffer
+- No file locking, but no silent burying either: `_seen` holds a 16-byte blake2b of the file as the buffer
   last read or wrote it, so a ^S over a file another instance wrote asks before overwriting, and an
   autosave over one refuses and says so. Two editors can still take turns; the second one is told.

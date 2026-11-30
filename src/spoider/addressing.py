@@ -1,4 +1,4 @@
-"""Reading `--position`: which cell the cursor starts on.
+"""Naming a cell: which one the cursor starts on, prints, or edits.
 
 An address is a path of 1-based child numbers, `0` for the root itself: `9` is the ninth
 child of the root, `7.4.9` the ninth child of the fourth grandchild of the seventh child.
@@ -75,8 +75,41 @@ def _path_in(root: Node, target: str) -> list[int] | None:
     return None
 
 
+def cell(mm: MindMap, node_id: str) -> tuple[Node, bool] | None:
+    """The cell with this id, and whether it is on the cut stack.
+
+    The map's own index only walks the tree, so a cell somebody cut is found by walking the
+    stack: it is a cell of this document all the same, and `--cursor`, `--print` and the edits
+    all have to be able to name it.
+    """
+    node = mm.find(node_id)
+    if node is not None:
+        return node, False
+    for entry in mm.cut_stack:
+        for node in entry.walk():
+            if node.id == node_id:
+                return node, True
+    return None
+
+
+def find(mm: MindMap, where: str) -> tuple[Node, bool] | None:
+    """The cell `where` names, address first and id second, or None when it names nothing.
+
+    An address is tried first because it cannot be mistaken for an id: ids are twelve hex
+    characters, so anything that parses and resolves to a cell is an address, and everything
+    else is looked up as an id. An address that parses but names no cell falls through to the
+    id lookup, which is what makes a twelve-digit id safe.
+    """
+    address = parse(where)
+    if address is not None:
+        node_id = resolve(mm, address)
+        if node_id is not None:
+            return cell(mm, node_id)
+    return cell(mm, where.strip())
+
+
 def address_of(mm: MindMap, node_id: str) -> str:
-    """The address `--position` would use for this cell, `s` prefixed on the cut stack.
+    """The address a person would type for this cell, `s` prefixed on the cut stack.
 
     The inverse of `parse`/`resolve`, so the properties overlay can say 7.4.9 where the
     cursor is, and the same text can be typed back into `-p`.

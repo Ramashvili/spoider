@@ -86,6 +86,34 @@ async def test_a_parked_cell_this_document_does_not_hold_still_lands_home(tmp_pa
         assert app.selected == app.mm.root.id, "the root is the one cell a map always draws"
 
 
+async def test_a_cell_made_and_left_behind_keeps_the_undo_history(tmp_path: Path):
+    """With hot reload on, a claim written at each cell open used to read as somebody's edit."""
+    mm, path = a_map(tmp_path)
+    app = SpoiderApp(path, demo=False, config_path=tmp_path / "h.conf")
+    app.config = app.config.__class__(**{**app.config.__dict__, "hot_reload": True})
+    async with app.run_test(size=(110, 26)) as pilot:
+        await pilot.pause()
+        app.select(mm.root.children[0].id)
+
+        await pilot.press("enter")       # a new cell, opened for typing: a claim goes to the file
+        await pilot.press("a")
+        await pilot.press("enter")
+        await pilot.pause()
+        await pilot.press("e")           # open an existing cell: another claim
+        await pilot.pause()
+        await pilot.press("b")
+        await pilot.press("enter")
+        await pilot.pause()
+        steps = len(app._undo)
+
+        for _ in range(3):
+            app._watch_disk()
+            await pilot.pause()
+
+        assert len(app._undo) == steps, "our own claims are not somebody else's edit"
+        assert steps >= 2, "each edit is a step"
+
+
 MAP_KEYS = ("p", "ctrl+k", "ctrl+u", "ctrl+z", "ctrl+r", "tab", "enter", "down", "up", "escape", "x")
 PANEL_KEYS = ("p", "ctrl+k", "ctrl+u", "ctrl+z", "ctrl+r", "tab", "enter", "down", "up", "escape", "x")
 

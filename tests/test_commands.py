@@ -1,0 +1,416 @@
+"""The verbs that work on a map without opening it: naming a cell, printing it, changing it.
+
+Everything goes through the model, so what these tests check is both the change and what the
+change leaves alone: the presentation state a hand-written file would lose.
+"""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from spoider import app as module
+from spoider.addressing import find
+from spoider.commands import (
+    CommandError,
+    add_child,
+    add_to_cut_stack,
+    describe,
+    edit,
+    flag_collapsed,
+    flag_justify,
+)
+from spoider.model import MindMap, Node
+
+
+def run_cli(argv: list[str]) -> None:
+    """`main` leaves the process when a verb is done; a zero exit is the verb working."""
+    try:
+        module.main(argv)
+    except SystemExit as done:
+        if done.code not in (0, None):
+            raise
+
+
+def a_map(tmp_path: Path) -> tuple[Path, MindMap]:
+    mm = MindMap(Node("root"), layout="column", colours="family", marks=("one", "two"))
+    mm.add_child(mm.root.id, "alpha")
+    path = tmp_path / "map.spoider"
+    mm.save(path)
+    return path, mm
+
+
+# -- naming a cell ---------------------------------------------------------
+
+
+def test_a_cell_is_named_by_address_or_by_id(tmp_path: Path):
+    _path, mm = a_map(tmp_path)
+    alpha = mm.root.children[0]
+
+    assert find(mm, "1")[0] is alpha
+    assert find(mm, "0")[0] is mm.root
+    assert find(mm, alpha.id)[0] is alpha
+    assert find(mm, "9.9") is None
+    assert find(mm, "nosuchcell") is None
+
+
+def test_a_cell_on_the_stack_is_named_too(tmp_path: Path):
+    _path, mm = a_map(tmp_path)
+    entry = Node("parked", children=[Node("inside")])
+    mm.push_cut([entry])
+
+    assert find(mm, "s1")[0] is entry
+    assert find(mm, "s1.1")[0] is entry.children[0]
+    assert find(mm, entry.children[0].id) == (entry.children[0], True), "by id, and it is on the stack"
+
+
+def test_a_twelve_digit_id_is_not_mistaken_for_an_address(tmp_path: Path):
+    _path, mm = a_map(tmp_path)
+    counted = Node("countable", id="123456789012")
+    mm.insert(mm.root, counted)
+
+    assert find(mm, "123456789012") == (counted, False)
+
+
+# -- printing a cell -------------------------------------------------------
+
+
+def test_the_root_has_no_parent_but_the_map(tmp_path: Path):
+    _path, mm = a_map(tmp_path)
+    told = describe(mm, "0")
+
+    assert told["id"] == mm.root.id
+    assert told["parent"] == "none - root cell"
+    assert told["path"] == "0"
+    assert told["mark"] is None
+    assert told["text"] == "root"
+    assert told["children"] == [mm.root.children[0].id]
+
+
+def test_a_cell_names_the_cell_that_holds_it(tmp_path: Path):
+    _path, mm = a_map(tmp_path)
+    told = describe(mm, "1")
+
+    assert told["parent"] == mm.root.id
+    assert told["path"] == "1"
+
+
+def test_a_cell_on_the_stack_says_so_rather_than_naming_a_parent(tmp_path: Path):
+    _path, mm = a_map(tmp_path)
+    entry = Node("parked", mark="*")
+    mm.push_cut([entry])
+    told = describe(mm, "s1")
+
+    assert told["parent"] == "none - on stack"
+    assert told["path"] == "s1"
+    assert told["mark"] == "*"
+
+
+def test_a_cell_that_is_not_there_is_a_sentence_not_a_crash(tmp_path: Path):
+    _path, mm = a_map(tmp_path)
+    with pytest.raises(CommandError, match="no cell at"):
+        describe(mm, "9.9")
+
+
+# -- adding cells ----------------------------------------------------------
+
+
+def test_a_new_child_goes_last_and_takes_the_defaults(tmp_path: Path):
+    _path, mm = a_map(tmp_path)
+    made = add_child(mm, "1")
+
+    assert mm.root.children[0].children[-1] is made
+    assert made.text == ""
+    assert made.mark is None
+    assert made.collapsed is False
+    assert describe(mm, made.id)["path"] == "1.1"
+
+
+def test_a_new_child_takes_what_was_asked_for(tmp_path: Path):
+    _path, mm = a_map(tmp_path)
+    made = add_child(mm, "0", set_id="abc123abc123", text="named", mark="!", collapsed="1")
+
+    assert made.id == "abc123abc123"
+    assert made.text == "named"
+    assert made.mark == "!"
+    assert made.collapsed is True
+    assert describe(mm, "2")["id"] == "abc123abc123"
+
+
+def test_a_child_can_go_under_a_cell_on_the_stack(tmp_path: Path):
+    _path, mm = a_map(tmp_path)
+    entry = Node("parked")
+    mm.push_cut([entry])
+    made = add_child(mm, "s1", text="inside")
+
+    assert entry.children == [made]
+    assert describe(mm, "s1.1")["parent"] == "none - on stack"
+
+
+def test_an_id_that_is_taken_is_refused(tmp_path: Path):
+    _path, mm = a_map(tmp_path)
+    taken = mm.root.children[0].id
+    with pytest.raises(CommandError, match="already has a cell"):
+        add_child(mm, "0", set_id=taken)
+
+
+def test_an_id_that_is_empty_or_spaced_is_refused(tmp_path: Path):
+    _path, mm = a_map(tmp_path)
+    for bad in ("", "  ", "with space"):
+        with pytest.raises(CommandError):
+            add_child(mm, "0", set_id=bad)
+
+
+def test_a_new_cut_goes_on_top_of_the_stack_and_not_into_the_map(tmp_path: Path):
+    _path, mm = a_map(tmp_path)
+    older = Node("older")
+    mm.push_cut([older])
+    made = add_to_cut_stack(mm, text="newest", mark="?")
+
+    assert mm.cut_stack[-1] is made
+    assert describe(mm, "s1")["id"] == made.id
+    assert describe(mm, "s2")["id"] == older.id
+    assert mm.find(made.id) is None, "a cut is not a cell of the map"
+
+
+# -- changing a cell -------------------------------------------------------
+
+
+def test_editing_keeps_what_was_not_named(tmp_path: Path):
+    _path, mm = a_map(tmp_path)
+    alpha = mm.root.children[0]
+    alpha.mark = "one"
+    alpha.collapsed = True
+
+    edit(mm, alpha.id, text="renamed")
+
+    assert alpha.text == "renamed"
+    assert alpha.mark == "one"
+    assert alpha.collapsed is True
+
+
+def test_an_empty_text_or_mark_clears_the_field(tmp_path: Path):
+    _path, mm = a_map(tmp_path)
+    alpha = mm.root.children[0]
+    alpha.mark = "one"
+
+    edit(mm, "1", text="", mark="")
+
+    assert alpha.text == ""
+    assert alpha.mark is None
+
+
+def test_editing_can_fold_and_unfold(tmp_path: Path):
+    _path, mm = a_map(tmp_path)
+    alpha = mm.root.children[0]
+
+    edit(mm, "1", collapsed="true")
+    assert alpha.collapsed is True
+    edit(mm, "1", collapsed="0")
+    assert alpha.collapsed is False
+
+
+def test_editing_a_cell_that_is_not_there_is_a_sentence(tmp_path: Path):
+    _path, mm = a_map(tmp_path)
+    with pytest.raises(CommandError, match="no cell at"):
+        edit(mm, "7.7", text="nowhere")
+
+
+# -- the two flags that take words ----------------------------------------
+
+
+def test_collapsed_takes_the_two_ways_it_is_written():
+    assert flag_collapsed("true") is True
+    assert flag_collapsed("1") is True
+    assert flag_collapsed("FALSE") is False
+    assert flag_collapsed("0") is False
+    with pytest.raises(CommandError, match="true or false"):
+        flag_collapsed("maybe")
+
+
+def test_justify_takes_a_width_the_editor_would_offer():
+    assert flag_justify("60") == 60
+    assert flag_justify("10") == 10
+    assert flag_justify("400") == 400
+    for bad in ("0", "9", "401", "4001", "wide", "none", ""):
+        with pytest.raises(CommandError, match="10 to 400"):
+            flag_justify(bad)
+
+
+# -- and through the command line -----------------------------------------
+
+
+def test_print_writes_one_cell_as_json(tmp_path: Path, capsys):
+    path, mm = a_map(tmp_path)
+    run_cli([str(path), "--print", "1"])
+
+    told = json.loads(capsys.readouterr().out)
+    assert told["id"] == mm.root.children[0].id
+    assert told["parent"] == mm.root.id
+    assert list(told) == ["id", "mark", "text", "parent", "path", "children"]
+
+
+def test_an_edit_prints_the_id_it_touched_and_keeps_the_rest_of_the_file(tmp_path: Path, capsys):
+    path, mm = a_map(tmp_path)
+    mm.cursor = mm.root.children[0].id
+    mm.save(path)
+
+    run_cli([str(path), "--add-child-to", "0", "--text", "written by a script"])
+    made = capsys.readouterr().out.strip()
+    assert len(made) == 12
+
+    again = MindMap.load(path)
+    assert again.layout == "column"
+    assert again.colours == "family"
+    assert list(again.marks) == ["one", "two"]
+    assert again.cursor == mm.root.children[0].id
+    assert again.justify is None, "a cell is not the document"
+    assert again.root.children[-1].id == made
+
+
+def test_justify_reflows_the_text_the_cell_is_given(tmp_path: Path):
+    path, _mm = a_map(tmp_path)
+    words = "one two three four five six seven eight nine ten eleven twelve"
+
+    run_cli([str(path), "--add-child-to", "0", "--text", words, "--justify", "20"])
+    made = MindMap.load(path).root.children[-1]
+
+    assert "\n" in made.text, "the width came as line breaks"
+    assert max(len(line) for line in made.text.splitlines()) <= 20
+    assert made.text.replace("\n", " ") == words, "the words are kept, only the breaks move"
+
+
+def test_justify_rewraps_text_that_is_already_there(tmp_path: Path):
+    path, _mm = a_map(tmp_path)
+    loaded = MindMap.load(path)
+    loaded.root.children[0].text = "alpha beta gamma delta epsilon zeta"
+    loaded.justify = 42
+    loaded.save(path)
+
+    run_cli([str(path), "--edit", "1", "--justify", "12"])
+    after = MindMap.load(path)
+
+    assert after.root.children[0].text.splitlines()[0] == "alpha beta"
+    assert after.justify == 42, "the map's own width is nobody's business here"
+
+
+def test_a_width_outside_the_range_is_refused(tmp_path: Path, capsys):
+    path, _mm = a_map(tmp_path)
+    try:
+        module.main([str(path), "--edit", "1", "--justify", "500"])
+    except SystemExit as exit_code:
+        assert exit_code.code == 2
+    else:
+        raise AssertionError("a width the editor would never offer should be refused")
+    assert "10 to 400" in capsys.readouterr().err
+
+
+def test_a_map_that_is_not_there_is_a_sentence_and_a_code(tmp_path: Path, capsys):
+    with pytest.raises(SystemExit) as gone:
+        module.main([str(tmp_path / "missing.spoider"), "--print", "0"])
+    assert gone.value.code == 2
+    assert "cannot read" in capsys.readouterr().err
+
+
+# -- the lock another instance writes into the file -----------------------
+
+
+def _claimed(tmp_path: Path, node_id: str) -> tuple[Path, MindMap]:
+    path, mm = a_map(tmp_path)
+    mm.editing = {"elsewhere:4242:1795717962": {"cell": node_id, "at": 1795717966}}
+    mm.save(path)
+    return path, MindMap.load(path)
+
+
+def test_editing_a_locked_cell_is_refused(tmp_path: Path):
+    path, mm = _claimed(tmp_path, "000000000000")
+    alpha = mm.root.children[0]
+    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": 1}}
+    mm.save(path)
+    loaded = MindMap.load(path)
+
+    with pytest.raises(CommandError, match=f"cell {alpha.id} is locked by another instance"):
+        edit(loaded, alpha.id, text="under their hands")
+
+    assert MindMap.load(path).root.children[0].text == "alpha", "nothing was written"
+
+
+def test_a_child_can_be_added_under_a_locked_cell(tmp_path: Path):
+    path, mm = a_map(tmp_path)
+    alpha = mm.root.children[0]
+    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": 1}}
+    mm.save(path)
+
+    run_cli([str(path), "--add-child-to", alpha.id, "--text", "while they type"])
+
+    loaded = MindMap.load(path)
+    assert loaded.root.children[0].children[-1].text == "while they type"
+
+
+def test_reading_a_locked_cell_is_allowed(tmp_path: Path, capsys):
+    path, mm = a_map(tmp_path)
+    alpha = mm.root.children[0]
+    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": 1}}
+    mm.save(path)
+
+    run_cli([str(path), "--print", alpha.id])
+
+    assert json.loads(capsys.readouterr().out)["text"] == "alpha"
+
+
+def test_a_lock_on_one_cell_does_not_refuse_another(tmp_path: Path):
+    path, mm = a_map(tmp_path)
+    alpha = mm.root.children[0]
+    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": 1}}
+    mm.save(path)
+
+    loaded = MindMap.load(path)
+    edit(loaded, "0", text="the root is nobody's")
+    loaded.save(path)
+
+    assert MindMap.load(path).root.text == "the root is nobody's"
+
+
+def test_the_refusal_says_which_cell_and_whose(tmp_path: Path, capsys):
+    path, mm = a_map(tmp_path)
+    alpha = mm.root.children[0]
+    mm.editing = {"elsewhere:4242:1795717962": {"cell": alpha.id, "at": 1}}
+    mm.save(path)
+
+    try:
+        module.main([str(path), "--edit", alpha.id, "--text", "x"])
+    except SystemExit as exit_code:
+        assert exit_code.code == 2
+    else:
+        raise AssertionError("a locked cell should be refused")
+
+    said = capsys.readouterr().err
+    assert f"cell {alpha.id} is locked by another instance" in said
+    assert "4242" not in said, "the pid is nobody's business"
+
+
+# -- the file moving under a verb -----------------------------------------
+
+
+def test_a_file_that_changed_meanwhile_is_not_written_over(tmp_path: Path, capsys, monkeypatch):
+    """Two scripts on one map: the second must not bury what the first just wrote."""
+    path, _mm = a_map(tmp_path)
+    real_load = MindMap.load.__func__
+
+    def load_then_another_writes(cls, target, marks=None):
+        document = real_load(cls, target, marks)
+        other = real_load(cls, target, marks)
+        other.root.children[0].text = "written by the other script"
+        other.save(target)
+        return document
+
+    monkeypatch.setattr(MindMap, "load", classmethod(load_then_another_writes))
+    try:
+        module.main([str(path), "--edit", "1", "--text", "ours"])
+    except SystemExit as exit_code:
+        assert exit_code.code == 2
+    else:
+        raise AssertionError("a file that moved should not be written over")
+    assert "changed while this was being written" in capsys.readouterr().err
+    monkeypatch.undo()
+    assert MindMap.load(path).root.children[0].text == "written by the other script"

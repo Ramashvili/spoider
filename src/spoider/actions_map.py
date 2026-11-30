@@ -54,15 +54,20 @@ class MapActions:
             return
         self._inserted(node, doc)
     def _inserted(self, node: Node, doc: MindMap) -> None:
-        """Stand on a cell that has just been made, and type its name."""
+        """Stand ona cell that has just been made, and type its name.
+
+        A cell exists as soon as it is made, so the document is told here rather than when the typing
+        ends: a buffer that follows its file has to put the new cell there now, or the other instance
+        goes on drawing a map that does not have it. The panel always said so, because writing the
+        stack back went through `_mark_dirty`; the map branch only redrew itself, so its new cell
+        reached the file at the end of the visit, or not at all when the visit changed no text.
+        """
         if self.stack_open:
             self._commit_stack(doc)  # the document the cell was made in
-            self.selected, self.anchor = node.id, None
-            self._stack_changed()
-        else:
-            self.anchor = None
-            self.selected = node.id
-            self.view.refresh_map()
+        self.anchor = None
+        self.selected = node.id
+        self._mark_dirty()
+        self.view.refresh_map()
         self.begin_edit(node.id, fresh=True)
     def action_edit(self) -> None:
         """Renaming a run of cells at once would give them all one name, so this

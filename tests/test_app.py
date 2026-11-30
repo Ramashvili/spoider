@@ -8,7 +8,7 @@ import pytest
 from rich.cells import cell_len
 from textual import events
 
-from spoider.app import BINDINGS, SpoiderApp, _not_a_map
+from spoider.app import BINDINGS, SpoiderApp, UnknownCell, _not_a_map
 from spoider.chrome import DIVIDER, FooterBar, compose_footer, hint_chunks
 from spoider.config import load_config, update_config
 from spoider.drawers import AskBar, ErrorBar, NoticeBar, PanelBar, PromptBar
@@ -7087,21 +7087,21 @@ def test_a_copy_that_is_not_an_archive_is_not_mistaken_for_one():
 # -- where the cursor starts ----------------------------------------------
 
 
-async def test_position_puts_the_cursor_where_it_points(tmp_path: Path):
+async def test_cursor_puts_the_cursor_where_the_address_points(tmp_path: Path):
     mm = MindMap(Node("root"))
     branch = mm.add_child(mm.root.id, "branch")
     target = mm.add_child(branch.id, "target")
     path = tmp_path / "map.spoider"
     mm.save(path)
 
-    app = SpoiderApp(path, config_path=tmp_path / "e.conf", position="1.1")
+    app = SpoiderApp(path, config_path=tmp_path / "e.conf", cursor="1.1")
     async with app.run_test() as pilot:
         await pilot.pause()
         assert app.selected == target.id
         assert not app.stack_open
 
 
-async def test_position_into_the_stack_opens_the_panel(tmp_path: Path):
+async def test_a_cursor_on_the_stack_opens_the_panel(tmp_path: Path):
     mm = MindMap(Node("root"))
     older = Node("older")
     newer = Node("newer", children=[Node("child")])
@@ -7109,23 +7109,22 @@ async def test_position_into_the_stack_opens_the_panel(tmp_path: Path):
     path = tmp_path / "map.spoider"
     mm.save(path)
 
-    app = SpoiderApp(path, config_path=tmp_path / "e.conf", position="s1.1")
+    app = SpoiderApp(path, config_path=tmp_path / "e.conf", cursor="s1.1")
     async with app.run_test() as pilot:
         await pilot.pause()
         assert app.stack_open, "a cell you cannot see is not a place the cursor can be"
         assert app.selected == newer.children[0].id
 
 
-async def test_an_address_past_the_end_leaves_the_cursor_on_the_root(tmp_path: Path):
+def test_an_address_past_the_end_is_refused_rather_than_landing_on_the_root(tmp_path: Path):
+    """`--cursor` names a cell or says so: a caller that typed a path wants to hear it was wrong."""
     mm = MindMap(Node("root"))
     mm.add_child(mm.root.id, "only")
     path = tmp_path / "map.spoider"
     mm.save(path)
 
-    app = SpoiderApp(path, config_path=tmp_path / "e.conf", position="9.9")
-    async with app.run_test() as pilot:
-        await pilot.pause()
-        assert app.selected == app.mm.root.id
+    with pytest.raises(UnknownCell):
+        SpoiderApp(path, config_path=tmp_path / "e.conf", cursor="9.9")
 
 
 # -- the file remembers where the cursor was -------------------------------
@@ -7178,10 +7177,10 @@ async def test_an_address_beats_the_files_memory(tmp_path: Path):
     mm.cursor = other.id
     mm.save(path)
 
-    app = SpoiderApp(path, config_path=tmp_path / "e.conf", position="0")
+    app = SpoiderApp(path, config_path=tmp_path / "e.conf", cursor="0")
     async with app.run_test() as pilot:
         await pilot.pause()
-        assert app.selected == app.mm.root.id, "-p says where to be"
+        assert app.selected == app.mm.root.id, "--cursor says where to be"
 
 
 def test_the_write_offer_carries_the_suffix_and_puts_the_caret_before_it(tmp_path: Path):
@@ -7394,7 +7393,7 @@ async def test_the_help_leads_with_the_arrow_not_the_nano_chord(tmp_path: Path):
 # -- --id places the cursor by identity ------------------------------------
 
 
-async def test_id_puts_the_cursor_on_that_cell(tmp_path: Path):
+async def test_an_id_puts_the_cursor_on_that_cell(tmp_path: Path):
     path = tmp_path / "map.spoider"
     app = SpoiderApp(path, config_path=tmp_path / "i.conf", demo=False)
     async with app.run_test(size=(100, 30)) as pilot:
@@ -7402,7 +7401,7 @@ async def test_id_puts_the_cursor_on_that_cell(tmp_path: Path):
         app.mm.save(path)
         await pilot.pause()
 
-    second = SpoiderApp(path, config_path=tmp_path / "i.conf", cell_id=child.id)
+    second = SpoiderApp(path, config_path=tmp_path / "i.conf", cursor=child.id)
     async with second.run_test(size=(100, 30)) as pilot:
         await pilot.pause()
         assert second.selected == child.id
@@ -7419,7 +7418,7 @@ async def test_an_id_on_the_cut_stack_opens_the_panel(tmp_path: Path):
         made.mm.save(path)
         await pilot.pause()
 
-    with_cut = SpoiderApp(path, config_path=tmp_path / "i.conf", cell_id=cut.id)
+    with_cut = SpoiderApp(path, config_path=tmp_path / "i.conf", cursor=cut.id)
     async with with_cut.run_test(size=(100, 30)) as pilot:
         await pilot.pause()
         assert with_cut.stack_open, "a cell you cannot see is not a place to be"
@@ -8536,6 +8535,7 @@ async def test_writing_a_map_to_a_folder_says_so(tmp_path: Path):
         assert said.endswith("is a directory"), said
         assert "force" not in said, "a flag that cannot work is not offered"
         assert folder.is_dir()
+
 
 
 # -- two modes, two tables -------------------------------------------------

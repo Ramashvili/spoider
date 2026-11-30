@@ -44,6 +44,10 @@ class Config:
     #: Whether the first-run question about registering .spoider with the desktop has
     #: been answered. Asking once is the point: a "no" is an answer, not a delay.
     desktop_asked: bool = False
+    #: Follow the file: when another instance or another program writes it, the screen takes the
+    #: change instead of asking whether to overwrite it. Implies autosave, since a buffer that
+    #: follows the file and does not write back is the fork this setting exists to avoid.
+    hot_reload: bool = False
     #: The spoider version that wrote this file, so a later one can tell whether the
     #: settings in it still mean what they meant. Empty in a file written by hand.
     created_by: str = ""
@@ -154,6 +158,8 @@ def parse(text: str, known: Collection[str] | None = None) -> Config:
             config.hide_footer = value.lower() in TRUE_WORDS
         elif name == "blink_cursor":
             config.blink_cursor = value.lower() in TRUE_WORDS
+        elif name == "hot_reload":
+            config.hot_reload = value.lower() in TRUE_WORDS
         elif name == "marks_default":
             marks = marks_of(value.split())
             if marks:
@@ -431,6 +437,10 @@ def render_config(
         *banner("# Editor behavior"),
         "# true or false: save after every edit, and when quitting",
         f"    autosave = {yes(config.autosave)}",
+        "# true or false: keep an eye on the file and synchronize changes that were made in it",
+        "# by another instance of spoider or by another program. Two programs can work on a",
+        "# file at the same time. Implies autosave.",
+        f"    hot_reload = {yes(config.hot_reload)}",
         "",
         *banner("# Appearance"),
         "# true or false: hide the bar of keys along the bottom",

@@ -16,6 +16,7 @@ from .chrome import CARET_STYLE
 from .layout import (
     COLUMN,
     DOWN,
+    LOCK,
     PAD,
     RIGHT,
     UP,
@@ -219,6 +220,8 @@ def build_grid(
     colours: str = DEFAULT_COLOURS,
     depth_shift: int = 0,
     window: tuple[int, int, int, int] | None = None,
+    taken: Collection[str] = (),
+    lock_visible: bool = True,
 ) -> Grid:
     """`selected` is one id or a whole run of them; `lead` is the one the cursor
     is on. One selected cell is its own cursor, so a single selection needs no lead."""
@@ -261,7 +264,9 @@ def build_grid(
         inside = node_style(
             colour, chosen_here if not layout.walls else chosen_here and not lead_here
         )
-        _draw_box(grid, box, frame, inside, query, walls=layout.walls)
+        _draw_box(
+            grid, box, frame, inside, query, walls=layout.walls, taken=taken, lock=lock_visible
+        )
     # One vertical spine per parent per side, shared by all its children. Drawing a
     # separate line from the parent down to each child in turn costs n(n+1)/2 cells
     # for n children — a 4 000-sibling map spent four seconds rebuilding the grid on
@@ -381,7 +386,14 @@ def _mask(row: str, query: str) -> list[bool] | None:
 
 
 def _draw_box(
-    grid: Grid, box: Placed, style: str, inside: str, query: str = "", walls: bool = True
+    grid: Grid,
+    box: Placed,
+    style: str,
+    inside: str,
+    query: str = "",
+    walls: bool = True,
+    taken: Collection[str] = (),
+    lock: bool = True,
 ) -> None:
     """Draw a box as four walls that know which way they continue.
 
@@ -423,14 +435,14 @@ def _draw_box(
     lines = lines_of(box.node)
     # The mark takes the columns at the left of every row, and stands on the middle row: a
     # cell whose text is three lines says what it is about beside the middle of them.
-    shift = mark_cells(box.node)
+    shift = mark_cells(box.node, taken)
     # an inverted cell keeps its mark out of the inversion: a picture has no colours to swap,
     # only colours to ruin
     plain = " ".join(part for part in inside.split() if part not in ("reverse", "underline"))
     for index, text in enumerate(lines):
         row = " " * (PAD + shift) + text + " " * max(0, inner - PAD - shift - cell_len(text))
         mask = _mask(row, query) or [False] * len(row)
-        span = selection_span(box.node, index)
+        span = selection_span(box.node, index, taken)
         if span is not None:
             start = PAD + span[0]
             for column in range(start, min(start + (span[1] - span[0]), len(mask))):
@@ -444,7 +456,12 @@ def _draw_box(
         grid.put_text(
             text_x + inner - cell_len(note) - PAD, text_y + mark_row(box.node), note, LINK_COLOR
         )
-    if box.node.mark:
+    if box.node.id in taken:
+        # the lock stands where the mark would, and blinks: it says what the map is doing rather than
+        # what somebody decided, so it wears the colour a note about the structure wears
+        if lock:
+            grid.put_text(text_x + PAD, text_y + mark_row(box.node), LOCK, LINK_COLOR)
+    elif box.node.mark:
         grid.put_text(
             text_x + PAD,
             text_y + mark_row(box.node),
