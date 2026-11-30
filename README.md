@@ -147,16 +147,22 @@ tell. A cut's address or id opens the stack panel.
 ## Scripting it
 
 A script need not open the editor to read or change a map: every verb takes a cell by its
-address or id, and prints what it did.
+address or id, and prints what it did. These commands are suitable for editing mind map
+programmatically.
 
 ```bash
-spoider map.spoider --print 9f2c1a8b                              # one cell as JSON
+spoider map.spoider --print                                       # the whole map as JSON
+spoider map.spoider --print 9f2c1a8b                              # that cell and what hangs off it
 spoider map.spoider --add-child-to 9f2c1a8b --text "new idea" --set-id idea-1
 spoider map.spoider --add-to-cut-stack --text "parked" --set-id parked-1
 spoider map.spoider --edit 9f2c1a8b --text "renamed"              # where it stands
 spoider map.spoider --edit 9f2c1a8b --mark 📌 --collapsed true
 spoider map.spoider --edit 9f2c1a8b --justify 24                  # reflow the cell's text
 ```
+
+`--print` writes the map as indented JSON to standard output. Every cell carries its id and its
+text, and its mark when it wears them, with children in the order the map shows. Name a cell with
+`--print ID` and you get that cell and everything under it.
 
 ## Keys
 
