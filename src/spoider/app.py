@@ -272,7 +272,13 @@ def settings_file(
     with a key that ends input believe a file had been written that never was.
     """
     if not config_path.exists():
-        write_config(config, config_path, config_sections(config))
+        try:
+            write_config(config, config_path, config_sections(config))
+        except OSError as exc:
+            # a home that cannot be written is a sentence, not a traceback: this runs before the
+            # screen exists, in front of somebody who did not ask for a debugging session
+            print(f"spoider: cannot write {config_path}: {exc.strerror or exc}")
+            return
         print(f"wrote {config_path}")
         return
     if not replace_asked or not sys.stdin.isatty():
@@ -283,7 +289,11 @@ def settings_file(
     except EOFError:
         return
     if reply.strip().lower() in ("y", "yes"):
-        write_config(config, config_path, config_sections(config))
+        try:
+            write_config(config, config_path, config_sections(config))
+        except OSError as exc:
+            print(f"spoider: cannot write {config_path}: {exc.strerror or exc}")
+            return
         print(f"wrote {config_path}")
 
 

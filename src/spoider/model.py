@@ -654,6 +654,15 @@ class MindMap:
         return mm
 
     def save(self, path: Path) -> None:
+        """Write the map, taking the claims of dead instances out of it first.
+
+        A claim is how another instance says it has a cell open; one left behind by a process that
+        is no longer running is nobody's, and a file that keeps them would collect a ghost for every
+        crash. `claims.prune` says the same thing from the other side of the import.
+        """
+        from .claims import prune
+
+        prune(self)
         write_atomic(path, json.dumps(self.to_dict(), indent=2, ensure_ascii=False) + "\n")
 
     @classmethod

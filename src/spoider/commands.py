@@ -81,15 +81,21 @@ def _checked_id(mm: MindMap, wanted: str | None) -> str:
 def locked(mm: MindMap, node_id: str) -> bool:
     """Whether the file says another instance has this cell open.
 
-    The claim is in the file, so a script reads the same line the editor reads, and no pid check is
-    made here: a claim left behind by an instance that died is a claim until something clears it.
+    The claim is in the file, so a script reads the same line the editor reads. A claim from a
+    process on this machine that is no longer running is nobody's, exactly as the editor reads it:
+    a crashed instance used to lock its cell against every script until an editor happened to save.
     Only an edit of the cell itself is refused. Adding a child changes the parent's list of
     children, which merges without a conflict, while a change to the cell's own text would be
     reverted by the other instance's next save, since that save takes its side of the cell.
     """
-    for claim in (mm.editing or {}).values():
-        if isinstance(claim, dict) and claim.get("cell") == node_id:
-            return True
+    from .claims import dead
+
+    for instance, claim in (mm.editing or {}).items():
+        if not isinstance(claim, dict) or claim.get("cell") != node_id:
+            continue
+        if dead(str(instance)):
+            continue
+        return True
     return False
 
 

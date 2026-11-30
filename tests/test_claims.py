@@ -66,3 +66,28 @@ def test_nothing_to_prune_says_so(tmp_path: Path):
     _path, mm = a_map(tmp_path)
     mm.editing = {MINE: {"cell": "000000000000", "at": 1}}
     assert claims.prune(mm) == 0
+
+
+def test_a_save_takes_the_claims_of_dead_instances_out(tmp_path):
+    """Otherwise a file collects a ghost for every crash, and nothing ever calls it a ghost."""
+    import os
+    import socket
+    import subprocess
+    import sys
+
+    from spoider.model import MindMap, Node
+
+    mm = MindMap(Node("root"))
+    cell = mm.add_child(mm.root.id, "one")
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait()
+
+    mm.editing[f"{socket.gethostname()}:{gone.pid}:1"] = {"cell": cell.id, "at": 0}
+    mm.editing[f"{socket.gethostname()}:{os.getpid()}:1"] = {"cell": cell.id, "at": 0}
+
+    path = tmp_path / "map.spoider"
+    mm.save(path)
+    kept = MindMap.load(path).editing
+
+    assert f"{socket.gethostname()}:{gone.pid}:1" not in kept, "the dead claim went with the save"
+    assert f"{socket.gethostname()}:{os.getpid()}:1" in kept, "a live one stays where it is"

@@ -414,3 +414,32 @@ def test_a_file_that_changed_meanwhile_is_not_written_over(tmp_path: Path, capsy
     assert "changed while this was being written" in capsys.readouterr().err
     monkeypatch.undo()
     assert MindMap.load(path).root.children[0].text == "written by the other script"
+
+
+def test_a_claim_from_a_dead_instance_does_not_lock_the_cell(tmp_path):
+    """A crashed editor used to lock its cell against every script until an editor saved again."""
+    import os
+    import socket
+    import subprocess
+    import sys
+
+    from spoider.commands import locked
+    from spoider.model import MindMap, Node
+
+    mm = MindMap(Node("root"))
+    cell = mm.add_child(mm.root.id, "one")
+
+    dead_pid = subprocess.Popen([sys.executable, "-c", "pass"])
+    dead_pid.wait()
+
+    # a claim from a process that has exited, on this host: nobody's
+    mm.editing[f"{socket.gethostname()}:{dead_pid.pid}:1"] = {"cell": cell.id, "at": 0}
+    assert locked(mm, cell.id) is False
+
+    # and one from a process that is running: somebody's
+    mm.editing[f"{socket.gethostname()}:{os.getpid()}:1"] = {"cell": cell.id, "at": 0}
+    assert locked(mm, cell.id) is True
+
+    # a claim from another machine is never called dead here
+    mm.editing["elsewhere:1:1"] = {"cell": cell.id, "at": 0}
+    assert locked(mm, cell.id) is True

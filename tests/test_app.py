@@ -8894,3 +8894,65 @@ async def test_an_ordinary_start_says_nothing_about_migration(tmp_path: Path):
     async with app.run_test() as pilot:
         await pilot.pause()
         assert "migrated" not in _notice(app).message
+
+
+# -- the shape of the dispatch tables and the file, as invariants ----------
+
+
+def test_every_input_action_has_a_branch_that_answers_it():
+    """A key with no branch would be swallowed in silence, which reads as a dead key."""
+    from spoider.actions_edit import TEXT_MOVES, TEXT_STEPS
+    from spoider.keys import INPUT_BINDINGS, SHARED_BINDINGS
+
+    inline = {
+        "finish_cell",
+        "discard_cell",
+        "insert_line_break",
+        "insert_tab",
+        "toggle_overwrite",
+        "cut",
+        "copy",
+        "paste",
+        "justify",
+    }
+    handled = set(TEXT_MOVES) | set(TEXT_STEPS) | inline
+    ids = {binding.id for binding in (*INPUT_BINDINGS, *SHARED_BINDINGS)}
+    assert handled & ids == ids, f"no branch for: {sorted(ids - handled)}"
+    assert handled - ids == set(), f"a branch for nothing: {sorted(handled - ids)}"
+
+
+def test_a_file_written_with_every_line_live_reads_back_unchanged(tmp_path: Path):
+    """Writing and reading is lossless: every setting keeps its value, every chord its line."""
+    from spoider.config import Config, config_sections, load_config, render_config
+
+    sections = config_sections(Config())
+    keys = {ident: chords for section in sections.values() for ident, chords, _g in section}
+    try:
+        config = Config(
+            autosave=True,
+            hide_footer=True,
+            blink_cursor=False,
+            tab_width=7,
+            page_lines=42,
+            justify_width_default=23,
+            marks_default=("🔴", "🟢", "🔵"),
+            desktop_asked=True,
+            keys=keys,
+        )
+    except TypeError:  # pragma: no cover - the dataclass takes them all today
+        raise AssertionError("Config no longer takes every setting this test writes") from None
+
+    path = tmp_path / "all.conf"
+    path.write_text(render_config(config, sections), encoding="utf-8")
+    text = path.read_text(encoding="utf-8")
+    for ident in keys:
+        assert f"\n    {ident} = " in text, f"{ident} is not written live"
+
+    loaded = load_config(path, app_binding_ids())
+    assert loaded.keys == keys
+    assert loaded.autosave is True and loaded.hide_footer is True and loaded.blink_cursor is False
+    assert (loaded.tab_width, loaded.page_lines) == (7, 42)
+    assert loaded.justify_width_default == 23
+    assert loaded.marks_default == ("🔴", "🟢", "🔵")
+    assert loaded.desktop_asked is True
+    assert loaded.bad == () and loaded.repeated == ()
