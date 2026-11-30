@@ -66,6 +66,7 @@ from .keys import (
     TABLES,
     build_binding_keymap,
     build_keymap,
+    chords_by_id,
     resolve,
 )
 from .layout import Layout, label
@@ -883,6 +884,11 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
     def keymap(self) -> dict[str, str]:
         """binding id -> chord(s) in force: the defaults with the config on top."""
         return build_keymap(self.config.keys)
+
+    @property
+    def input_chords(self) -> dict[str, list[str]]:
+        """id -> every chord it answers to while typing: what the bar prints, all of them."""
+        return chords_by_id(self.config.keys, mode="input")
 
     def _apply_keymap(self) -> None:
         """Put the command chords on Textual's bindings, and keep the input ones for the buffer.
