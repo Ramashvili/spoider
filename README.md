@@ -145,10 +145,10 @@ launches a map can tell. A cut's id opens the stack panel.
 
 ## Keys
 
-Key bindings can be set in `~/.config/spoider/spoider.conf`.
-Vim-like binds are already waiting there; you only need to uncomment them. That block is a
-whole keymap rather than a patch: it names every action, so uncommenting it switches all of
-them at once and leaves nothing half-changed.
+Key bindings can be set in `~/.config/spoider/spoider.conf`. Every action is listed there
+with the chords it answers by default, commented out: changing one is uncommenting its line
+and writing the chord you want, and a line left commented keeps what the program ships. The
+file offers no alternative keymap, only the defaults.
 
 A chord is either the character you press (`,` `.` `?` `=` `-`), or a key by name
 (`tab`, `enter`, `escape`, `space`, `home`, `end`, `pgup`, `pgdn`, `delete`, `f1` and the

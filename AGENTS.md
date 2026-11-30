@@ -687,7 +687,7 @@ A chord is written as the character a person presses: the file says `,` and `.` 
 not `comma` and `full_stop`. Textual's own names stay in `keys.py`, and `PRESSED`/`WANTED`
 there is the single place the two vocabularies meet — a comma cannot even be a Textual
 binding, because its keymap reads a comma as the separator between two keys. A test takes
-every line the template prints, settings block and vim block alike, and asserts it parses
+every line the template prints, in both sections alike, and asserts it parses
 back unchanged; that is what keeps the file from offering a spelling the parser drops.
 
 A chord left off the line stops working — the line is the truth, not a patch over the
