@@ -116,13 +116,20 @@ def test_a_cell_on_the_stack_prints_itself_and_not_the_stack(tmp_path: Path):
     assert "stack" not in told, "the stack is the map's, and this is one cell of it"
 
 
-def test_a_fold_is_written_only_when_the_cell_is_folded(tmp_path: Path):
+def test_a_fold_does_not_change_what_is_printed(tmp_path: Path):
+    """A folded cell prints like an open one: the fold is what the reader sees, not what it says."""
     _path, mm = a_map(tmp_path)
-    mm.root.children[0].collapsed = True
+    first = mm.root.children[0]
+    add_child(mm, "1", text="hidden by the fold")
+    open_print = document(mm)
 
-    told = document(mm)
-    assert told["children"][0]["collapsed"] is True
-    assert "collapsed" not in told, "the root is open, so the field is not there"
+    first.collapsed = True
+    folded_print = document(mm)
+
+    assert folded_print == open_print
+    assert folded_print["children"][0]["children"] == [
+        {"id": first.children[0].id, "text": "hidden by the fold", "children": []}
+    ]
 
 
 def test_children_keep_the_order_the_map_shows(tmp_path: Path):

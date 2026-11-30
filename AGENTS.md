@@ -967,7 +967,8 @@ live where the last two drawing bugs lived.
 ## Working on a map from a script
 
 `--cursor`, `--print`, `--add-child-to`, `--add-to-cut-stack` and `--edit` all name a cell the same
-two ways: an address (`0`, `7.4.9`, `s2.1`) or an id. `--print` hands back ids for the reason the
+two ways: an address (`0`, `7.4.9`, `s2.1`) or an id. `--print` writes what a cell says and wears,
+not how it is being viewed: a fold is left out and its children are printed either way. `--print` hands back ids for the reason the
 edits take them: an address moves when a sibling is inserted or deleted, so a script that read
 addresses and wrote them back would edit the wrong cell after its own first write. `addressing.find` decides, address first,
 because ids are twelve hex characters, so anything that parses and resolves is an address and an

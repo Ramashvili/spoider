@@ -190,9 +190,13 @@ def edit(
 def tree(node: Node) -> dict[str, object]:
     """One cell and everything under it, in the shape a writer reads and writes.
 
-    A field is there when it is set and absent when it is not: `mark` and `collapsed` are the
-    verbs' own names, so what a script reads is spelled the way it writes. `children` is always
-    an array, so a leaf says it has none rather than leaving the reader to guess.
+    What a cell says and what it wears: `id`, `text`, and `mark` when it has one. A fold is not
+    here, because a fold is what this reader is looking at and not what the cell holds: its
+    children are printed whether it is open or shut.
+
+    A field is there when it is set and absent when it is not, and `mark` is the verb's own name,
+    so what a script reads is spelled the way it writes. `children` is always an array, so a leaf
+    says it has none rather than leaving the reader to guess.
 
     Recursive, as deep as `json.dumps` can carry: a map too deep for this is too deep for the
     print it is made for.
@@ -200,8 +204,6 @@ def tree(node: Node) -> dict[str, object]:
     out: dict[str, object] = {"id": node.id, "text": node.text}
     if node.mark:
         out["mark"] = node.mark
-    if node.collapsed:
-        out["collapsed"] = True
     out["children"] = [tree(child) for child in node.children]
     return out
 
