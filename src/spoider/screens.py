@@ -235,11 +235,25 @@ def _group_arrows(caps: list[str]) -> list[str]:
 
 #: The page's opening words: what the marks in the table mean, and what a terminal may do to them.
 LEGEND = (
-    "^ stands for Ctrl, M- for meta (Alt, or Cmd where the keyboard has one), Sh- for shift. "
-    "A chord in brackets is another way to press the same thing. A terminal that cannot tell some "
-    "chords apart sends the nearest thing it has, so a shifted letter or a three-key chord may "
-    "arrive as something else."
+    "'^' stands for Ctrl, 'M-' for meta (Alt, or Cmd where the keyboard has one) and 'Sh-' for "
+    "shift. A chord in brackets is another way to press the same thing. A terminal that cannot "
+    "tell some chords apart sends the nearest thing it has, so a shifted letter or a three-key "
+    "chord may arrive as something else."
 )
+
+#: The marks the legend names, quoted: the quotes are plain and the mark inside them carries the
+#: colour the bar gives keys, so a lone character in prose is neither mistaken for punctuation
+#: nor lost against the rest of the sentence.
+MARKED = ("'^'", "'M-'", "'Sh-'")
+
+
+def _colour_marks(page: Text, paragraph: str, start: int) -> None:
+    """Colour the marks in one legend line, which begins at `start` in `page`."""
+    for quoted in MARKED:
+        at = paragraph.find(quoted)
+        while at != -1:
+            page.stylize(CAP_STYLE, start + at + 1, start + at + len(quoted) - 1)
+            at = paragraph.find(quoted, at + len(quoted))
 
 
 def key_column_width(wanted: Iterable[int], width: int) -> int:
@@ -289,7 +303,9 @@ def help_text(app: SpoiderApp, width: int = 100) -> Text:
     page = Text()
     page.append("spoider — keys and options\n")
     for paragraph in wrapped(LEGEND, max(NARROWEST_DESCRIPTION, width - 2)):
+        start = len(page.plain)
         page.append(paragraph + "\n")
+        _colour_marks(page, paragraph, start)
     for heading, section in HELP:
         if heading:  # an unnamed section leads the screen: help, settings and info, first
             page.append(f"\n{heading}\n", style="reverse")

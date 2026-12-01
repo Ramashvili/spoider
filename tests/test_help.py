@@ -66,12 +66,20 @@ def test_shift_is_spelled_sh():
 
 
 def test_the_page_says_what_the_marks_mean(app: SpoiderApp):
-    body = help_text(app, 100).plain
+    page = help_text(app, 100)
+    body = page.plain
 
-    assert "^ stands for Ctrl" in body
-    assert "M- for meta" in body
-    assert "Sh- for shift" in body
+    assert "'^' stands for Ctrl" in body
+    assert "'M-' for meta" in body
+    assert "'Sh-' for shift" in body
     assert "three-key chord" in body, "a terminal that cannot tell chords apart is worth a word"
+
+    # the mark is coloured like a key and its quotes are not: the sentence is prose, and the marks
+    # in it are the same thing the table shows
+    styled = {page.plain[span.start : span.end]: str(span.style) for span in page.spans}
+    for mark in ("^", "M-", "Sh-"):
+        assert styled.get(mark) == CAP_STYLE
+    assert "'" not in styled, "the quotes carry no colour"
 
 
 def test_an_item_starts_its_own_line_and_its_words_wrap_under_it(app: SpoiderApp):
