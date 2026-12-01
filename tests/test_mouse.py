@@ -1029,3 +1029,54 @@ async def test_the_pointer_leaving_the_pane_lets_go_of_everything(app: SpoiderAp
         assert view._press is None and view._drop is None, "the press is let go"
         assert view._scroll_from is None and view._scroll_timer is None
         assert app.mm.parent(first.id).id == branch.id, "and nothing was dropped"
+
+
+async def test_the_power_is_worked_out_once_while_the_hand_is_still(app: SpoiderApp):
+    """A held button whose hand has not moved pays for the power once, not thirty times a second."""
+    from textual.geometry import Offset
+
+    async with app.run_test(size=(100, 30)) as pilot:
+        a_branch(app)
+        view = app.query_one(MindMapView)
+        asked: list[int] = []
+        was = MindMapView._pull
+
+        def counted(self, away: int) -> int:
+            asked.append(away)
+            return was(self, away)
+
+        MindMapView._pull = counted  # type: ignore[method-assign]
+        try:
+            view._scroll_from = (10, 10)
+            app.mouse_position = Offset(40, 20)
+            for _ in range(10):
+                view._scroll_step()
+            assert len(asked) == 2, "one per axis, for ten ticks"
+
+            app.mouse_position = Offset(41, 20)  # the hand moved: worked out again
+            view._scroll_step()
+            assert len(asked) == 4
+        finally:
+            MindMapView._pull = was  # type: ignore[method-assign]
+        await pilot.pause()
+
+
+async def test_a_pan_that_cannot_move_redraws_nothing(app: SpoiderApp):
+    """A wheel held against the edge keeps the rows the screen already has."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        a_branch(app)
+        view = app.query_one(MindMapView)
+        view._settle()
+        forgotten: list[int] = []
+        was = view._forget
+        view._forget = lambda: forgotten.append(1)  # type: ignore[method-assign]
+        try:
+            view._pan_x = view.layout_.width  # already as far as it goes
+            view.pan_by(5, 0)
+            assert forgotten == [], "nothing moved, so nothing was thrown away"
+
+            view.pan_by(-5, 0)
+            assert forgotten == [1], "and a pan that moves asks for a new picture"
+        finally:
+            view._forget = was  # type: ignore[method-assign]
+        await pilot.pause()

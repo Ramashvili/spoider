@@ -311,6 +311,10 @@ class MindMapView(Widget, can_focus=True):
         #: ticks: the picture then creeps at speeds below a cell a tick instead of standing still.
         self._scroll_leftover_x = 0
         self._scroll_leftover_y = 0
+        #: The distance the pull was last worked out for, and what it came to: a held button whose
+        #: hand has not moved does not pay for the power again on every tick.
+        self._scroll_speed_for: tuple[int, int] | None = None
+        self._scroll_speed = (0, 0)
         #: How far the stack's own picture was moved under a still caret: the panel follows its
         #: selection, and this is the reader's hand on top of that.
         self._panel_pan_x = 0
@@ -902,8 +906,11 @@ class MindMapView(Widget, can_focus=True):
         which leaves a corner of it showing and a reader with something to aim at.
         """
         layout = self.layout_
-        self._pan_x = max(-layout.width, min(self._pan_x + dx, layout.width))
-        self._pan_y = max(-layout.height, min(self._pan_y + dy, layout.height))
+        x = max(-layout.width, min(self._pan_x + dx, layout.width))
+        y = max(-layout.height, min(self._pan_y + dy, layout.height))
+        if (x, y) == (self._pan_x, self._pan_y):
+            return  # against an edge: nothing moved, so nothing is redrawn
+        self._pan_x, self._pan_y = x, y
         self._forget()
         self.refresh()
 
@@ -922,12 +929,16 @@ class MindMapView(Widget, can_focus=True):
         tail. How far either way may go is decided where the picture is placed, against the
         stack's own edges, so neither end or side shows blank ground.
         """
-        if self.spoider.stack_layout() is None:
+        panel = self.spoider.stack_layout()
+        if panel is None:
             return
+        before = self._panel_origin(panel, *self.size)
         self._panel_pan_y += dy
         # across, the pan is a shift of the page rather than a move of it: a hand that moves right
         # shows what is further left, so the page's own shift goes the other way
         self._panel_pan_x -= dx
+        if self._panel_origin(panel, *self.size) == before:
+            return  # at the stack's own end: the pan was brought back, and nothing is redrawn
         self._forget()
         self.refresh()
 
@@ -1062,6 +1073,7 @@ class MindMapView(Widget, can_focus=True):
             self._scroll_timer = None
         self._scroll_from = None
         self._scroll_leftover_x = self._scroll_leftover_y = 0
+        self._scroll_speed_for = None
 
     def _scroll_step(self) -> None:
         """One tick of the held middle button: away from where it went down, faster further off.
@@ -1079,10 +1091,17 @@ class MindMapView(Widget, can_focus=True):
             return
         x, y = self._scroll_from
         pointer = self.app.mouse_position
+        delta = (pointer.x - x, pointer.y - y)
+        if delta != self._scroll_speed_for:
+            # the pull is a function of the distance, and a hand that is still while it holds has
+            # the same distance thirty times a second: the power is worked out when the pointer
+            # moves, not on every tick
+            self._scroll_speed_for = delta
+            self._scroll_speed = (self._pull(delta[0]), self._pull(delta[1]))
         # thousandths of a cell, counted in whole numbers: a fraction kept as a float loses the
         # last thousandth to rounding, and a slow pull would then never quite reach a whole cell
-        self._scroll_leftover_x += self._pull(pointer.x - x)
-        self._scroll_leftover_y += self._pull(pointer.y - y)
+        self._scroll_leftover_x += self._scroll_speed[0]
+        self._scroll_leftover_y += self._scroll_speed[1]
         away_x, away_y = _whole(self._scroll_leftover_x), _whole(self._scroll_leftover_y)
         self._scroll_leftover_x -= away_x * 1000
         self._scroll_leftover_y -= away_y * 1000
