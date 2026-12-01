@@ -38,9 +38,15 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          {
-            grep -E "^(FAILED|ERROR) " "$RUNNER_TEMP/pytest.log" || true
-            grep -E "^E  " "$RUNNER_TEMP/pytest.log" | head -40 || true
-          } | while IFS= read -r line; do
-              echo "::error title=pytest::${line:0:800}"
-            done
+          # a red ruff or pyright means pytest never ran, and there is no log to read
+          if [ -f "$RUNNER_TEMP/pytest.log" ]; then
+            {
+              grep -E "^(FAILED|ERROR) " "$RUNNER_TEMP/pytest.log" || true
+              grep -E "^E  " "$RUNNER_TEMP/pytest.log" | head -40 || true
+            } | while IFS= read -r line; do
+                escaped=${line//'%'/'%25'}
+                escaped=${escaped//$'\r'/'%0D'}
+                escaped=${escaped//$'\n'/'%0A'}
+                echo "::error title=pytest::${escaped:0:800}"
+              done
+          fi

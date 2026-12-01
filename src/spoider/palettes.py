@@ -196,10 +196,16 @@ def cache_folder() -> Path:
 
     `XDG_CACHE_HOME` when it is set, `~/.cache` otherwise. Not the shared temporary directory: a
     file anyone on the machine could have put there is not a file to carry inside a picture
-    somebody else will open.
+    somebody else will open. The variable has to be absolute, as it does for the desktop's files:
+    a relative one would unpack the face into whatever directory spoider was started from, which
+    is the scattering the specification says to ignore it for.
     """
-    base = os.environ.get("XDG_CACHE_HOME") or ""
-    root = Path(base) if base else Path.home() / ".cache"
+    given = os.environ.get("XDG_CACHE_HOME") or ""
+    root = Path.home() / ".cache"
+    if given:
+        given_path = Path(given).expanduser()
+        if given_path.is_absolute():
+            root = given_path
     folder = root / "spoider"
     folder.mkdir(parents=True, exist_ok=True)
     return folder
@@ -218,8 +224,11 @@ def bundled() -> Font:
     resource = resources.files("spoider").joinpath("data", BUNDLED_FONT)
     path = Path(str(resource))
     if not path.is_file():
-        payload = resource.read_bytes()
         path = cache_folder() / BUNDLED_FONT
+        # the size is the identity a copy can be checked against without a manifest, so the resource
+        # is read once per process to know it: a copy left by an older spoider, or one written by
+        # something else, is not the face this picture promises
+        payload = resource.read_bytes()
         if not path.is_file() or path.stat().st_size != len(payload):
             scratch = path.with_name(BUNDLED_FONT + ".part")
             scratch.write_bytes(payload)

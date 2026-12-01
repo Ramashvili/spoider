@@ -56,10 +56,11 @@ A change is not done until all three are clean and there is a test that fails wi
 it. `ruff check --fix` leaves what it will not fix on its own and still says so in its last
 line: read the exit code, not the tail of the output.
 
-The checks run on a runner with different fonts from a desktop, so no test may name one:
-ask `fonts()` for whichever face is installed and assert against that face's own name and
-metrics. `FONTCONFIG_FILE` pointed at a directory holding a single face reproduces the
-runner's world in a terminal.
+No test may name a face that the machine has to provide: the SVG tests draw in the one that
+ships (`bundled()`), which is the face an export takes by itself. To see a machine with
+different fonts, `FONTCONFIG_FILE` names a fontconfig *file* of one's own, and the `<dir>` in
+it a folder of faces: one face reproduces a bare desktop, an empty folder the runner, which
+has no monospace at all.
 
 ## Versions and tags
 
@@ -592,8 +593,9 @@ apart; adding a format is one name in that tuple, one branch in `main`, and a di
 `--palette` and `--font` an error there instead of a lie.
 
 `compose` normalises the origin, because a layout may place a left branch at negative
-coordinates and a file has no camera to follow it. Runs carry `textLength`, so a face whose
-advance is not 0.6 em still lands on the cell grid. The face is embedded, because a named one
+coordinates and a file has no camera to follow it. Every glyph carries its own `x`, one element
+per cell, so a face whose advance is not 0.6 em still lands on the grid: the column decides
+where a letter goes, never a viewer's idea of how wide a run is. The face is embedded, because a named one
 is a suggestion a viewer may decline. Cell metrics come from the face: `metrics()` reads the advance from `hmtx` and the line from
 `hhea`, so the grid the boxes are built on and the glyphs inside them agree. 0.6 by 1.4 stands
 in only when the tables cannot be read. `svg` is the only place the numbers are used, which is
@@ -617,8 +619,9 @@ through `files.write_atomic`.
 writes one file and builds no road to it.
 
 Text is cleaned at ingest and escaped at write, so a map cannot inject XML. The embedded font
-is a file fontconfig named, and it must carry a `glyf` table, so a hostile fontconfig entry
-pointing at something that is not a font cannot be copied into a picture.
+is the one in the package, or the one `--font` named from what fontconfig offers, and it must
+carry a `glyf` table: a fontconfig entry pointing at something that is not a font cannot be
+copied into a picture.
 ## Types
 
 `pyright src/spoider` is clean and is part of the gate. `pyright tests` is **not**: about
@@ -1012,7 +1015,10 @@ live where the last two drawing bugs lived.
 
 `--cursor`, `--print`, `--add-child-to`, `--add-to-cut-stack` and `--edit` all name a cell the same
 two ways: an address (`0`, `7.4.9`, `s2.1`) or an id. `--print` writes what a cell says and wears,
-not how it is being viewed: a fold is left out and its children are printed either way. The whole map
+not how it is being viewed: a fold is left out and its children are printed either way. A cell's
+text is printed as prose, because the words are what a script wants: `text.unwrapped` joins a
+single line break, which is where the cell ran out of width, into a space, and keeps two or more
+as one paragraph break. The file keeps every break it had; only the print reads it that way. The whole map
 always carries a `stack` key, empty when nothing is parked, so a script can tell a document print from
 a cell print by its presence; naming the root (`--print 0`) is naming the whole map, and prints the
 same document a bare `--print` does. `--print` hands back ids for the reason the

@@ -161,16 +161,19 @@ def _framed(grid: Grid) -> Grid:
     return out
 
 
-def _row(sheet: Sheet, row_number: int) -> list[tuple[int, str, Ink]]:
-    """The cells of one row as (column, glyph, ink), left to right."""
-    return [
-        (x, ch, ink(sheet.palette, style))
-        for (x, y), (ch, style) in sorted(sheet.grid.cells.items())
-        if y == row_number
-    ]
+def _rows(sheet: Sheet) -> dict[int, list[tuple[int, str, Ink]]]:
+    """The sheet's cells grouped by row, each row left to right, in one pass.
+
+    Grouping once is what keeps an export from cost growing faster than the map: sorting the whole
+    cell dictionary for every row is rows times the work, and the file may hold thousands of cells.
+    """
+    rows: dict[int, list[tuple[int, str, Ink]]] = {}
+    for (x, y), (ch, style) in sorted(sheet.grid.cells.items(), key=lambda item: item[0][::-1]):
+        rows.setdefault(y, []).append((x, ch, ink(sheet.palette, style)))
+    return rows
 
 
-def _spans(sheet: Sheet, row_number: int) -> list[tuple[int, int, Ink]]:
+def _spans(cells: list[tuple[int, str, Ink]]) -> list[tuple[int, int, Ink]]:
     """The row's cells joined into spans that share an ink and touch each other.
 
     A span comes with the number of *cells* it covers, not the number of characters: an emoji is
@@ -178,7 +181,7 @@ def _spans(sheet: Sheet, row_number: int) -> list[tuple[int, int, Ink]]:
     every one of them. Spans are what reverse video is painted on.
     """
     spans: list[list] = []
-    for x, ch, current in _row(sheet, row_number):
+    for x, ch, current in cells:
         width = cell_len(ch)
         if spans and spans[-1][2] == current and spans[-1][3] == x:
             spans[-1][1] += width
@@ -224,14 +227,18 @@ def svg(sheet: Sheet) -> str:
         ),
     ]
 
-    for row_number in sorted({y for _x, y in sheet.grid.cells}):
+    rows = _rows(sheet)
+    for row_number in sorted(rows):
         y = row_number * cell_h
-        for start, cells, current in _spans(sheet, row_number):
-            if current.reverse and cells:
+        for start, width_cells, current in _spans(rows[row_number]):
+            if current.reverse and width_cells:
+                # a reversed cell draws its text in the background colour, so the rectangle under
+                # it must be the colour the text is in, not the one it is leaving behind
+                _text, fill = current.resolved()
                 parts.append(
                     f'<rect x="{start * cell_w:.2f}" y="{y:.2f}" '
-                    f'width="{cells * cell_w:.2f}" height="{cell_h:.2f}" '
-                    f'fill="{current.background}"/>'
+                    f'width="{width_cells * cell_w:.2f}" height="{cell_h:.2f}" '
+                    f'fill="{fill}"/>'
                 )
         # One glyph per cell element, each pinned to its own column. A run of text with a
         # textLength is only as good as the viewer's idea of what a cell is wide: a viewer that
@@ -239,7 +246,7 @@ def svg(sheet: Sheet) -> str:
         # somewhere, and where it goes moves every letter after it. Pinning the column takes that
         # decision away from the viewer, so the grid in the file is the grid in the terminal, and
         # every glyph starts at the left edge of its cell, whatever it is drawn in.
-        for x, ch, current in _row(sheet, row_number):
+        for x, ch, current in rows[row_number]:
             if ch == " ":  # nothing to draw: the columns around it say where it is
                 continue
             foreground, _fill = current.resolved()
