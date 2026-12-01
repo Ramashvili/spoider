@@ -782,15 +782,16 @@ async def test_a_held_middle_press_pulls_the_picture_away_from_it(app: SpoiderAp
         view = app.query_one(MindMapView)
 
         view._scroll_from = (10, 10)
-        app.mouse_position = Offset(10, 10 + 2 * view.SCROLL_REACH)
+        app.mouse_position = Offset(40, 10)  # thirty cells to the right: seventy a second
+        view._pan_x = 0
         view._scroll_step()
         await pilot.pause()
-        assert view._pan_y == -2, "a pointer twice the reach below pulls two cells a tick"
+        assert view._pan_x == -2, "a tick of that is two cells"
 
-        view._pan_y = 0
-        app.mouse_position = Offset(10, 10 + view.SCROLL_REACH // 2)
+        view._pan_x = 0
+        app.mouse_position = Offset(12, 10)  # two cells right: barely anything
         view._scroll_step()
-        assert view._pan_y == 0, "and one inside the reach barely moves at all"
+        assert view._pan_x == 0, "and two cells off is slower than a cell a tick"
 
         view._stop_scrolling()
         assert view._scroll_from is None
@@ -915,23 +916,23 @@ async def test_the_scrollbar_can_be_grabbed_and_dragged(app: SpoiderApp):
         assert not view._scrubbing, "and the bar let go when the button did"
 
 
-async def test_the_pull_is_the_distance_over_the_reach(app: SpoiderApp):
-    """Twice as far off is twice as fast: the one thing a hand can predict of a held scroll."""
+async def test_the_speed_is_the_distance_to_the_one_and_a_quarter(app: SpoiderApp):
+    """Ten cells off is seventeen cells a second, and each axis is counted on its own."""
     from textual.geometry import Offset
 
     async with app.run_test(size=(100, 30)) as _pilot:
         a_branch(app)
         view = app.query_one(MindMapView)
-        assert view.SCROLL_REACH == 10
-        assert view._pull(0) == 0
-        assert view._pull(10) == 1000, "one reach off is a cell a tick"
-        assert view._pull(20) == 2 * view._pull(10)
+        assert view._pull(0) == 0, "a pointer back on the press point stops"
+        assert view._pull(10) == round(10**1.25 * 1000 / view.SCROLL_TICKS)
+        assert view._pull(20) / view._pull(10) == pytest.approx(2**1.25, rel=0.01)
 
         view._scroll_from = (10, 10)
-        app.mouse_position = Offset(40, 10)  # thirty cells off
-        view._pan_x = 0
+        view._pan_x = view._pan_y = 0
+        app.mouse_position = Offset(40, 10)  # thirty cells to the right, none below
         view._scroll_step()
-        assert abs(view._pan_x) == 3, "three reaches off is three cells a tick"
+        assert view._pan_x < 0, "the view goes the way the pointer is"
+        assert view._pan_y == 0, "and the other axis does not move at all"
 
 
 async def test_a_wide_entry_in_the_stack_can_be_pulled_sideways(app: SpoiderApp):
@@ -990,3 +991,28 @@ async def test_the_stack_never_writes_over_the_map(app: SpoiderApp):
 
         rows = ["".join(char for char, _style in row[:wall]) for row in view.screen_cells()]
         assert not any("MARKERWIDE" in row for row in rows), "the stack stayed in its column"
+
+
+async def test_the_pointer_leaving_the_pane_lets_go_of_everything(app: SpoiderApp):
+    """A press held past the edge has nothing to scroll and nowhere to land."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        branch, first, _second, other = a_branch(app)
+        view = app.query_one(MindMapView)
+        point = view.point_of(first.id)
+        assert point is not None
+
+        await view.on_mouse_down(a_press(view, *point))
+        view.on_mouse_move(a_move(view, *view.point_of(other.id)))
+        await pilot.pause()
+        assert view._press is not None and view._drop == other.id
+
+        from textual.geometry import Offset
+
+        view._scroll_from = (5, 5)
+        app.mouse_position = Offset(0, 0)  # above the picture: outside it
+        view._scroll_step()
+        await pilot.pause()
+
+        assert view._press is None and view._drop is None, "the press is let go"
+        assert view._scroll_from is None and view._scroll_timer is None
+        assert app.mm.parent(first.id).id == branch.id, "and nothing was dropped"

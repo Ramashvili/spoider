@@ -932,9 +932,11 @@ class MindMapView(Widget, can_focus=True):
     #: How many rows one notch of the wheel moves the picture.
     WHEEL_STEP = 3
 
-    #: How far from the point a held middle button went down a cell of scroll a tick takes:
-    #: the further off the pointer, the faster the picture runs, as a browser does it.
-    SCROLL_REACH = 10
+    #: How many ticks a second a held middle button pulls at, and the power the distance from the
+    #: press point is raised to: a pointer ten cells off moves the picture ten to the 1.25 cells a
+    #: second, and the two axes are counted apart.
+    SCROLL_TICKS = 30
+    SCROLL_POWER = 1.25
 
     def on_mouse_scroll_down(self, event: events.MouseScrollDown) -> None:
         """A notch down reads further down, so the picture goes up under the window.
@@ -1010,15 +1012,39 @@ class MindMapView(Widget, can_focus=True):
         """Hold the picture still and let the pointer pull it: one step per tick, for as long as
         the middle button is down."""
         if self._scroll_timer is None:
-            self._scroll_timer = self.set_interval(1 / 30, self._scroll_step, pause=False)
+            self._scroll_timer = self.set_interval(
+                1 / self.SCROLL_TICKS, self._scroll_step, pause=False
+            )
 
     def _pull(self, away: int) -> int:
         """How far one tick pulls, in thousandths of a cell, for a pointer `away` cells off.
 
-        The pace is the distance over `SCROLL_REACH`, and nothing else: a hand that doubles its
-        distance from the press point doubles the speed, which is the one thing it can predict.
+        The speed is the distance raised to `SCROLL_POWER`, in cells a second, and each axis is
+        counted on its own: a pull that is mostly sideways moves the picture mostly sideways, and
+        a pointer back on the press point stops entirely.
         """
-        return away * 1000 // self.SCROLL_REACH
+        if away <= 0:
+            return 0
+        return round(away**self.SCROLL_POWER * 1000 / self.SCROLL_TICKS)
+
+    def pointer_inside(self) -> bool:
+        """True while the pointer is over this picture.
+
+        A terminal hands a move to whatever is under the pointer, so the picture learns that the
+        pointer has left only by looking where it is: a press held past the edge has nothing left
+        to scroll and nowhere to land.
+        """
+        pointer = self.app.mouse_position
+        return self.region.contains(pointer.x, pointer.y)
+
+    def let_go(self) -> None:
+        """Nothing is being held any more: no pull, no press, no drop waiting to happen."""
+        self._stop_scrolling()
+        self._scrubbing = False
+        self._press = None
+        self._dragged = False
+        self._drop = None
+        self.refresh()
 
     def _stop_scrolling(self) -> None:
         if self._scroll_timer is not None:
@@ -1037,6 +1063,9 @@ class MindMapView(Widget, can_focus=True):
         """
         if self._scroll_from is None:
             self._stop_scrolling()
+            return
+        if not self.pointer_inside():
+            self.let_go()  # the pointer left the picture: the button is up, as far as this is concerned
             return
         x, y = self._scroll_from
         pointer = self.app.mouse_position
@@ -1189,6 +1218,7 @@ class MindMapView(Widget, can_focus=True):
         The press is also remembered, because a press that travels is a drag: one that starts on
         a cell carries the selection, and one that starts on empty ground moves the picture.
         """
+        self._scrubbing = False  # a press anywhere ends whatever bar or pull was being held
         if self.spoider.mode not in ("keys", "edit"):
             return
         if self.spoider.editing:
