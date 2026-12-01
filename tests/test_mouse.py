@@ -120,18 +120,22 @@ async def test_a_second_click_on_the_same_cell_opens_it(app: SpoiderApp):
         assert app.editing, "the second press opens the cell"
 
 
-async def test_a_click_where_the_map_is_empty_changes_nothing(app: SpoiderApp):
+async def test_a_click_where_the_map_is_empty_lets_go_of_the_selection(app: SpoiderApp):
+    """A click away is how a reader says they are done with a set picked by hand."""
     async with app.run_test(size=(100, 30)) as pilot:
-        branch, _first, _second, _other = a_branch(app)
-        app.select(branch.id)
+        branch, first, _second, _other = a_branch(app)
         await pilot.pause()
-        app.picks = {branch.id}
+        view = app.query_one(MindMapView)
+        await pilot.click(MindMapView, offset=view.point_of(first.id))
+        await pilot.click(MindMapView, offset=view.point_of(branch.id), control=True)
+        await pilot.pause()
+        assert app.picks
 
         await pilot.click(MindMapView, offset=(0, 0))
         await pilot.pause()
 
-        assert app.selected == branch.id
-        assert app.picks == {branch.id}
+        assert app.picks == set(), "the set is let go"
+        assert app.selected == branch.id, "and the cursor stays where it was"
 
 
 async def test_the_wheel_moves_the_picture_under_a_still_caret(app: SpoiderApp):
@@ -789,7 +793,7 @@ async def test_a_held_middle_press_pulls_the_picture_away_from_it(app: SpoiderAp
         view._pan_x = 0
         view._scroll_step()
         await pilot.pause()
-        assert view._pan_x == -3, "a tick of that is three cells"
+        assert view._pan_x == -(view._pull(30) // 1000), "a tick of that is six cells"
 
         view._pan_x = 0
         app.mouse_position = Offset(12, 10)  # two cells right: barely anything
@@ -801,7 +805,7 @@ async def test_a_held_middle_press_pulls_the_picture_away_from_it(app: SpoiderAp
         view._scroll_from = (60, 10)
         app.mouse_position = Offset(30, 10)  # thirty cells to the left: the other way
         view._scroll_step()
-        assert view._pan_x == 3, "left pulls as well, and the other way"
+        assert view._pan_x == (view._pull(30) // 1000), "left pulls as well, and the other way"
 
         view._stop_scrolling()
         assert view._scroll_from is None
@@ -934,7 +938,7 @@ async def test_the_speed_is_the_distance_to_its_power(app: SpoiderApp):
     async with app.run_test(size=(100, 30)) as _pilot:
         a_branch(app)
         view = app.query_one(MindMapView)
-        assert view.SCROLL_POWER == pytest.approx(1.35)
+        assert view.SCROLL_POWER == pytest.approx(1.55)
         assert view._pull(0) == 0, "a pointer back on the press point stops"
         assert view._pull(10) == round(10**view.SCROLL_POWER * 1000 / view.SCROLL_TICKS)
         assert view._pull(20) / view._pull(10) == pytest.approx(2**view.SCROLL_POWER, rel=0.01)
@@ -1132,3 +1136,47 @@ async def test_a_middle_press_that_does_not_move_scrolls_nothing(app: SpoiderApp
 
         assert view._pan_x == 0 and view._pan_y == 0
         assert view._scroll_speed_for == (0, 0)
+
+
+async def test_a_held_middle_press_leaves_a_mark_where_it_started(app: SpoiderApp):
+    """A ring of arrows, inverted, at the point the pull is measured from."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        a_branch(app)
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+        await view.on_mouse_down(middle_press_at(view, 12, 8))
+        await pilot.pause()
+
+        rows = view.render().plain.split("\n")
+        assert rows[7][12] == "^", f"no ^ above the place: {rows[7]!r}"
+        assert rows[8][11] == "<" and rows[8][13] == ">", f"no < > beside it: {rows[8]!r}"
+        assert rows[9][12] == "v", f"no v below it: {rows[9]!r}"
+
+        view.on_mouse_up(
+            events.MouseUp(
+                widget=view, x=12, y=8, delta_x=0, delta_y=0, button=2,
+                shift=False, meta=False, ctrl=False,
+            )
+        )
+        await pilot.pause()
+
+        assert view._scroll_from is None
+        assert "v" not in view.render().plain.split("\n")[9][11:14], "and the mark went with it"
+
+
+async def test_the_wheel_can_be_turned_round_in_the_settings(app: SpoiderApp):
+    async with app.run_test(size=(100, 30)) as pilot:
+        a_branch(app)
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+        app.config.invert_mouse_scroll = True
+
+        view.on_mouse_scroll_down(
+            events.MouseScrollDown(
+                widget=view, x=5, y=5, delta_x=0, delta_y=1,
+                button=0, shift=False, meta=False, ctrl=False,
+            )
+        )
+        await pilot.pause()
+
+        assert view._pan_y == view.WHEEL_STEP, "the same notch, the other way round"

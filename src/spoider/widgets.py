@@ -621,6 +621,7 @@ class MindMapView(Widget, can_focus=True):
         """
         self._settle()
         columns, cells = self._rows_frame()[y]
+        cells = self._with_marker(y, columns, cells)
         caret = self._caret
         if caret is not None and self.caret_visible and caret[1] - self._offset_y == y:
             # by screen column, not by list position: a wide glyph is one cell on two columns
@@ -630,6 +631,38 @@ class MindMapView(Widget, can_focus=True):
                 cells = list(cells)
                 cells[at] = (glyph, caret_style(style, caret[2]))
         return cells
+
+    #: The held-scroll marker: a ring of arrows round the point the middle button went down on,
+    #: drawn the way a browser draws it, so the reader can see where the pull is measured from.
+    MARKER = (" ^ ", "< >", " v ")
+    #: Inverted grey: the block is the colour, the arrows are the ground showing through.
+    MARKER_STYLE = "reverse bright_black"
+
+    def _with_marker(self, y: int, columns: list[int], cells: list[tuple[str, str]]) -> list[tuple[str, str]]:
+        """The row with the held-scroll marker on it, when the marker is on this row.
+
+        The marker stands where the button went down and stays there while the picture moves under
+        it, which is what makes it useful: it says where the pull is measured from, not where the
+        map has got to.
+        """
+        if self._scroll_from is None:
+            return cells
+        x = self._scroll_from[0] - self.region.x
+        row = y - (self._scroll_from[1] - self.region.y) + 1
+        if not 0 <= row < len(self.MARKER):
+            return cells
+        shown = list(cells)
+        # the row keeps the picture column of each cell, and the picture starts where the row's
+        # first column does: a point on the screen is a column on the picture plus that start
+        first = columns[0] if columns else 0
+        for index, char in enumerate(self.MARKER[row]):
+            if char == " ":
+                continue
+            at = x - 1 + index + first
+            here = bisect_left(columns, at)
+            if here < len(columns) and columns[here] == at:
+                shown[here] = (char, self.MARKER_STYLE)
+        return shown
 
     def _rows_frame(self) -> list[tuple[list[int], list[tuple[str, str]]]]:
         """Every row of the window, drawn once for this frame.
@@ -956,7 +989,7 @@ class MindMapView(Widget, can_focus=True):
     #: press point is raised to: a pointer ten cells off moves the picture ten to the 1.25 cells a
     #: second, and the two axes are counted apart.
     SCROLL_TICKS = 30
-    SCROLL_POWER = 1.35
+    SCROLL_POWER = 1.55
 
     def on_mouse_scroll_down(self, event: events.MouseScrollDown) -> None:
         """A notch down reads further down, so the picture goes up under the window.
@@ -966,17 +999,21 @@ class MindMapView(Widget, can_focus=True):
         wheel that did nothing they could see.
         """
         event.stop()
-        if event.shift:
-            self.scroll_picture(-self.WHEEL_STEP, 0, event.x)
-        else:
-            self.scroll_picture(0, -self.WHEEL_STEP, event.x)
+        self.wheel_moved(-1 if event.shift else 0, 0 if event.shift else -1, event.x)
 
     def on_mouse_scroll_up(self, event: events.MouseScrollUp) -> None:
         event.stop()
-        if event.shift:
-            self.scroll_picture(self.WHEEL_STEP, 0, event.x)
-        else:
-            self.scroll_picture(0, self.WHEEL_STEP, event.x)
+        self.wheel_moved(1 if event.shift else 0, 0 if event.shift else 1, event.x)
+
+    def wheel_moved(self, dx: int, dy: int, x: int) -> None:
+        """A notch of the wheel, in steps of `WHEEL_STEP`, the way the reader's terminal means it.
+
+        A few terminals come out backwards, and the settings file says so: the whole notch is
+        turned round rather than each axis separately, since it is the wheel that is inverted and
+        not one of the two directions it can be pushed.
+        """
+        sign = -1 if self.spoider.config.invert_mouse_scroll else 1
+        self.scroll_picture(dx * sign * self.WHEEL_STEP, dy * sign * self.WHEEL_STEP, x)
 
     def scroll_picture(self, dx: int, dy: int, x: int) -> None:
         """Move whichever picture the pointer is over: the map, or the stack beside it."""
@@ -1080,6 +1117,7 @@ class MindMapView(Widget, can_focus=True):
         self._scroll_from = None
         self._scroll_leftover_x = self._scroll_leftover_y = 0
         self._scroll_speed_for = None
+        self.refresh()  # and the marker goes with it
 
     def _scroll_step(self) -> None:
         """One tick of the held middle button: away from where it went down, faster further off.
@@ -1129,7 +1167,13 @@ class MindMapView(Widget, can_focus=True):
         if press is None or event.button != 1:
             return
         event.stop()
-        if not dragged or press[2] is None:
+        if press[2] is None:
+            # a press on empty ground that did not travel is a click away from the cells, and a
+            # click away is how a reader lets go of a set picked by hand
+            if not dragged:
+                self.spoider.action_clear_selection()
+            return
+        if not dragged:
             return
         landed = self.cell_anywhere(int(event.x), int(event.y))
         if landed is not None and landed != press[2]:
@@ -1284,6 +1328,7 @@ class MindMapView(Widget, can_focus=True):
             if self.cell_anywhere(int(event.x), int(event.y)) is None:
                 event.stop()
                 self._scroll_from = (self.region.x + int(event.x), self.region.y + int(event.y))
+                self.refresh()  # the marker stands where the button went down
             return
         if event.button != 1:
             return

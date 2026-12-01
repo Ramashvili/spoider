@@ -52,6 +52,9 @@ class Config:
     #: the wheel moves the picture. False hands the terminal its own drag-to-select back, which is
     #: the one thing a program that turns mouse reporting on takes away.
     mouse_enabled: bool = True
+    #: A wheel notch that reads further down on most terminals reads further up on a few, and a
+    #: reader whose terminal is one of the few has no other way to say so.
+    invert_mouse_scroll: bool = False
     #: The spoider version that wrote this file, so a later one can tell whether the
     #: settings in it still mean what they meant. Empty in a file written by hand.
     created_by: str = ""
@@ -166,6 +169,8 @@ def parse(text: str, known: Collection[str] | None = None) -> Config:
             config.hot_reload = value.lower() in TRUE_WORDS
         elif name == "mouse_enabled":
             config.mouse_enabled = value.lower() in TRUE_WORDS
+        elif name == "invert_mouse_scroll":
+            config.invert_mouse_scroll = value.lower() in TRUE_WORDS
         elif name == "marks_default":
             marks = marks_of(value.split())
             if marks:
@@ -478,6 +483,9 @@ def render_config(
         "# double-click edits it, and the wheel moves the picture. False gives the terminal its",
         "# own drag-to-select back.",
         f"{INDENT}mouse_enabled = {yes(config.mouse_enabled)}",
+        "# true or false: turn the wheel the other way round. Most terminals scroll down when the",
+        "# wheel goes down; a few come out backwards, and this is the switch that puts them right",
+        f"{INDENT}invert_mouse_scroll = {yes(config.invert_mouse_scroll)}",
         "",
         *banner("# Appearance"),
         "# true or false: hide the bar of keys along the bottom",
