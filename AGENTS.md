@@ -616,6 +616,18 @@ markdown` says which flag and which format; "markdown writes the map as a docume
 them looking for the part of it they broke. The same holds for a flag given no value: it answers
 with the names that may be given, not with "expected one argument".
 
+A refusal opens with the kind of mistake it is, in a few words and a semicolon, before the
+sentence that explains it: `wrong value; …`, `incompatible arguments; …`, `unusable destination;
+…`, `not a map; …`. Errors with the same reason share the same words, so a reader who has met one
+knows what the next one is about before reading it. The categories are a help, not a taxonomy: a
+message that fits none states its own reason, and a new one that fits an existing reason joins
+that reason's words rather than inventing a near neighbour.
+
+Every refusal is printed by one function, so they all read `spoider: ERROR: ` and the word is
+red on a terminal that can show it, plain when stderr is a pipe or `NO_COLOR` is set. argparse
+raises through the same function: its own `prog: error:` line would be a second shape for the
+same kind of sentence.
+
 ## Export safety
 
 `write_svg` and `outline.export_document` both refuse to replace an existing file without

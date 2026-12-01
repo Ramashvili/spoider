@@ -13,7 +13,7 @@ import time
 import zlib
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import ClassVar, cast
+from typing import ClassVar, NoReturn, cast
 from zipimport import zipimporter
 
 from textual import events
@@ -2230,8 +2230,36 @@ class _Help(argparse.HelpFormatter):
         return "\n\n".join(filled)
 
 
+def refused(message: str) -> None:
+    """A refusal on stderr: `spoider: ERROR: …`, the word red where a terminal can show it.
+
+    `ERROR` in capitals so the eye lands on it before the sentence; the colour is the terminal's
+    own red, and both are dropped when stderr is not a terminal or `NO_COLOR` is set, the way the
+    install plan's colours are. It is stderr that decides, not stdout: a refusal is read by the
+    shell and by a log.
+    """
+    word = "ERROR"
+    if sys.stderr.isatty() and not os.environ.get("NO_COLOR"):
+        word = f"\033[31m{word}\033[39m"
+    print(f"spoider: {word}: {message}", file=sys.stderr)
+
+
+class RefusingParser(argparse.ArgumentParser):
+    """argparse, with its own refusals printed the way every other refusal is.
+
+    argparse writes `prog: error: message`; a reader who has learnt that this program says
+    `spoider: ERROR: what you typed`, with the reason after it, should not meet a second shape
+    for the same kind of sentence.
+    """
+
+    def error(self, message: str) -> NoReturn:
+        self.print_usage(sys.stderr)
+        refused(message)
+        raise SystemExit(2)
+
+
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(
+    parser = RefusingParser(
         prog="spoider",
         description="TUI mind map editor: one map, one bar of keys, your terminal's colours.",
         epilog=(
@@ -2405,11 +2433,17 @@ def main(argv: list[str] | None = None) -> None:
     )
     args = parser.parse_args(argv)
     if args.cursor is not None and not args.cursor.strip():
-        parser.error("--cursor needs a cell: 0 for the root, 7.4.9 for a path, or an id")
+        parser.error(
+            "missing argument; --cursor needs a cell: 0 for the root, ADDRESS for a path "
+            "(example: --cursor 7.4.9), or a cell ID"
+        )
     verbs = [args.add_child_to is not None, args.add_stack, args.edit_cell is not None]
     editing_asked = any(verbs)
     if sum(verbs) > 1:
-        parser.error("one of --add-child-to, --add-to-cut-stack or --edit at a time")
+        parser.error(
+            "incompatible arguments; only one of --add-child-to, --add-to-cut-stack or --edit "
+            "is allowed at a time"
+        )
     knobs = (
         ("--set-id", args.set_id),
         ("--text", args.text),
@@ -2421,24 +2455,35 @@ def main(argv: list[str] | None = None) -> None:
     if named and not editing_asked:
         verb = "belongs" if len(named) == 1 else "belong"
         parser.error(
-            f"{', '.join(named)} {verb} to an edit: "
+            f"incomplete arguments; {', '.join(named)} {verb} to an edit: "
             "name --add-child-to, --add-to-cut-stack or --edit"
         )
     if args.set_id is not None and args.edit_cell is not None:
-        parser.error("--set-id names a new cell; it goes with --add-child-to or --add-to-cut-stack")
+        parser.error(
+            "incompatible arguments; --set-id names a new cell; it goes with --add-child-to or "
+            "--add-to-cut-stack"
+        )
     if editing_asked and args.print_cell is not None:
-        parser.error("choose --print or an edit, not both")
+        parser.error("incompatible arguments; choose --print or --edit, not both")
     if (editing_asked or args.print_cell is not None) and args.export:
-        parser.error("choose --print or an edit, or --export, not both")
+        parser.error("incompatible arguments; choose only one of --print, --edit or --export")
     if editing_asked or args.print_cell is not None:
         if args.demo:
-            parser.error("--print and the edits work on a map file: no --demo")
+            parser.error("file not specified; --print and --edit work on a map file: no --demo")
         if args.cursor is not None:
-            parser.error("--cursor opens the map; it does not go with --print or an edit")
+            parser.error(
+                "incompatible arguments; --cursor opens the map; it does not go with --print or "
+                "--edit"
+            )
     if args.output is not None and not args.export:
-        parser.error("-o names where a map is written; use it with --export svg")
+        parser.error(
+            "incompatible arguments; -o/--output names where a map is written; use it with "
+            "--export"
+        )
     if args.export and args.output is None and args.export not in TEXT_FORMATS:
-        parser.error(f"{args.export} is a picture: name the file with -o/--output")
+        parser.error(
+            f"destination for {args.export} is missing; name the destination with -o/--output PATH"
+        )
     if args.install_desktop:
         # the desktop and nothing else: the settings file is the editor's business, and a
         # registration that mentioned it would be asking about a file it has no use for
@@ -2457,15 +2502,15 @@ def main(argv: list[str] | None = None) -> None:
         )
 
         if path is None:
-            parser.error("--print and the edits need a map to read")
+            parser.error("file not specified; --print and --edit need a file to read")
         try:
             before = digest(path.read_bytes())
             map_ = MindMap.load(path)
         except MapFileError as exc:
-            print(f"spoider: {exc}", file=sys.stderr)
+            refused(str(exc))
             raise SystemExit(2) from None
         except OSError as exc:
-            print(f"spoider: cannot read {path}: {exc.strerror or exc}", file=sys.stderr)
+            refused(f"cannot read {path}: {exc.strerror or exc}")
             raise SystemExit(2) from None
         try:
             if args.print_cell is not None:
@@ -2507,14 +2552,15 @@ def main(argv: list[str] | None = None) -> None:
                 # another script, or the editor, wrote between the read and this line: its work is
                 # newer than the change this verb would make, so nothing is written
                 raise CommandError(
-                    "the map changed while this was being written: nothing was saved"
+                    "file changed; the map changed while this was being written, so nothing "
+                    "was saved"
                 )
             map_.save(path)
         except CommandError as exc:
-            print(f"spoider: {exc}", file=sys.stderr)
+            refused(str(exc))
             raise SystemExit(2) from None
         except OSError as exc:
-            print(f"spoider: cannot write {path}: {exc.strerror or exc}", file=sys.stderr)
+            refused(f"cannot write {path}: {exc.strerror or exc}")
             raise SystemExit(2) from None
         print(made.id)
         raise SystemExit(0)
@@ -2523,18 +2569,19 @@ def main(argv: list[str] | None = None) -> None:
 
         # a document has no colours and no face; naming them would only mislead, so the flag is
         # named back rather than dropped: the reader typed something the format cannot hold
-        refused = [
+        named_flags = [
             flag
             for flag, given in (("--palette", args.palette), ("--font", args.font))
             if given is not None
         ]
-        if args.export in TEXT_FORMATS and refused:
-            flags = " and ".join(refused)
+        if args.export in TEXT_FORMATS and named_flags:
+            flags = " and ".join(named_flags)
             parser.error(
-                f"{flags} flag{'s' if len(refused) > 1 else ''} not allowed for {args.export}"
+                f"incompatible arguments; {flags} "
+                f"flag{'s' if len(named_flags) > 1 else ''} not allowed for {args.export}"
             )
         if path is None:
-            parser.error("--export needs a map to read")
+            parser.error("file not specified; --export needs a file to read")
         if args.output is None:
             # a document piped somewhere: what it holds goes to stderr, so a pipe stays the
             # document and nothing else
@@ -2570,11 +2617,11 @@ def main(argv: list[str] | None = None) -> None:
                     with_stack=not args.no_stack,
                 )
         except ExportError as exc:
-            print(f"spoider: {exc}", file=sys.stderr)
+            refused(str(exc))
             raise SystemExit(2) from None
         except OSError as exc:
             where = exc.filename or args.output
-            print(f"spoider: cannot write {where}: {exc.strerror or exc}", file=sys.stderr)
+            refused(f"cannot write {where}: {exc.strerror or exc}")
             raise SystemExit(2) from None
         print(f"wrote {written} ({caption})")
         raise SystemExit(0)

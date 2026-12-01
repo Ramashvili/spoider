@@ -280,9 +280,9 @@ def write_svg(sheet: Sheet, path: Path, *, overwrite: bool = False) -> Path:
         raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(path))
     if Path(path).expanduser().is_dir():
         # a folder is never a thing to replace, so --force is not the answer and is not offered
-        raise ExportError(f"{path} is a directory: -o names the file to write, not the folder to put it in")
+        raise ExportError(f"unusable destination; {path} is a directory: -o names the file to write, not the folder to put it in")
     if path.exists() and not overwrite:
-        raise ExportError(f"{path} already exists; use --force to allow replace")
+        raise ExportError(f"unusable destination; {path} already exists: use --force to allow replacing it")
     written = Path(path).expanduser()
     write_atomic(written, svg(sheet))
     return written
@@ -334,35 +334,38 @@ def export_map(
     # a bare --palette asks which ones there are, and so does a name that spells none
     if palette_name == "":
         known = ", ".join(item.name for item in PALETTES)
-        raise ExportError(f"no palette named; there is {known}")
+        raise ExportError(f"unknown palette; a --palette needs a name: there is {known}")
     palette = by_name(palette_name or "paper")
     if palette is None:
         known = ", ".join(item.name for item in PALETTES)
-        raise ExportError(f"no palette called {palette_name}; there is {known}")
+        raise ExportError(f"unknown palette; no palette called {palette_name}: there is {known}")
 
     # only TrueType travels: a CFF face embeds, loads and then draws nothing at all, and a
     # bitmap face cannot be scaled, so both would leave a viewer to pick a substitute
     drawable = usable()
     if font_name == "":
-        raise ExportError(f"no typeface named; there is {offered()}")
+        raise ExportError(f"unknown typeface; a --font needs a name: there is {offered()}")
     if font_name:
         font = font_by_name(font_name)
         if font is None or not font.available:
-            raise ExportError(f"no typeface called {font_name}; there is {offered()}")
+            raise ExportError(f"unknown typeface; no typeface called {font_name}: there is {offered()}")
         if font not in drawable:
             raise ExportError(
-                f"{font.label} is not a TrueType face, so a viewer would draw nothing; "
-                f"there is {offered()}"
+                f"unusable typeface; {font.label} is not a TrueType face, so a viewer would "
+                f"draw nothing: there is {offered()}"
             )
     else:
         # the face that ships with spoider, so the same map and palette make the same picture on a
         # machine with no fonts, a machine with a hundred, and the runner that has neither
         font = bundled()
         if not font.available or not is_truetype(str(font.path)):
-            raise ExportError("the face that ships with spoider is missing; name one with --font")
+            raise ExportError(
+                "unusable typeface; the face that ships with spoider is missing: name one with "
+                "--font"
+            )
 
     sheet = compose(document=document, palette=palette, font=font, with_stack=with_stack)
     target = output or path.with_suffix(".svg")
     if target.exists() and target.resolve() == Path(path).expanduser().resolve():
-        raise ExportError(f"{target} is the map itself; choose another name")
+        raise ExportError(f"unusable destination; {target} is the map itself: choose another name")
     return write_svg(sheet, target, overwrite=overwrite), sheet

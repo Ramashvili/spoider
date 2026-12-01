@@ -165,7 +165,7 @@ class Node:
         if not isinstance(data, dict):
             return None
         if depth >= MAX_DEPTH:  # depth 0 is the root, so this caps the chain at MAX_DEPTH
-            raise MapFileError(f"the map is nested more than {MAX_DEPTH} levels deep")
+            raise MapFileError(f"not a map; the map is nested more than {MAX_DEPTH} levels deep")
 
         node_id = clean(data.get("id") or "")
         if not node_id or node_id in seen:
@@ -177,7 +177,7 @@ class Node:
         text = clean_text("" if raw_text is None else raw_text)
         if len(text) > MAX_CELL_CHARS:
             raise MapFileError(
-                f"a cell holds more than {MAX_CELL_CHARS} characters"
+                f"not a map; a cell holds more than {MAX_CELL_CHARS} characters"
             )
         node = cls(
             text=text,
@@ -555,10 +555,10 @@ class MindMap:
     @classmethod
     def from_dict(cls, data: dict, marks: Sequence[str] | None = None) -> MindMap:
         if not isinstance(data, dict):
-            raise MapFileError("a map file must hold a JSON object at the top level")
+            raise MapFileError("not a map; a map file must hold a JSON object at the top level")
         root_data = data.get("root")
         if not isinstance(root_data, dict):
-            raise MapFileError("the map has no root node")
+            raise MapFileError("not a map; the map has no root node")
         root = Node.from_dict(root_data)
         try:
             # 1e400 is valid JSON and parses to infinity, which int() refuses
@@ -614,9 +614,9 @@ class MindMap:
         try:
             raw = path.read_text(encoding="utf-8")
         except OSError as exc:
-            raise MapFileError(f"cannot read {clean(path.name)}: {exc.strerror or exc}") from exc
+            raise MapFileError(f"cannot read the map; {clean(path.name)}: {exc.strerror or exc}") from exc
         except UnicodeDecodeError as exc:
-            raise MapFileError(f"{clean(path.name)} is not UTF-8 text") from exc
+            raise MapFileError(f"cannot read the map; {clean(path.name)} is not UTF-8 text") from exc
         return cls.of_text(raw, marks=marks, name=path.name)
 
     @classmethod
@@ -632,13 +632,13 @@ class MindMap:
         try:
             data = json.loads(raw)
         except RecursionError as exc:
-            raise MapFileError(f"{clean(name)} is nested far too deeply") from exc
+            raise MapFileError(f"not a map; {clean(name)} is nested far too deeply") from exc
         except ValueError as exc:
-            raise MapFileError(f"{clean(name)} is not valid JSON: {exc}") from exc
+            raise MapFileError(f"not a map; {clean(name)} is not valid JSON: {exc}") from exc
         try:
             return cls.from_dict(data, marks=marks)
         except RecursionError as exc:  # belt and braces: _build is bounded too
-            raise MapFileError(f"{clean(name)} is nested far too deeply") from exc
+            raise MapFileError(f"not a map; {clean(name)} is nested far too deeply") from exc
 
     # -- fixtures -------------------------------------------------------
 

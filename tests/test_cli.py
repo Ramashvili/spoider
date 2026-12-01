@@ -206,7 +206,7 @@ def test_a_picture_still_needs_a_file(tmp_path, capsys):
         assert exit_code.code == 2
     else:
         raise AssertionError("svg without -o should be refused")
-    assert "name the file" in capsys.readouterr().err
+    assert "destination for svg is missing" in capsys.readouterr().err
 
 
 def test_a_cell_that_is_not_in_the_map_is_refused(tmp_path, capsys):
@@ -384,7 +384,7 @@ def test_export_refuses_names_it_does_not_have(tmp_path: Path, capsys):
     with pytest.raises(SystemExit) as done:
         main([str(source), "--export", "svg", "-o", str(tmp_path / "x.svg"), "--palette", "purple"])
     assert done.value.code == 2
-    assert "no palette called purple" in capsys.readouterr().err
+    assert "unknown palette; no palette called purple" in capsys.readouterr().err
 
 
 def test_a_bare_palette_or_font_asks_which_ones_there_are(tmp_path: Path, capsys):
@@ -393,10 +393,10 @@ def test_a_bare_palette_or_font_asks_which_ones_there_are(tmp_path: Path, capsys
 
     source = Path(__file__).parent.parent / "src/spoider/data/manual.spoider"
     for flag, told in (
-        ("--palette", ("no palette named; there is paper, coloured-paper, coloured-ink, ink",)),
+        ("--palette", ("unknown palette; a --palette needs a name: there is paper, coloured-paper, coloured-ink, ink",)),
         # the palettes are the same four everywhere; the faces differ by machine, so only the
         # sentence and the shipped one are asked for
-        ("--font", ("no typeface named; there is ", "dejavu-sans-mono (the default)")),
+        ("--font", ("unknown typeface; a --font needs a name: there is ", "dejavu-sans-mono (the default)")),
     ):
         with pytest.raises(SystemExit) as done:
             main([str(source), "--export", "svg", "-o", str(tmp_path / "x.svg"), flag])
@@ -435,12 +435,12 @@ def test_the_format_and_the_file_are_two_flags(tmp_path: Path, capsys):
     with pytest.raises(SystemExit) as without_file:
         main([str(source), "--export", "svg"])
     assert without_file.value.code == 2
-    assert "name the file with -o" in capsys.readouterr().err
+    assert "destination for svg is missing; name the destination with -o/--output PATH" in capsys.readouterr().err
 
     with pytest.raises(SystemExit) as without_format:
         main([str(source), "-o", str(tmp_path / "x.svg")])
     assert without_format.value.code == 2
-    assert "-o names where a map is written" in capsys.readouterr().err
+    assert "-o/--output names where a map is written" in capsys.readouterr().err
 
     with pytest.raises(SystemExit) as unknown:
         main([str(source), "--export", "pdf", "-o", str(tmp_path / "x.svg")])

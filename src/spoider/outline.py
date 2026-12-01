@@ -213,7 +213,7 @@ def document_of(
     elif form == "mermaid":
         body = mermaid(document)
     else:
-        raise ExportError(f"no such form: {form}; there is {', '.join(EXPORT_FORMATS)}")
+        raise ExportError(f"unknown format; no form called {form}: there is {', '.join(EXPORT_FORMATS)}")
 
     summary = counted(document.count(), "cell")
     if form != "mermaid" and with_stack and document.cut_stack:
@@ -239,14 +239,14 @@ def export_document(
 
     target = output.expanduser()
     if target.exists() and target.resolve() == Path(path).expanduser().resolve():
-        raise ExportError(f"{target} is the map itself; choose another name")
+        raise ExportError(f"unusable destination; {target} is the map itself: choose another name")
     if not target.parent.is_dir():
         # the atomic writer would build the road; an export writes the file and no more
         raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(target))
     if target.is_dir():
         # a folder is never a thing to replace, so --force is not the answer and is not offered
-        raise ExportError(f"{target} is a directory: -o names the file to write, not the folder to put it in")
+        raise ExportError(f"unusable destination; {target} is a directory: -o names the file to write, not the folder to put it in")
     if target.exists() and not overwrite:
-        raise ExportError(f"{target} already exists; use --force to allow replace")
+        raise ExportError(f"unusable destination; {target} already exists: use --force to allow replacing it")
     write_atomic(target, body)
     return target, summary

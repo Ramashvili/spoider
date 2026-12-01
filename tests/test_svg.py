@@ -257,10 +257,10 @@ def test_export_map_writes_the_file_and_says_what_it_holds(tmp_path: Path):
 def test_a_palette_or_face_that_is_not_there_is_an_error(tmp_path: Path):
     with pytest.raises(ExportError) as bad_palette:
         export_map(MANUAL, output=tmp_path / "x.svg", palette_name="purple")
-    assert "no palette called purple" in str(bad_palette.value)
+    assert "unknown palette; no palette called purple" in str(bad_palette.value)
     with pytest.raises(ExportError) as bad_font:
         export_map(MANUAL, output=tmp_path / "x.svg", font_name="no-such-face")
-    assert "no typeface called no-such-face" in str(bad_font.value)
+    assert "unknown typeface; no typeface called no-such-face" in str(bad_font.value)
 
 
 def test_the_folder_has_to_exist(tmp_path: Path):
@@ -457,4 +457,4 @@ def test_a_face_that_cannot_be_drawn_with_is_not_offered(tmp_path: Path, monkeyp
 
     with pytest.raises(ExportError) as refused:
         writer.export_map(MANUAL, output=tmp_path / "never.svg", font_name="cff-face")
-    assert "cff-face" not in str(refused.value).split("; there is ")[1]
+    assert "cff-face" not in str(refused.value).split(": there is ")[1]

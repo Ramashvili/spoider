@@ -39,7 +39,7 @@ def flag_collapsed(text: str) -> bool:
         return True
     if word in FALSE_WORDS:
         return False
-    raise CommandError(f"--collapsed takes true or false, not {text!r}")
+    raise CommandError(f"wrong value; --collapsed takes true or false, not {text!r}")
 
 
 def flag_justify(text: str) -> int:
@@ -48,11 +48,13 @@ def flag_justify(text: str) -> int:
         number = int(text.strip())
     except ValueError:
         raise CommandError(
-            f"--justify takes a width from {JUSTIFY_MIN} to {JUSTIFY_MAX}, not {text!r}"
+            f"wrong value; --justify takes a width from {JUSTIFY_MIN} to {JUSTIFY_MAX}, "
+            f"not {text!r}"
         ) from None
     if not JUSTIFY_MIN <= number <= JUSTIFY_MAX:
         raise CommandError(
-            f"--justify takes a width from {JUSTIFY_MIN} to {JUSTIFY_MAX}, not {number}"
+            f"wrong value; --justify takes a width from {JUSTIFY_MIN} to {JUSTIFY_MAX}, "
+            f"not {number}"
         )
     return number
 
@@ -61,7 +63,7 @@ def one_cell(mm: MindMap, where: str) -> tuple[Node, bool]:
     """The cell `where` names, or a sentence saying it names none."""
     found = find(mm, where)
     if found is None:
-        raise CommandError(f"the map has no cell at {where!r}")
+        raise CommandError(f"unknown cell; the map has no cell at {where!r}")
     return found
 
 
@@ -74,9 +76,15 @@ def _checked_id(mm: MindMap, wanted: str | None) -> str:
     if wanted is None:
         return new_id()
     if not wanted.strip() or any(character.isspace() for character in wanted):
-        raise CommandError(f"an id cannot be {wanted!r}")
+        raise CommandError(
+            f"wrong id; an id cannot be {wanted!r}: an id is at least one character and "
+            "holds no spaces"
+        )
     if cell(mm, wanted) is not None:
-        raise CommandError(f"the map already has a cell with id {wanted!r}")
+        raise CommandError(
+            f"duplicate id; the map already has a cell with id {wanted!r}: choose another "
+            "value, or use --edit to change the cell that has it"
+        )
     return wanted
 
 
@@ -179,7 +187,7 @@ def edit(
     """
     node, _on_stack = one_cell(mm, where)
     if path is not None and locked(path, node.id):
-        raise CommandError(f"cell {node.id} is locked by another instance")
+        raise CommandError(f"locked cell; {node.id} is open in another instance")
     if text is not None or justify is not None:
         node.text = _wrapped(clean_text(text if text is not None else node.text), justify)
     if mark is not None:

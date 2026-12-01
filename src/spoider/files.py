@@ -56,9 +56,9 @@ def write_atomic(path: Path, data: str | bytes) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         if not path.is_file():
-            raise WriteRefused("it is not a regular file")
+            raise WriteRefused("unusable destination; it is not a regular file")
         if not os.access(path, os.W_OK):
-            raise WriteRefused("the file is read-only; change its mode first")
+            raise WriteRefused("unusable destination; the file is read-only: change its mode first")
     handle, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name[:120]}.", suffix=".tmp")
     try:
         # Two branches rather than one clever call: the mode decides the stream's type, and a bytes

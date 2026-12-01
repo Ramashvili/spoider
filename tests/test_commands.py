@@ -424,7 +424,7 @@ def test_editing_a_locked_cell_is_refused(tmp_path: Path):
     claims.write(path, "elsewhere:4242:1795717962", alpha.id)
     loaded = MindMap.load(path)
 
-    with pytest.raises(CommandError, match=f"cell {alpha.id} is locked by another instance"):
+    with pytest.raises(CommandError, match=f"locked cell; {alpha.id} is open in another instance"):
         edit(loaded, alpha.id, path=path, text="under their hands")
 
     assert MindMap.load(path).root.children[0].text == "alpha", "nothing was written"
@@ -479,7 +479,7 @@ def test_the_refusal_says_which_cell_and_whose(tmp_path: Path, capsys):
         raise AssertionError("a locked cell should be refused")
 
     said = capsys.readouterr().err
-    assert f"cell {alpha.id} is locked by another instance" in said
+    assert f"locked cell; {alpha.id} is open in another instance" in said
     assert "4242" not in said, "the pid is nobody's business"
 
 
