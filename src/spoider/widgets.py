@@ -296,6 +296,8 @@ class MindMapView(Widget, can_focus=True):
         self._clicks = 0
         #: True while the button is down on the stack's bar and the picture is following it.
         self._scrubbing = False
+        #: The picture the press or the pull belongs to: the map, or the stack beside it.
+        self._pane = "map"
         #: Where the button went down, on which cell, and where the pointer has been since: a
         #: press that travels is a drag, and what it does depends on where it started.
         self._press: tuple[int, int, str | None] | None = None
@@ -1032,6 +1034,10 @@ class MindMapView(Widget, can_focus=True):
         map larger than the window without touching the keyboard. A press that started on a cell
         carries the selection, and the cell it ends on is where the selection goes.
         """
+        if self.pane_at(int(event.x)) != self._pane:
+            if self._scrubbing or self._press is not None or self._scroll_from is not None:
+                self.let_go()
+            return
         if self._scrubbing:
             self.scrollbar_to(int(event.y))
             return
@@ -1091,15 +1097,26 @@ class MindMapView(Widget, can_focus=True):
         size = round(abs(away) ** self.SCROLL_POWER * 1000 / self.SCROLL_TICKS)
         return size if away > 0 else -size
 
-    def pointer_inside(self) -> bool:
-        """True while the pointer is over this picture.
+    #: Which picture a column of the screen belongs to: the stack's own column, or the map.
+    def pane_at(self, x: int) -> str:
+        return "stack" if self.in_stack(x) else "map"
 
-        A terminal hands a move to whatever is under the pointer, so the picture learns that the
-        pointer has left only by looking where it is: a press held past the edge has nothing left
-        to scroll and nowhere to land.
-        """
+    def pointer_pane(self) -> str | None:
+        """The pane the pointer is over, or None when it is off the picture altogether."""
         pointer = self.app.mouse_position
-        return self.region.contains(pointer.x, pointer.y)
+        if not self.region.contains(pointer.x, pointer.y):
+            return None
+        return self.pane_at(int(pointer.x - self.region.x))
+
+    def pointer_in_pane(self, pane: str) -> bool:
+        """True while the pointer is over the picture the press belongs to.
+
+        The map and the stack share a screen: a press that started in one of them and wandered into
+        the other has left the thing it was pressed on, and a press that has left is a press that
+        was let go. A terminal hands a move to whatever is under the pointer, so this is the only
+        way the picture hears about a pointer that has gone elsewhere.
+        """
+        return self.pointer_pane() == pane
 
     def let_go(self) -> None:
         """Nothing is being held any more: no pull, no press, no drop waiting to happen."""
@@ -1130,7 +1147,7 @@ class MindMapView(Widget, can_focus=True):
         if self._scroll_from is None:
             self._stop_scrolling()
             return
-        if not self.pointer_inside():
+        if not self.pointer_in_pane(self._pane):
             self.let_go()  # the pointer left the picture: the button is up, as far as this is concerned
             return
         x, y = self._scroll_from
@@ -1150,13 +1167,20 @@ class MindMapView(Widget, can_focus=True):
         self._scroll_leftover_x -= away_x * 1000
         self._scroll_leftover_y -= away_y * 1000
         if away_x or away_y:
-            # the column is decided by where the pointer is across the picture, not by the press
-            self.scroll_picture(-away_x, -away_y, pointer.x - self.region.x)
+            # the picture moved is the one the press belongs to, not whichever one the pointer has
+            # wandered over: a pull that crossed the wall has already been let go above
+            if self._pane == "stack":
+                self.pan_panel_by(-away_y, -away_x)
+            else:
+                self.pan_by(-away_x, -away_y)
 
     def on_mouse_up(self, event: events.MouseUp) -> None:
         """The end of a drag: the selection goes under the cell it was let go on."""
         if event.button == 2:
             self._stop_scrolling()
+            return
+        if self.pane_at(int(event.x)) != self._pane:
+            self.let_go()  # let go in another picture: nothing was dropped there
             return
         if self._scrubbing:
             self._scrubbing = False
@@ -1299,6 +1323,7 @@ class MindMapView(Widget, can_focus=True):
         a cell carries the selection, and one that starts on empty ground moves the picture.
         """
         self._scrubbing = False  # a press anywhere ends whatever bar or pull was being held
+        self._stop_scrolling()
         if self.spoider.mode not in ("keys", "edit"):
             return
         if self.spoider.editing:
@@ -1327,6 +1352,7 @@ class MindMapView(Widget, can_focus=True):
             # the screen are two different places, two rows apart on a screen with a bar on top.
             if self.cell_anywhere(int(event.x), int(event.y)) is None:
                 event.stop()
+                self._pane = self.pane_at(int(event.x))
                 self._scroll_from = (self.region.x + int(event.x), self.region.y + int(event.y))
                 self.refresh()  # the marker stands where the button went down
             return
@@ -1336,6 +1362,7 @@ class MindMapView(Widget, can_focus=True):
             # the bar is the stack in miniature: a press on it goes to that part of the stack, and
             # holding the button scrubs the way a browser's bar does
             event.stop()
+            self._pane = "stack"
             self._scrubbing = True
             self.scrollbar_to(int(event.y))
             return
@@ -1345,6 +1372,7 @@ class MindMapView(Widget, can_focus=True):
             return
         node_id = self.cell_anywhere(int(event.x), int(event.y))
         event.stop()
+        self._pane = self.pane_at(int(event.x))
         self._press = (event.x, event.y, node_id)
         self._moved_to = (event.x, event.y)
         self._dragged = False

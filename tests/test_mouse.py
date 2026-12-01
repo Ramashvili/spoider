@@ -1180,3 +1180,58 @@ async def test_the_wheel_can_be_turned_round_in_the_settings(app: SpoiderApp):
         await pilot.pause()
 
         assert view._pan_y == view.WHEEL_STEP, "the same notch, the other way round"
+
+
+async def test_a_drag_that_crosses_the_wall_lands_nowhere(app: SpoiderApp):
+    """The map and the stack are two documents: a press that left one was let go of it."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        branch, first, _second, _other = a_branch(app)
+        app.select(branch.id)
+        await pilot.pause()
+        app.action_cut()
+        await pilot.pause()
+        app.action_toggle_stack()
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+        panel = app.stack_layout()
+        assert panel is not None
+        left, top = view._panel_origin(panel, *view.size)
+        box = panel.box(first.id)
+        assert box is not None
+
+        app.select(app._stack_entries()[0].id)
+        await pilot.pause()
+
+        await view.on_mouse_down(a_press(view, left + box.cx, top + box.cy))
+        view.on_mouse_move(a_move(view, 5, 5))  # over the map, across the wall
+        await pilot.pause()
+        assert view._press is None, "the drag let go at the wall"
+
+        view.on_mouse_up(a_release(view, 5, 5))
+        await pilot.pause()
+        assert app._stack_doc().parent(first.id) is not None, "nothing was dropped away"
+
+
+async def test_a_pull_started_in_the_stack_stops_at_the_wall(app: SpoiderApp):
+    from textual.geometry import Offset
+
+    async with app.run_test(size=(100, 30)) as pilot:
+        a_branch(app)
+        a_tall_stack(app)
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+        assert view.region.y >= 0
+
+        await view.on_mouse_down(middle_press_at(view, 95, 6))
+        assert view._pane == "stack"
+        app.mouse_position = Offset(view.region.x + 95, view.region.y + 20)
+        view._scroll_step()
+        moved = view._panel_pan_y
+        assert moved < 0, "the stack answered the pull"
+
+        app.mouse_position = Offset(view.region.x + 5, view.region.y + 20)  # over the map
+        view._scroll_step()
+        await pilot.pause()
+
+        assert view._scroll_from is None, "the pull let go at the wall"
+        assert view._pan_y == 0, "and the map never moved"
