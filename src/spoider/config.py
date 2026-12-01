@@ -248,7 +248,7 @@ class Migration:
 #: the default, and the line appears the next time the file is written), so it adds nothing here:
 #: a file is rewritten when it must be, not once per release.
 def carry_mouse_settings(config: Config, path: Path) -> None:
-    """0.8.0: the pointer is followed, the wheel turns the reader's way, and the file says so.
+    """0.7.1: the pointer is followed, the wheel turns the reader's way, and the file says so.
 
     Both settings are new together, so they arrive together: one step rewrites the file once and
     the template writes both lines. There is nothing to carry, and that is the point — a file
@@ -265,7 +265,7 @@ MIGRATIONS: tuple[tuple[str, str, Callable[[Config, Path], None]], ...] = (
         carry_renamed_settings,
     ),
     (
-        "0.8.0",
+        "0.7.1",
         "the pointer is followed, the wheel turns the reader's way, and the file says so",
         carry_mouse_settings,
     ),
