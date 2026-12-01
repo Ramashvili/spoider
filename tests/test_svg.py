@@ -441,3 +441,20 @@ def test_a_mark_names_the_emoji_faces_first(manual):
         "map is drawn in"
     )
     assert not plain.get("font-family"), "an ordinary glyph inherits the map's own face"
+
+
+def test_a_face_that_cannot_be_drawn_with_is_not_offered(tmp_path: Path, monkeypatch):
+    """A name in the list is a name that works: a CFF face would only get a refusal."""
+    from spoider import svg as writer
+    from spoider.palettes import Font
+
+    cff = Font("cff-face", "A CFF Face", MANUAL, "A CFF Face")  # a map file: not a font
+    monkeypatch.setattr(writer, "fonts", lambda: (bundled(), cff))
+
+    listed = writer.offered()
+    assert "dejavu-sans-mono" in listed, "the shipped face is offered"
+    assert "cff-face" not in listed, "a face that draws nothing is not"
+
+    with pytest.raises(ExportError) as refused:
+        writer.export_map(MANUAL, output=tmp_path / "never.svg", font_name="cff-face")
+    assert "cff-face" not in str(refused.value).split("; there is ")[1]

@@ -288,6 +288,16 @@ def write_svg(sheet: Sheet, path: Path, *, overwrite: bool = False) -> Path:
     return written
 
 
+def usable() -> list[Font]:
+    """The faces an export can actually draw with: the ones present, and TrueType.
+
+    A CFF face embeds, loads and then draws nothing at all, and a bitmap face cannot be scaled, so
+    neither can be asked for by name. Both messages that list faces list this list, so the names a
+    reader is offered are the names that work.
+    """
+    return [face for face in fonts() if face.available and is_truetype(str(face.path))]
+
+
 def offered() -> str:
     """The faces a writer may name, in order, with the one an export takes by itself marked.
 
@@ -298,7 +308,7 @@ def offered() -> str:
     shipped = bundled()
     return ", ".join(
         f"{face.name} (the default)" if face.name == shipped.name else face.name
-        for face in fonts()
+        for face in usable()
     )
 
 
@@ -328,16 +338,15 @@ def export_map(
 
     # only TrueType travels: a CFF face embeds, loads and then draws nothing at all, and a
     # bitmap face cannot be scaled, so both would leave a viewer to pick a substitute
-    usable = [face for face in fonts() if face.available and is_truetype(str(face.path))]
+    drawable = usable()
     if font_name:
         font = font_by_name(font_name)
         if font is None or not font.available:
             raise ExportError(f"no typeface called {font_name}; there is {offered()}")
-        if font not in usable:
-            known = ", ".join(face.name for face in usable) or "none on this machine"
+        if font not in drawable:
             raise ExportError(
                 f"{font.label} is not a TrueType face, so a viewer would draw nothing; "
-                f"there is {known}"
+                f"there is {offered()}"
             )
     else:
         # the face that ships with spoider, so the same map and palette make the same picture on a

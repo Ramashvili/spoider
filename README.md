@@ -277,7 +277,7 @@ A map is a terminal picture, and a terminal is not always the thing you want to 
 `--export` names the format to write, `-o` names the file, and spoider exits without opening a
 screen.
 
-The picture is `svg`:
+The picture is `svg`. Examples:
 
 ```bash
 spoider notes.spoider --export svg -o notes.svg
@@ -285,13 +285,11 @@ spoider notes.spoider --export svg -o notes.svg --palette coloured-paper --font 
 spoider notes.spoider --export svg -o notes.svg --no-stack
 ```
 
-The whole map is drawn, from its first cell to its last, never the part of it that happened to
-be on screen, in the colour mode the map itself was saved with. The cut stack sits beside it
-unless `--no-stack` asks otherwise, and a caption underneath counts what the file holds.
+The whole map is drawn, from its first cell to its last. The cut stack sits beside it unless
+`--no-stack` asks otherwise, and a caption underneath counts what the file holds.
 
-The picture is drawn in `dejavu-sans-mono`, a font that travels with spoider, so the same map
-makes the same picture on every machine. `--font` picks a font of your choice instead, by slug
-or by name.
+The picture is drawn in `dejavu-sans-mono`, a font that travels with spoider. `--font` picks a
+font of your choice instead, by slug or by name.
 
 The documents are the other three:
 
