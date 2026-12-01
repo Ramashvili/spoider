@@ -46,7 +46,7 @@ def test_a_path_on_the_command_line_is_the_map_to_open(monkeypatch, tmp_path: Pa
     seen = _run(monkeypatch, [str(tmp_path / "map.json")])
     assert seen["path"] == tmp_path / "map.json"
     assert seen["demo"] is False
-    assert seen["run"] == {"mouse": False}, "the terminal keeps its own mouse"
+    assert seen["run"] == {"mouse": True}, "the pointer is followed unless the config says otherwise"
 
 
 def test_no_argument_starts_a_new_buffer(monkeypatch):

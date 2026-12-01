@@ -48,6 +48,10 @@ class Config:
     #: change instead of asking whether to overwrite it. Implies autosave, since a buffer that
     #: follows the file and does not write back is the fork this setting exists to avoid.
     hot_reload: bool = False
+    #: Follow the pointer: a click moves the cursor, Ctrl+click picks a cell, double-click edits.
+    #: False hands the terminal its own drag-to-select back, which is the one thing a program that
+    #: turns mouse reporting on takes away.
+    mouse: bool = True
     #: The spoider version that wrote this file, so a later one can tell whether the
     #: settings in it still mean what they meant. Empty in a file written by hand.
     created_by: str = ""
@@ -160,6 +164,8 @@ def parse(text: str, known: Collection[str] | None = None) -> Config:
             config.blink_cursor = value.lower() in TRUE_WORDS
         elif name == "hot_reload":
             config.hot_reload = value.lower() in TRUE_WORDS
+        elif name == "mouse":
+            config.mouse = value.lower() in TRUE_WORDS
         elif name == "marks_default":
             marks = marks_of(value.split())
             if marks:
@@ -451,6 +457,9 @@ def render_config(
         "# by another instance of spoider or by another program. Two programs can work on a",
         "# file at the same time. Implies autosave.",
         f"{INDENT}hot_reload = {yes(config.hot_reload)}",
+        "# true or false: follow the pointer. A click moves the cursor, Ctrl+click picks a cell,",
+        "# double-click edits it. False gives the terminal its own drag-to-select back.",
+        f"{INDENT}mouse = {yes(config.mouse)}",
         "",
         *banner("# Appearance"),
         "# true or false: hide the bar of keys along the bottom",

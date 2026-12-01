@@ -3,6 +3,7 @@ import json
 import re
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from rich.cells import cell_len
@@ -8874,7 +8875,7 @@ def test_the_command_line_says_the_settings_were_migrated(tmp_path: Path, monkey
     seen: dict[str, object] = {}
 
     class Stub:
-        config = object()
+        config = SimpleNamespace(mouse=True, hide_footer=False)
         config_path = tmp_path / "c.conf"
         load_error = None
 
