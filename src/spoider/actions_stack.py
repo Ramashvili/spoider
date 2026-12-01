@@ -219,11 +219,10 @@ class StackActions:
         if action == "toggle_stack":
             self.action_toggle_stack()
         elif key in ("escape", "ctrl+c"):
-            if self.finding:
-                # a find runs inside the panel, so backing out of it comes before backing out of the
-                # panel: the first escape ends the search, the second one closes the column
-                self._leave_find()
-            else:
+            # a find and a set picked by hand run inside the panel, so backing out of them comes
+            # before backing out of the panel: each has its own escape, and the column closes when
+            # there is nothing left to leave
+            if not self.leave_sub_state():
                 self.action_toggle_stack()
         elif action in _ARROWS:
             self._stack_go(doc, selected, action)

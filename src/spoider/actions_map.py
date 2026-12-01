@@ -325,21 +325,29 @@ class MapActions:
         self.selected = order[-1]
         self.picks = set(order)
         self.view.refresh_selection(was, self.picks)
-    def action_clear_selection(self) -> None:
-        """esc — leave a find first, then go back to one cell without moving it.
+    def leave_sub_state(self) -> bool:
+        """Leave the first sub-state the pane is in, and say whether there was one.
 
-        A find is a place you are in, and esc is how you leave a place: the count goes back to
-        cells, the marks go with the query, and a second esc clears the run as it always did.
+        A find and a set picked by hand are states of the pane rather than places of their own, and
+        both can be running at once. Each is left by its own escape, in the order `place` names
+        them: the find first, because it is a question being asked of the whole map and hiding its
+        matches is the smaller act, and the picks after it. A caller that gets `False` is the pane
+        itself, and knows the next escape is its own.
         """
         if self._find_mode:
             self._leave_find()
-            return
+            return True
         if self.anchor is None and not self.picks:
-            return
+            return False
         was = set(self.selected_ids)
         self.anchor = None
         self.picks.clear()
         self.view.refresh_selection(was, {self.selected})
+        return True
+
+    def action_clear_selection(self) -> None:
+        """esc on the map — leave a sub-state, one at a time; on one cell there is nothing to leave."""
+        self.leave_sub_state()
     def move_under(self, target_id: str) -> None:
         """Put the selection under another cell: what a drag that ends on one means.
 

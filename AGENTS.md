@@ -344,6 +344,11 @@ click or esc empties the set. `anchor` is only where the next shift+arrow grows 
 shift+arrow *replaces* the picks rather than adding to them: two ways of growing a selection at
 once is a shape nobody can predict.
 
+A find and a set picked by hand are sub-states of the pane rather than places of their own: both
+can run at once, `place` names them in the order esc leaves them (`cut stack · find · 2 picked`),
+and `leave_sub_state` is the one place that peels them, so esc in either pane leaves the find, then
+the picks, and only then does anything to the pane itself.
+
 Both belong to whichever document has the keys: opening the panel stashes the map's pair and
 closing puts it back. Anything that reaches for `self.mm` instead of `self.document` is a bug in
 the panel.

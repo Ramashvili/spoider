@@ -1250,3 +1250,91 @@ async def test_a_pull_started_in_the_stack_stops_at_the_wall(app: SpoiderApp):
 
         assert view.hold.scroll_from is None, "the pull let go at the wall"
         assert view._pan_y == 0, "and the map never moved"
+
+
+async def test_escape_leaves_the_picks_before_it_closes_the_stack(app: SpoiderApp):
+    """A set picked by hand is a state of the pane, and the pane's own escape comes after it."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        branch, first, second, _other = a_branch(app)
+        app.select(branch.id)
+        await pilot.pause()
+        app.action_cut()
+        await pilot.pause()
+        app.action_toggle_stack()
+        await pilot.pause()
+        assert app.stack_open
+
+        view = app.query_one(MindMapView)
+        panel = app.stack_layout()
+        assert panel is not None
+
+        def place(node_id: str) -> tuple[int, int]:
+            left, top = view._panel_origin(panel, *view.size)
+            box = panel.box(node_id)
+            assert box is not None
+            return left + box.cx, top + box.cy
+
+        await pilot.click(MindMapView, offset=place(first.id))
+        await pilot.click(MindMapView, offset=place(second.id), control=True)
+        await pilot.pause()
+        assert app.picks, "two cells are picked"
+
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.picks == set(), "the first escape let the set go"
+        assert app.stack_open, "and the column is still there"
+
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not app.stack_open, "the second escape closed it"
+
+
+async def test_escape_leaves_a_find_and_a_set_one_at_a_time(app: SpoiderApp):
+    """Both sub-states can run at once, and each escape leaves the first of them."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        branch, first, second, _other = a_branch(app)
+        app.select(branch.id)
+        await pilot.pause()
+        app.action_cut()
+        await pilot.pause()
+        app.action_toggle_stack()
+        await pilot.pause()
+
+        view = app.query_one(MindMapView)
+        panel = app.stack_layout()
+        assert panel is not None
+        left, top = view._panel_origin(panel, *view.size)
+        box = panel.box(first.id)
+        assert box is not None
+        await pilot.click(MindMapView, offset=(left + box.cx, top + box.cy))
+        await pilot.pause()
+        await pilot.press("ctrl+f")
+        await pilot.pause()
+        await pilot.press("a")
+        await pilot.press("enter")
+        await pilot.pause()
+        other_box = panel.box(second.id)
+        assert other_box is not None
+        await pilot.click(
+            MindMapView, offset=(left + other_box.cx, top + other_box.cy), control=True
+        )
+        await pilot.pause()
+
+        assert app.finding and app.picks, "a find and a set, both"
+        assert app.place == "cut stack · find · 2 picked", "and the place says so, in that order"
+
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not app.finding, "the find left first"
+        assert app.picks and app.stack_open
+        assert app.place == "cut stack · 2 picked"
+
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.picks == set() and app.stack_open
+        assert app.place == "cut stack"
+
+        await pilot.press("escape")
+        await pilot.pause()
+        assert not app.stack_open
+        assert app.place == "main pane"

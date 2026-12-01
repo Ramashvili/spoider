@@ -852,12 +852,14 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             return "cell edit"
         where = "cut stack" if self.stack_open else "main pane"
         # a find and a set picked by hand are sub-states of the pane they run in, not places of
-        # their own: the pane is still where the keys are
+        # their own: the pane is still where the keys are. They can both be running at once, and
+        # they are listed in the order esc leaves them.
+        states = [where]
         if self._find_mode:
-            return f"{where} · find"
+            states.append("find")
         if self.picks:
-            return f"{where} · {len(self.picks)} picked"
-        return where
+            states.append(f"{len(self.picks)} picked")
+        return " · ".join(states)
 
     @property
     def mode(self) -> str:
