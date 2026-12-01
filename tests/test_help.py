@@ -13,6 +13,7 @@ from spoider.drawers import PanelBar
 from spoider.screens import (
     HELP,
     NARROWEST_DESCRIPTION,
+    WIDEST_PARAGRAPH,
     Literal,
     caps_for,
     help_text,
@@ -134,6 +135,41 @@ def test_a_narrow_window_keeps_the_words_whole_and_scrolls_sideways(app: Spoider
 
     assert max(cell_len(line) for line in body) >= key_column(app, width) + 4 + NARROWEST_DESCRIPTION
     assert all(len(line.split()) <= NARROWEST_DESCRIPTION for line in body if line.strip())
+
+
+def test_a_paragraph_stops_at_seventy_five(app: SpoiderApp):
+    """A wide window is not an invitation to run a sentence across two hundred cells."""
+    wide = help_text(app, 200).plain.splitlines()
+    column = key_column(app, 200)
+
+    assert max(cell_len(line) for line in wide) <= column + 4 + WIDEST_PARAGRAPH
+    assert max(cell_len(line) for line in wide) < 200, "the page does not fill a wide window"
+    assert any(
+        cell_len(line) > column + 4 + WIDEST_PARAGRAPH - 20 for line in wide
+    ), "and long explanations still use the width they are allowed"
+
+
+def test_an_empty_line_stops_the_opening_paragraph(app: SpoiderApp):
+    lines = help_text(app, 100).plain.splitlines()
+    first = next(at for at, line in enumerate(lines) if "(F1)" in line)
+
+    assert lines[first - 1] == "", "the table begins after a blank line, as every section does"
+
+
+def test_a_narrow_window_puts_the_words_two_spaces_after_the_keys(app: SpoiderApp):
+    """Below the width a column needs, the column goes and every row keeps its own two spaces."""
+    narrow = help_text(app, 40).plain.splitlines()
+    line = next(line for line in narrow if "(F1)" in line)
+    assert "? (F1)  this help" in line, "two spaces, not a column"
+    assert "(F9)  the editor's settings" in next(line for line in narrow if "(F9)" in line)
+
+
+def test_the_roomy_page_lines_its_descriptions_up(app: SpoiderApp):
+    lines = help_text(app, 100).plain.splitlines()
+    help_row = next(line for line in lines if "(F1)" in line)
+    settings_row = next(line for line in lines if "the editor's settings" in line)
+
+    assert help_row.index("this help") == settings_row.index("the editor's settings")
 
 
 def test_the_properties_row_sits_with_help_and_settings(app: SpoiderApp):

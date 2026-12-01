@@ -156,6 +156,10 @@ NARROWEST_DESCRIPTION = 25
 KEY_COLUMN_SHARE = 40
 KEY_COLUMN_FLOOR = 16
 
+#: The width a block of prose stops at. A wide window is a wide window, not an invitation to run a
+#: sentence across 200 cells: the eye loses the line it was on.
+WIDEST_PARAGRAPH = 75
+
 
 def describe_action(action: str, fallback: str = "") -> str:
     """The one-line explanation for an action, as used by the help screen."""
@@ -288,9 +292,13 @@ def help_text(app: SpoiderApp, width: int = 100) -> Text:
     """The help page: one item per line, its keys on the left and its words wrapped beside them.
 
     The key column is as wide as the longest row needs, never a guess: a key that is not shown is a
-    key the reader does not have. The words wrap into a block to the right of it, and when the
-    window is too narrow to hold the narrowest block, the page keeps its width and scrolls sideways
-    rather than folding every explanation into a column of single words.
+    key the reader does not have. The words wrap into a block to the right of it, and no block runs
+    wider than `WIDEST_PARAGRAPH`.
+
+    A window too narrow for that column and a block both drops the column: each row then follows
+    its own keys by two spaces, which fits more words before the page has to be wider than the
+    window and scroll sideways. The keys still start at the same place, so the page reads down its
+    left edge even when the words stop being lined up.
     """
     rows = [
         ([actions.keys] if isinstance(actions, Literal) else caps_for(app, actions), explanation)
@@ -298,36 +306,46 @@ def help_text(app: SpoiderApp, width: int = 100) -> Text:
         for actions, explanation in section
     ]
     keycol = key_column_width((cell_len(key_cell(caps).plain) for caps, _ in rows), width)
-    words = max(NARROWEST_DESCRIPTION, width - keycol - 4)
+    # a column is worth having only when a block of words fits beside it
+    aligned = keycol + 4 + NARROWEST_DESCRIPTION <= width
+    free = min(WIDEST_PARAGRAPH, max(NARROWEST_DESCRIPTION, width - keycol - 4))
 
     page = Text()
     page.append("spoider — keys and options\n")
-    for paragraph in wrapped(LEGEND, max(NARROWEST_DESCRIPTION, width - 2)):
-        start = len(page.plain)
+    for paragraph in wrapped(LEGEND, min(WIDEST_PARAGRAPH, max(NARROWEST_DESCRIPTION, width - 2))):
+        at = len(page.plain)
         page.append(paragraph + "\n")
-        _colour_marks(page, paragraph, start)
+        _colour_marks(page, paragraph, at)
+    page.append("\n")
     for heading, section in HELP:
         if heading:  # an unnamed section leads the screen: help, settings and info, first
             page.append(f"\n{heading}\n", style="reverse")
         for actions, explanation in section:
             caps = [actions.keys] if isinstance(actions, Literal) else caps_for(app, actions)
             keys = key_cell(caps)
-            parts = wrapped(explanation, words)
-            if cell_len(keys.plain) > keycol:
+            wide = cell_len(keys.plain)
+            inline = wide <= keycol
+            # where this row's words begin: one column for every row, or two spaces after its own
+            # keys when the window is too narrow to afford the column
+            start = keycol + 4 if aligned else (2 + wide + 2 if inline else 4)
+            parts = wrapped(
+                explanation, min(WIDEST_PARAGRAPH, max(NARROWEST_DESCRIPTION, width - start))
+            )
+            if not inline:
                 # more keys than the column may hold: they take a line of their own, and the words
                 # begin under them rather than beyond the right edge of the window
                 page.append("  ")
                 page.append_text(keys)
                 page.append("\n")
                 for part in parts:
-                    page.append(" " * (keycol + 4) + part + "\n")
+                    page.append(" " * start + part + "\n")
                 continue
             for at, part in enumerate(parts):
                 if at:
-                    page.append("\n" + " " * (keycol + 4) + part)
+                    page.append("\n" + " " * start + part)
                 else:
                     page.append("  ")
                     page.append_text(keys)
-                    page.append(" " * (keycol - cell_len(keys.plain) + 2) + part)
+                    page.append(" " * (start - 2 - wide) + part)
             page.append("\n")
     return page

@@ -4184,7 +4184,7 @@ async def test_the_bar_leaves_selection_to_help(tmp_path: Path):
 
 async def test_help_lists_the_selection_keys(tmp_path: Path):
     app = SpoiderApp(tmp_path / "map.json", demo=False)
-    async with app.run_test(size=(120, 40)) as pilot:
+    async with app.run_test(size=(120, 60)) as pilot:
         await pilot.press("question_mark")
         await pilot.pause()
 

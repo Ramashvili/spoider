@@ -239,11 +239,13 @@ to help.
   space, where a drawer or a column would take the space it exists to describe.
 - **The help is a table that never loses a key.** One item per line, its keys in a column
   as wide as the widest row that fits a share of the window; a longer list of keys takes a
-  line of its own and the words follow under it. The words wrap beside the keys and are
-  never narrower than 25 cells: below that the page keeps its width and scrolls sideways,
-  with a reversed chevron in the margin of each row that is cut, and the bar names
-  the side keys before the page keys, because PgDn is guessed and a page that moves sideways
-  is not. Help pins nothing in the bar — every key closes it.
+  line of its own and the words follow under it. The words wrap beside the keys in blocks no
+  wider than 75 cells, and never narrower than 25: when the window cannot afford a column and
+  a block both, the column goes and each row keeps two spaces after its own keys, and below
+  that the page keeps its width and scrolls sideways, with a reversed chevron in the margin of
+  each row that is cut. The bar names the side keys before the page keys, because PgDn is
+  guessed and a page that moves sideways is not. Help pins nothing in the bar — every key
+  closes it.
 - **A notification's colour is its meaning.** Green when something worked, yellow for a
   neutral note (a cut, a paste, an empty stack), red when something did not: a refusal, a
   paste cut short, a file that would not write.
