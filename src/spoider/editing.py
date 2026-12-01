@@ -100,6 +100,47 @@ class Buffer:
     def drop_selection(self) -> None:
         self.anchor = None
 
+    def set_caret(self, index: int) -> None:
+        """Put the caret at a place in the text and let go of any selection: a press in the text."""
+        self.caret = max(0, min(index, len(self.text)))
+        self.anchor = None
+        self.goal = None
+
+    def word_bounds(self, index: int) -> tuple[int, int]:
+        """The word around a place: from its first letter to the place after its last.
+
+        Words are runs between spaces, which is what a reader means by double-clicking: a place
+        that sits on a space takes the word after it, and the last word takes the place after it
+        rather than nothing.
+        """
+        place = max(0, min(index, len(self.text)))
+
+        def word_at(start: int) -> tuple[int, int]:
+            while start < len(self.text) and self.text[start].isspace():
+                start += 1
+            end = start
+            while end < len(self.text) and not self.text[end].isspace():
+                end += 1
+            return start, end
+
+        if place > 0 and place < len(self.text) and not self.text[place].isspace():
+            # inside a word: walk back to where it began
+            start = place
+            while start > 0 and not self.text[start - 1].isspace():
+                start -= 1
+            end = place
+            while end < len(self.text) and not self.text[end].isspace():
+                end += 1
+            return start, end
+        return word_at(place)
+
+    def select_word(self, index: int) -> None:
+        """Double-click: the word under the place becomes the selection."""
+        start, end = self.word_bounds(index)
+        self.anchor = start
+        self.caret = end
+        self.goal = None
+
     def select_all(self) -> None:
         self.anchor = 0
         self.caret = len(self.text)

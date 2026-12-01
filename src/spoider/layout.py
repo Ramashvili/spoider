@@ -262,6 +262,31 @@ def caret_pos(node: Node) -> tuple[int, int] | None:
     return line, text_width(buffer[start:caret])
 
 
+def index_at(node: Node, row: int, column: int) -> int | None:
+    """The text index a point inside a cell would put the caret at: `caret_pos` the other way.
+
+    A column past the end of a line lands at its end; a row past the last line lands at the end of
+    the text; a row above the first lands at its beginning. Tabs are measured by the same rule
+    `caret_pos` measures them with, so a press and the caret agree about where a column is.
+    """
+    if node.preview is None:
+        return None
+    text = clean_text(node.preview)
+    lines = text.split("\n")
+    if row < 0:
+        return 0
+    if row >= len(lines):
+        return len(text)
+    offset = sum(len(line) + 1 for line in lines[:row])
+    taken = 0
+    for index, char in enumerate(lines[row]):
+        wide = text_width(char)
+        if taken + wide > column:
+            return offset + index
+        taken += wide
+    return offset + len(lines[row])
+
+
 def subtree_height(node: Node, gap_y: int = GAP_Y, walls: bool = True) -> int:
     """How tall a subtree is when its children stack vertically (side layouts)."""
     own = box_height(node, walls)

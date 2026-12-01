@@ -658,3 +658,102 @@ async def test_a_drag_in_the_stack_moves_a_cell_inside_the_stack(app: SpoiderApp
         document = app._stack_doc()
         assert document.parent(first.id) is not None
         assert document.parent(first.id).id == second.id, "the cell moved inside the stack"
+
+
+async def open_cell(app: SpoiderApp, node_id: str, pilot) -> MindMapView:
+    app.select(node_id)
+    await pilot.pause()
+    app.action_edit()
+    await pilot.pause()
+    assert app.editing
+    return app.query_one(MindMapView)
+
+
+def text_place(view: MindMapView, node, row: int = 0, column: int = 0) -> tuple[int, int]:
+    """The point inside a cell's text where a character stands."""
+    box = view.layout_.box(node.id)
+    assert box is not None
+    walls = view.layout_.walls
+    from spoider.layout import PAD
+
+    return (
+        box.x + (1 if walls else 0) + PAD + column,
+        box.y + (1 if walls else 0) + row,
+    )
+
+
+async def test_a_press_in_the_text_puts_the_caret_there(app: SpoiderApp):
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, first, _second, _other = a_branch(app)
+        first.text = "hello world"
+        view = await open_cell(app, first.id, pilot)
+        view._settle()
+
+        x, y = text_place(view, first, 0, 6)
+        await view.on_mouse_down(a_press(view, x, y))
+        await pilot.pause()
+
+        assert app._buffer.caret == 6, "the caret stands where the press landed"
+        assert app._buffer.selection() is None
+        assert app.editing, "and the cell is still open"
+
+
+async def test_presses_in_a_row_take_a_word_then_all_of_it(app: SpoiderApp):
+    """Once, twice, three times: a place, a word, the whole cell, as a text field does it."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, first, _second, _other = a_branch(app)
+        first.text = "hello wide world"
+        view = await open_cell(app, first.id, pilot)
+        view._settle()
+        x, y = text_place(view, first, 0, 8)  # inside "wide"
+
+        await view.on_mouse_down(a_press(view, x, y))
+        await pilot.pause()
+        assert app._buffer.selection() is None, "one press is a place, not a selection"
+
+        await view.on_mouse_down(a_press(view, x, y))
+        await pilot.pause()
+        assert app._buffer.selected_text() == "wide", "two take the word under the press"
+
+        await view.on_mouse_down(a_press(view, x, y))
+        await pilot.pause()
+        assert app._buffer.selected_text() == "hello wide world", "three take all of it"
+
+
+async def test_a_press_outside_the_cell_leaves_it(app: SpoiderApp):
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, first, _second, other = a_branch(app)
+        first.text = "kept"
+        view = await open_cell(app, first.id, pilot)
+        view._settle()
+        away = view.point_of(other.id)
+        assert away is not None
+
+        await view.on_mouse_down(a_press(view, *away))
+        await pilot.pause()
+
+        assert not app.editing, "the press outside left the cell"
+        assert app.mm.find(first.id).text == "kept", "and the text was kept"
+
+
+async def test_a_held_middle_press_pulls_the_picture_away_from_it(app: SpoiderApp):
+    """Faster the further off it is, and away from the point it went down on."""
+    from textual.geometry import Offset
+
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, _first, _second, _other = a_branch(app)
+        view = app.query_one(MindMapView)
+
+        view._scroll_from = (10, 10)
+        app.mouse_position = Offset(10, 10 + 2 * view.SCROLL_REACH)
+        view._scroll_step()
+        await pilot.pause()
+        assert view._pan_y == -2, "a pointer twice the reach below pulls two cells a tick"
+
+        view._pan_y = 0
+        app.mouse_position = Offset(10, 10 + view.SCROLL_REACH // 2)
+        view._scroll_step()
+        assert view._pan_y == 0, "and one inside the reach barely moves at all"
+
+        view._stop_scrolling()
+        assert view._scroll_from is None

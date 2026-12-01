@@ -15,7 +15,7 @@ from textual.timer import Timer
 from textual.widget import Widget
 
 from .chrome import DIVIDER
-from .layout import BOX_H, PAD, Layout, caret_pos, compute
+from .layout import BOX_H, PAD, Layout, box_height, caret_pos, compute, index_at, mark_cells
 from .properties import sections
 from .render import (
     DEPTH_COLORS,
@@ -235,6 +235,8 @@ class MindMapView(Widget, can_focus=True):
         #: The cell the last press landed on, and when: a second press inside DOUBLE_CLICK opens it.
         self._clicked: str | None = None
         self._clicked_at: float | None = None
+        #: How many presses in a row have landed inside a cell being typed into.
+        self._clicks = 0
         #: Where the button went down, on which cell, and where the pointer has been since: a
         #: press that travels is a drag, and what it does depends on where it started.
         self._press: tuple[int, int, str | None] | None = None
@@ -874,6 +876,16 @@ class MindMapView(Widget, can_focus=True):
             self.refresh()
         self._moved_to = (int(event.x), int(event.y))
 
+    def _count_click(self) -> int:
+        """How many presses in a row this is: one, two for a word, three for all of it."""
+        now = time.monotonic()
+        if self._clicked_at is not None and now - self._clicked_at <= self.DOUBLE_CLICK:
+            self._clicks += 1
+        else:
+            self._clicks = 1
+        self._clicked_at = now
+        return self._clicks
+
     def _start_scrolling(self) -> None:
         """Hold the picture still and let the pointer pull it: one step per tick, for as long as
         the middle button is down."""
@@ -919,6 +931,37 @@ class MindMapView(Widget, can_focus=True):
         landed = self.cell_anywhere(int(event.x), int(event.y))
         if landed is not None and landed != press[2]:
             self.spoider.move_under(landed)
+
+    def text_point(self, x: int, y: int) -> int | None:
+        """The text index a press lands on inside the cell being typed into, or None outside it.
+
+        The cell is a box like any other: its walls take the edge, the mark takes the columns at
+        the left of every row, and what is left is the text, laid out by `lines_of`. A cell being
+        typed into may be in the stack rather than the map, so it is looked for in the picture it
+        is drawn in, and the point is brought into that picture's own coordinates first.
+        """
+        node = self.spoider.node
+        if node is None or node.preview is None:
+            return None
+        panel = self.spoider.stack_layout()
+        if panel is not None and node.id in self.spoider.stack_cells():
+            layout = panel
+            left, top = self._panel_origin(panel, *self.size)
+            x, y = x - left, y - top
+        else:
+            layout = self.layout_
+        box = layout.box(node.id)
+        if box is None:
+            return None
+        walls = layout.walls
+        first_x = box.x + 1 if walls else box.x
+        first_y = box.y + 1 if walls else box.y
+        rows = box_height(node, walls) - (2 if walls else 0)
+        last_x = box.x + box.w - (1 if walls else 0)
+        if not (first_x <= x < last_x and first_y <= y < first_y + rows):
+            return None
+        shift = mark_cells(node, self.spoider.locked_cells)
+        return index_at(node, y - first_y, x - first_x - PAD - shift)
 
     def cell_anywhere(self, x: int, y: int) -> str | None:
         """The cell drawn at a point, in whichever picture the point is over.
@@ -982,6 +1025,14 @@ class MindMapView(Widget, can_focus=True):
         if self.spoider.mode not in ("keys", "edit"):
             return
         if self.spoider.editing:
+            if event.button != 1:
+                return
+            index = self.text_point(int(event.x), int(event.y))
+            event.stop()
+            if index is None:
+                self.spoider.leave_cell()  # a press outside the cell is the reader leaving it
+                return
+            self.spoider.caret_to(index, clicks=self._count_click())
             return
         if event.button == 3:
             # right: fold or unfold the cell, which is the one thing a cell can do to its children
