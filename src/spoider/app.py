@@ -2695,7 +2695,7 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(2) from None
     # a file this run has just rewritten is not one to ask about replacing
     ask_desktop(app.config, app.config_path, replace_asked=migration is None)
-    app.run(mouse=app.config.mouse)
+    app.run(mouse=app.config.mouse_enabled)
     if app.load_error is not None:
         # a program that launched this map gets a code it can test, as with a bad --id
         raise SystemExit(2)

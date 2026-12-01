@@ -48,10 +48,10 @@ class Config:
     #: change instead of asking whether to overwrite it. Implies autosave, since a buffer that
     #: follows the file and does not write back is the fork this setting exists to avoid.
     hot_reload: bool = False
-    #: Follow the pointer: a click moves the cursor, Ctrl+click picks a cell, double-click edits.
-    #: False hands the terminal its own drag-to-select back, which is the one thing a program that
-    #: turns mouse reporting on takes away.
-    mouse: bool = True
+    #: Follow the pointer: a click moves the cursor, Ctrl+click picks a cell, double-click edits,
+    #: the wheel moves the picture. False hands the terminal its own drag-to-select back, which is
+    #: the one thing a program that turns mouse reporting on takes away.
+    mouse_enabled: bool = True
     #: The spoider version that wrote this file, so a later one can tell whether the
     #: settings in it still mean what they meant. Empty in a file written by hand.
     created_by: str = ""
@@ -164,8 +164,8 @@ def parse(text: str, known: Collection[str] | None = None) -> Config:
             config.blink_cursor = value.lower() in TRUE_WORDS
         elif name == "hot_reload":
             config.hot_reload = value.lower() in TRUE_WORDS
-        elif name == "mouse":
-            config.mouse = value.lower() in TRUE_WORDS
+        elif name == "mouse_enabled":
+            config.mouse_enabled = value.lower() in TRUE_WORDS
         elif name == "marks_default":
             marks = marks_of(value.split())
             if marks:
@@ -242,11 +242,25 @@ class Migration:
 #: or removed, or a new layout. Adding a key or a setting is not a shape change (an old file reads
 #: the default, and the line appears the next time the file is written), so it adds nothing here:
 #: a file is rewritten when it must be, not once per release.
+def carry_mouse_enabled(config: Config, path: Path) -> None:
+    """0.8.0: the pointer is followed by default, and the file says so.
+
+    There is nothing to carry, and that is the point: a file without the line gets this build's
+    default when the template is written back, and a file that already has one keeps what it says.
+    Setting it here would flip a reader's `false` to `true` on the way past.
+    """
+
+
 MIGRATIONS: tuple[tuple[str, str, Callable[[Config, Path], None]], ...] = (
     (
         "0.7.0",
         "the file is ordered and grouped, and the seven shared keys lead it",
         carry_renamed_settings,
+    ),
+    (
+        "0.8.0",
+        "the pointer is followed, and the file says so",
+        carry_mouse_enabled,
     ),
 )
 
@@ -458,8 +472,9 @@ def render_config(
         "# file at the same time. Implies autosave.",
         f"{INDENT}hot_reload = {yes(config.hot_reload)}",
         "# true or false: follow the pointer. A click moves the cursor, Ctrl+click picks a cell,",
-        "# double-click edits it. False gives the terminal its own drag-to-select back.",
-        f"{INDENT}mouse = {yes(config.mouse)}",
+        "# double-click edits it, and the wheel moves the picture. False gives the terminal its",
+        "# own drag-to-select back.",
+        f"{INDENT}mouse_enabled = {yes(config.mouse_enabled)}",
         "",
         *banner("# Appearance"),
         "# true or false: hide the bar of keys along the bottom",

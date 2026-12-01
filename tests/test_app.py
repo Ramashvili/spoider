@@ -8875,7 +8875,7 @@ def test_the_command_line_says_the_settings_were_migrated(tmp_path: Path, monkey
     seen: dict[str, object] = {}
 
     class Stub:
-        config = SimpleNamespace(mouse=True, hide_footer=False)
+        config = SimpleNamespace(mouse_enabled=True, hide_footer=False)
         config_path = tmp_path / "c.conf"
         load_error = None
 
@@ -9091,3 +9091,31 @@ async def test_a_run_is_cut_in_the_map_order_however_it_was_picked(tmp_path: Pat
         assert [entry.id for entry in app.mm.cut_stack] == [c.id, a.id], (
             "one entry each, the last one cut on top of the stack"
         )
+
+
+def test_an_old_settings_file_gains_the_pointer_setting(tmp_path: Path):
+    """A file written before the pointer was followed is rewritten with the line, and it is on."""
+    from spoider.config import load_config, migrate, shape_version
+
+    path = tmp_path / "c.conf"
+    path.write_text("created_by = 0.7.0\n    autosave = false\n", encoding="utf-8")
+
+    done = migrate(path)
+    assert done is not None and done.was == "0.7.0"
+    text = path.read_text(encoding="utf-8")
+    assert "    mouse_enabled = true" in text, "the line the build writes, written into the file"
+    assert load_config(path).mouse_enabled is True
+    assert load_config(path).created_by == shape_version()
+
+
+def test_a_file_that_has_the_setting_keeps_what_it_says(tmp_path: Path):
+    """Migrating writes the template, so a reader who wrote `false` must not be flipped to true."""
+    from spoider.config import load_config, migrate
+
+    path = tmp_path / "c.conf"
+    path.write_text("created_by = 0.0.1\n    mouse_enabled = false\n    autosave = true\n",
+                    encoding="utf-8")
+
+    migrate(path)
+    assert load_config(path).mouse_enabled is False
+    assert load_config(path).autosave is True
