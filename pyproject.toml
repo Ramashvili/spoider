@@ -42,6 +42,9 @@ exclude = ["src/spoider/data/spoider*.png"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+# async fixtures run on a function-scoped loop, which is what a future pytest-asyncio picks by
+# itself: saying it here states the choice and keeps the warning out of every log
+asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 # One test drives one app through its message loop, so the suite waits far more than
 # it computes: serially, 56 s of wall clock on 10 s of CPU. Workers past the core
