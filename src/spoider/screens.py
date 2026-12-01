@@ -308,7 +308,6 @@ def help_text(app: SpoiderApp, width: int = 100) -> Text:
     keycol = key_column_width((cell_len(key_cell(caps).plain) for caps, _ in rows), width)
     # a column is worth having only when a block of words fits beside it
     aligned = keycol + 4 + NARROWEST_DESCRIPTION <= width
-    free = min(WIDEST_PARAGRAPH, max(NARROWEST_DESCRIPTION, width - keycol - 4))
 
     page = Text()
     page.append("spoider — keys and options\n")
