@@ -578,20 +578,35 @@ async def test_a_right_press_marks_the_cell_under_it(app: SpoiderApp):
         assert app.selected == branch.id
 
 
-async def test_a_middle_press_on_a_cell_does_nothing(app: SpoiderApp):
+async def test_a_middle_press_on_a_cell_moves_the_picture_and_leaves_the_cell_alone(app: SpoiderApp):
+    """The button does nothing to a cell, so it works over one as well as over empty ground."""
+    from textual.geometry import Offset
+
     async with app.run_test(size=(100, 30)) as pilot:
         _branch, first, _second, _other = a_branch(app)
         view = app.query_one(MindMapView)
-        app.select(other_id := app.mm.root.id, keep_pan=True)
+        cursor = app.selected
         await pilot.pause()
         point = view.point_of(first.id)
         assert point is not None
 
-        await pilot.click(MindMapView, offset=point, button=2)
+        await view.on_mouse_down(middle_press_at(view, *point))
         await pilot.pause()
 
         assert not first.mark, "no mark"
-        assert app.selected == other_id, "and the cursor did not go there"
+        assert app.selected == cursor, "and the cursor did not go there"
+        assert view._scroll_from is not None, "but the picture is ready to be pulled"
+
+        app.mouse_position = Offset(view.region.x + point[0], view.region.y + point[1] + 10)
+        view._scroll_step()
+        assert view._pan_y < 0, "and it is pulled"
+
+        view.on_mouse_up(
+            events.MouseUp(
+                widget=view, x=point[0], y=point[1], delta_x=0, delta_y=0, button=2,
+                shift=False, meta=False, ctrl=False,
+            )
+        )
 
 
 async def test_the_bar_answers_while_a_cell_is_being_typed_into(app: SpoiderApp):

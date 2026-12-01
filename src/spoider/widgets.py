@@ -1346,15 +1346,16 @@ class MindMapView(Widget, can_focus=True):
                 await self.spoider.run_action("mark")
             return
         if event.button == 2:
-            # middle: nothing on a cell, and a place to hold the picture still on empty ground.
-            # The point is kept in the screen's own coordinates, which is the space the pointer is
-            # reported in: a press measured in the picture's coordinates and a pointer measured on
-            # the screen are two different places, two rows apart on a screen with a bar on top.
-            if self.cell_anywhere(int(event.x), int(event.y)) is None:
-                event.stop()
-                self._pane = self.pane_at(int(event.x))
-                self._scroll_from = (self.region.x + int(event.x), self.region.y + int(event.y))
-                self.refresh()  # the marker stands where the button went down
+            # middle: a place to hold the picture still, anywhere in it. The button does nothing to
+            # a cell, so it may as well work over one: a reader who wants the map moved does not
+            # have to find empty ground first. The point is kept in the screen's own coordinates,
+            # which is the space the pointer is reported in: a press measured in the picture's
+            # coordinates and a pointer measured on the screen are two different places, two rows
+            # apart on a screen with a bar on top.
+            event.stop()
+            self._pane = self.pane_at(int(event.x))
+            self._scroll_from = (self.region.x + int(event.x), self.region.y + int(event.y))
+            self.refresh()  # the marker stands where the button went down
             return
         if event.button != 1:
             return
