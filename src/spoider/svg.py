@@ -331,6 +331,10 @@ def export_map(
     except Exception as exc:  # MapFileError and anything else the reader raises
         raise ExportError(str(exc)) from None
 
+    # a bare --palette asks which ones there are, and so does a name that spells none
+    if palette_name == "":
+        known = ", ".join(item.name for item in PALETTES)
+        raise ExportError(f"no palette named; there is {known}")
     palette = by_name(palette_name or "paper")
     if palette is None:
         known = ", ".join(item.name for item in PALETTES)
@@ -339,6 +343,8 @@ def export_map(
     # only TrueType travels: a CFF face embeds, loads and then draws nothing at all, and a
     # bitmap face cannot be scaled, so both would leave a viewer to pick a substitute
     drawable = usable()
+    if font_name == "":
+        raise ExportError(f"no typeface named; there is {offered()}")
     if font_name:
         font = font_by_name(font_name)
         if font is None or not font.available:

@@ -2365,15 +2365,20 @@ def main(argv: list[str] | None = None) -> None:
     exporting.add_argument(
         "--palette",
         default=None,
+        nargs="?",
+        const="",
         metavar="NAME",
-        help="paper, coloured-paper, coloured-ink or ink; paper without it; svg only",
+        help="paper, coloured-paper, coloured-ink or ink; paper without it; a bare --palette "
+        "lists them; svg only",
     )
     exporting.add_argument(
         "--font",
         default=None,
+        nargs="?",
+        const="",
         metavar="NAME",
         help="a monospace family, by slug or by name; the one that ships with spoider without "
-        "it, so an export is the same picture everywhere; svg only",
+        "it; a bare --font lists the ones this machine can draw with; svg only",
     )
     exporting.add_argument(
         "--no-stack",
@@ -2516,7 +2521,9 @@ def main(argv: list[str] | None = None) -> None:
     if args.export:
         from .formats import ExportError
 
-        if args.export in TEXT_FORMATS and (args.palette or args.font):
+        if args.export in TEXT_FORMATS and (
+            args.palette is not None or args.font is not None
+        ):
             # a document has no colours and no face; naming them would only mislead
             parser.error(
                 f"{args.export} writes the map as a document: no --palette and no --font"

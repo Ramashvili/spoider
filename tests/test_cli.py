@@ -109,7 +109,7 @@ def test_the_help_sorts_the_options_into_sections(monkeypatch, capsys):
     exporting = printed.index("exporting a map:")
     # the long name, because the short one is written differently by 3.11 ("-o PATH, --output
     # PATH") and by 3.14 ("-o, --output PATH"), and both are the same flag
-    for option in ("--export FORMAT", "--output PATH", "--palette NAME", "--font NAME",
+    for option in ("--export FORMAT", "--output PATH", "--palette [NAME]", "--font [NAME]",
                    "--no-stack", "--force"):
         # searched from the heading: the usage line at the top names them all as well
         assert printed.index(option, exporting) > exporting, f"{option} belongs under exporting"
@@ -385,6 +385,37 @@ def test_export_refuses_names_it_does_not_have(tmp_path: Path, capsys):
         main([str(source), "--export", "svg", "-o", str(tmp_path / "x.svg"), "--palette", "purple"])
     assert done.value.code == 2
     assert "no palette called purple" in capsys.readouterr().err
+
+
+def test_a_bare_palette_or_font_asks_which_ones_there_are(tmp_path: Path, capsys):
+    """Naming the flag and no value is a question, and the answer is the list of names."""
+    from spoider.app import main
+
+    source = Path(__file__).parent.parent / "src/spoider/data/manual.spoider"
+    for flag, told in (
+        ("--palette", ("no palette named; there is paper, coloured-paper, coloured-ink, ink",)),
+        # the palettes are the same four everywhere; the faces differ by machine, so only the
+        # sentence and the shipped one are asked for
+        ("--font", ("no typeface named; there is ", "dejavu-sans-mono (the default)")),
+    ):
+        with pytest.raises(SystemExit) as done:
+            main([str(source), "--export", "svg", "-o", str(tmp_path / "x.svg"), flag])
+        assert done.value.code == 2
+        err = capsys.readouterr().err
+        assert all(part in err for part in told), err
+        assert not (tmp_path / "x.svg").exists(), "and nothing is written"
+
+
+def test_a_document_refuses_a_bare_palette_or_font_too(tmp_path: Path, capsys):
+    """A document has no colours and no face, named or asked for."""
+    from spoider.app import main
+
+    source = Path(__file__).parent.parent / "src/spoider/data/manual.spoider"
+    for flag in ("--palette", "--font"):
+        with pytest.raises(SystemExit) as done:
+            main([str(source), "--export", "markdown", "-o", str(tmp_path / "x.md"), flag])
+        assert done.value.code == 2
+        assert "no --palette and no --font" in capsys.readouterr().err
 
 
 def test_export_needs_a_map(tmp_path: Path):
