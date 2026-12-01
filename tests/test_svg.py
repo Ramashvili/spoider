@@ -95,6 +95,8 @@ def test_a_zip_install_unpacks_the_face_into_the_users_cache(tmp_path: Path, mon
     written again if it was cut short, and never into a directory anyone on the machine can write."""
     payload = bundled().path.read_bytes()
 
+    box = {"payload": payload}
+
     class Zipped:
         """What a resource inside a zip answers: bytes, and no path anything can open."""
 
@@ -102,7 +104,7 @@ def test_a_zip_install_unpacks_the_face_into_the_users_cache(tmp_path: Path, mon
             return self
 
         def read_bytes(self) -> bytes:
-            return payload
+            return box["payload"]
 
         def __str__(self) -> str:
             return "/nowhere/inside.whl/spoider/data/DejaVuSansMono.ttf"
@@ -112,12 +114,21 @@ def test_a_zip_install_unpacks_the_face_into_the_users_cache(tmp_path: Path, mon
     palettes.bundled.cache_clear()
     try:
         face = bundled()
-        assert face.path == tmp_path / "cache" / "spoider" / "DejaVuSansMono.ttf"
+        folder = tmp_path / "cache" / "spoider"
+        assert face.path.parent == folder
+        assert face.path.name.startswith("DejaVuSansMono-"), "named after what is in it"
         assert face.available and face.path.read_bytes() == payload
 
-        face.path.write_bytes(payload[:100])  # a write that was cut short
+        # a copy left by another release is another file, so it can never be read as this face;
+        # the copies nothing names any more go when the new one is written
+        stale = folder / "DejaVuSansMono-0000000000000000.ttf"
+        stale.write_bytes(b"not this face")
+        box["payload"] = payload + b"\0"
         palettes.bundled.cache_clear()
-        assert bundled().path.stat().st_size == len(payload), "and it is put right"
+        again = bundled()
+        assert again.path != face.path, "another face is another file"
+        assert again.path.read_bytes() == box["payload"]
+        assert not stale.exists(), "and the copy nothing names is gone"
     finally:
         palettes.bundled.cache_clear()
 

@@ -8,6 +8,7 @@ happens. Four palettes ship, complete in themselves.
 from __future__ import annotations
 
 import base64
+import hashlib
 import os
 import struct
 import subprocess
@@ -224,15 +225,20 @@ def bundled() -> Font:
     resource = resources.files("spoider").joinpath("data", BUNDLED_FONT)
     path = Path(str(resource))
     if not path.is_file():
-        path = cache_folder() / BUNDLED_FONT
-        # the size is the identity a copy can be checked against without a manifest, so the resource
-        # is read once per process to know it: a copy left by an older spoider, or one written by
-        # something else, is not the face this picture promises
+        # the copy is named after what is in it, so a version of spoider that ships a different
+        # face cannot be served the one an older version left behind, and two versions installed
+        # side by side take turns without writing over each other. The name is the identity, so
+        # nothing has to be compared: a file with that digest is that byte for byte.
         payload = resource.read_bytes()
-        if not path.is_file() or path.stat().st_size != len(payload):
-            scratch = path.with_name(BUNDLED_FONT + ".part")
+        digest = hashlib.sha256(payload).hexdigest()[:16]
+        path = cache_folder() / f"{Path(BUNDLED_FONT).stem}-{digest}.ttf"
+        if not path.is_file():
+            scratch = path.with_name(path.name + ".part")
             scratch.write_bytes(payload)
             scratch.replace(path)
+            for stale in path.parent.glob(f"{Path(BUNDLED_FONT).stem}-*.ttf"):
+                if stale != path:
+                    stale.unlink(missing_ok=True)
     return Font("dejavu-sans-mono", BUNDLED_FAMILY, path, BUNDLED_FAMILY)
 
 
