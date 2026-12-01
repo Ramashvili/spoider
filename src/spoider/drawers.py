@@ -613,9 +613,14 @@ class PanelBar(Drawer):
         """True when the page is wider than the window it is drawn in."""
         return self.size.width > 0 and self.widest > self.size.width
 
+    @property
+    def margins(self) -> int:
+        """The columns kept at each edge to say the page goes on: one, or none when it fits."""
+        return 1 if self.wide else 0
+
     def scroll_across(self, columns: int) -> None:
         """Move the window along the page, stopping at both edges. The rows stay where they are."""
-        highest = max(0, self.widest - self.size.width)
+        highest = max(0, self.widest - max(1, self.size.width - 2 * self.margins))
         self._left = max(0, min(self._left + columns, highest))
         self.refresh()
 
@@ -645,13 +650,28 @@ class PanelBar(Drawer):
         if width <= 0 or not self.display:
             return Text("")
         panel = Text()
+        # the margins say the page goes on past the window, and take their columns whether or not
+        # a row needs them: a page that shifted sideways the moment it was scrolled would be worse
+        # than one that loses two columns
+        margins = self.margins
+        area = max(1, width - 2 * margins)
+        # the margins answer for the page, not for a row: a column of chevrons reads as "there is
+        # more this way", where one chevron on one long row reads as a mistake
+        more_left = margins and self._left > 0
+        more_right = margins and self._left + area < self.widest
         # allow_blank keeps a trailing empty line: a panel that asks for air
         # above the bar gets it, rather than being silently trimmed
         lines = self._page().split("\n", allow_blank=True)
         for index, line in enumerate(lines[self._offset : self._offset + self._rows]):
             if index:
                 panel.append("\n")
-            panel.append_text(self._window(line, width))
+            shown = self._window(line, area)
+            if margins:
+                panel.append("<" if more_left else " ", style="reverse" if more_left else "")
+            panel.append_text(shown)
+            if margins:
+                panel.append(" " * max(0, area - shown.cell_len))
+                panel.append(">" if more_right else " ", style="reverse" if more_right else "")
         return panel
 
     def _window(self, line: Text, width: int) -> Text:

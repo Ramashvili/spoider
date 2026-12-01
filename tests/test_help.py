@@ -171,3 +171,64 @@ async def test_the_bar_names_the_side_keys_only_when_the_page_is_wide(tmp_path: 
         await pilot.press("question_mark")
         await pilot.pause()
         assert "across" in app.query_one("#footer").render().plain
+
+
+async def test_a_page_wider_than_the_window_says_so_in_the_margin(tmp_path: Path):
+    """The column of chevrons is the page's own hint that it goes on past the edge."""
+    app = SpoiderApp(demo=True, config_path=tmp_path / "c.conf")
+    async with app.run_test(size=(45, 22)) as pilot:
+        await pilot.pause()
+        await pilot.press("escape")
+        await pilot.press("question_mark")
+        await pilot.pause()
+        panel = app.query_one(PanelBar)
+        page = panel.render()
+        lines = page.plain.splitlines()
+        width = panel.size.width
+
+        assert panel.wide
+        assert all(len(line) == width for line in lines), "the page is drawn to the panel's width"
+        assert all(
+            line.endswith(">") for line in lines if line.strip()
+        ), "every row says there is more to the right"
+        assert not any(line.startswith("<") for line in lines), "and nothing to the left yet"
+        assert page.spans and str(page.spans[0].style) == "reverse", "the chevron is reversed"
+
+        await pilot.press("right")
+        await pilot.pause()
+        assert all(
+            line.startswith("<") for line in panel.render().plain.splitlines() if line.strip()
+        ), "scrolled off the left edge, the page says so"
+
+
+async def test_the_far_right_edge_has_nothing_further_to_show(tmp_path: Path):
+    app = SpoiderApp(demo=True, config_path=tmp_path / "c.conf")
+    async with app.run_test(size=(45, 22)) as pilot:
+        await pilot.pause()
+        await pilot.press("escape")
+        await pilot.press("question_mark")
+        await pilot.pause()
+        panel = app.query_one(PanelBar)
+        for _press in range(20):
+            await pilot.press("right")
+        await pilot.pause()
+
+        lines = panel.render().plain.splitlines()
+        assert all(line.startswith("<") for line in lines if line.strip())
+        assert not any(line.endswith(">") for line in lines), "the page has been read to its end"
+
+
+async def test_a_page_that_fits_keeps_both_margins_out(tmp_path: Path):
+    app = SpoiderApp(demo=True, config_path=tmp_path / "c.conf")
+    async with app.run_test(size=(100, 30)) as pilot:
+        await pilot.pause()
+        await pilot.press("escape")
+        await pilot.press("question_mark")
+        await pilot.pause()
+        panel = app.query_one(PanelBar)
+
+        assert not panel.wide
+        assert not any(
+            line.endswith(">") or line.startswith("<")
+            for line in panel.render().plain.splitlines()
+        )
