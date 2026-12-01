@@ -321,10 +321,18 @@ class Layout:
         return self.boxes.get(node_id)
 
     def hit(self, x: int, y: int) -> str | None:
+        """The cell drawn at this point, or None where the picture is empty.
+
+        A box keeps its edges inside itself, so two cells on neighbouring rows both claim the
+        seam between them. The deeper cell is the one drawn over the other, so it is the one the
+        point belongs to; a wall does not answer for the room beside it.
+        """
+        found: Placed | None = None
         for box in self.boxes.values():
             if box.x <= x <= box.right and box.y <= y <= box.bottom:
-                return box.node.id
-        return None
+                if found is None or box.depth > found.depth:
+                    found = box
+        return found.node.id if found is not None else None
 
 
 def compute(

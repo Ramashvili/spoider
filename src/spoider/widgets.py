@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from bisect import bisect_left
 from typing import TYPE_CHECKING, cast
 
@@ -230,6 +231,9 @@ class MindMapView(Widget, can_focus=True):
         #: Every row of the window, drawn once for the frame this was drawn for.
         self._rows: list[tuple[list[int], list[tuple[str, str]]]] | None = None
         self._rows_for: tuple | None = None
+        #: The cell the last press landed on, and when: a second press inside DOUBLE_CLICK opens it.
+        self._clicked: str | None = None
+        self._clicked_at: float | None = None
 
     # -- what the app says changed ------------------------------------
     def refresh_map(self) -> None:
@@ -703,6 +707,60 @@ class MindMapView(Widget, can_focus=True):
             if shift <= x <= shift + inner and 0 < row < height:
                 combined.wide.add((self._offset_x + left + x, self._offset_y + row))
         return combined
+
+    #: Two presses on one cell inside this many seconds are one double click. The terminal hands
+    #: over presses, not chains, so the chain is counted here.
+    DOUBLE_CLICK = 0.4
+
+    def cell_at(self, x: int, y: int) -> str | None:
+        """The cell drawn at a point in this widget, or None where the map is empty.
+
+        Only the map: the cut stack is its own document with its own page, and a click in its
+        column is the panel's business rather than the map's.
+        """
+        self._settle()
+        width, _height = self.size
+        panel = self.spoider.stack_layout()
+        if panel is not None and x >= width - stack_column(panel, width):
+            return None
+        return self.layout_.hit(self._offset_x + x, self._offset_y + y)
+
+    def point_of(self, node_id: str) -> tuple[int, int] | None:
+        """Where a cell's middle is on the screen: the other way round from `cell_at`."""
+        self._settle()
+        box = self.layout_.box(node_id)
+        if box is None:
+            return None
+        return box.cx - self._offset_x, box.cy - self._offset_y
+
+    def on_mouse_down(self, event: events.MouseDown) -> None:
+        """A left press lands on a cell: go there, pick it, or open it for typing.
+
+        Only while the map or a cell has the keys: a press that reached a drawer would act on
+        something the reader is not looking at. Ctrl turns the press into a pick, and a second
+        press on the same cell opens it, which is what a double click means here.
+        """
+        if event.button != 1 or self.spoider.mode not in ("keys", "edit"):
+            return
+        if self.spoider.editing:
+            return
+        node_id = self.cell_at(event.x, event.y)
+        if node_id is None:
+            return
+        event.stop()
+        now = time.monotonic()
+        twice = (
+            self._clicked == node_id
+            and self._clicked_at is not None
+            and now - self._clicked_at <= self.DOUBLE_CLICK
+        )
+        self._clicked, self._clicked_at = node_id, now
+        if event.ctrl:
+            self.spoider.pick(node_id)
+            return
+        self.spoider.select(node_id)
+        if twice:
+            self.spoider.action_edit()
 
     def on_key(self, event: events.Key) -> None:
         """Typing into a node, or working inside the stack panel, is handled by the

@@ -1195,6 +1195,32 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         self.selected = node_id
         self.view.refresh_selection(was, {node_id})
 
+    def pick(self, node_id: str) -> None:
+        """Ctrl+click: add a cell to the selection, or take it out of it.
+
+        The caret goes with a cell being added, so the camera follows what the reader just chose;
+        taking a cell out leaves the caret where it is, and when that was the cell removed the
+        caret steps into the selection rather than out of it. The root is never picked: it is the
+        map, and it cannot be moved or cut.
+        """
+        if node_id in self.picks:
+            was = set(self.selected_ids)
+            self.picks.discard(node_id)
+            if node_id == self.selected and self.picks:
+                self.selected = next(
+                    node.id for node in self.document.nodes() if node.id in self.picks
+                )
+            self.anchor = None
+            self.view.refresh_selection(was, set(self.selected_ids))
+            return
+        if node_id == self.mm.root.id:
+            return
+        was = set(self.selected_ids)
+        self.anchor = None
+        self.selected = node_id
+        self.picks.add(node_id)
+        self.view.refresh_selection(was, set(self.selected_ids))
+
     def _push_undo(self, cells: tuple[CellSteps, ...] = ()) -> None:
         """Remember the document as it is, before a change goes into it.
 
