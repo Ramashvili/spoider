@@ -247,12 +247,14 @@ class Migration:
 #: or removed, or a new layout. Adding a key or a setting is not a shape change (an old file reads
 #: the default, and the line appears the next time the file is written), so it adds nothing here:
 #: a file is rewritten when it must be, not once per release.
-def carry_mouse_enabled(config: Config, path: Path) -> None:
-    """0.8.0: the pointer is followed by default, and the file says so.
+def carry_mouse_settings(config: Config, path: Path) -> None:
+    """0.8.0: the pointer is followed, the wheel turns the reader's way, and the file says so.
 
-    There is nothing to carry, and that is the point: a file without the line gets this build's
-    default when the template is written back, and a file that already has one keeps what it says.
-    Setting it here would flip a reader's `false` to `true` on the way past.
+    Both settings are new together, so they arrive together: one step rewrites the file once and
+    the template writes both lines. There is nothing to carry, and that is the point — a file
+    without them gets this build's defaults when the template is written back, and a file that
+    already has one keeps what it says. Setting them here would flip a reader's `false` to `true`
+    on the way past.
     """
 
 
@@ -264,8 +266,8 @@ MIGRATIONS: tuple[tuple[str, str, Callable[[Config, Path], None]], ...] = (
     ),
     (
         "0.8.0",
-        "the pointer is followed, and the file says so",
-        carry_mouse_enabled,
+        "the pointer is followed, the wheel turns the reader's way, and the file says so",
+        carry_mouse_settings,
     ),
 )
 

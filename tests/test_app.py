@@ -9104,7 +9104,9 @@ def test_an_old_settings_file_gains_the_pointer_setting(tmp_path: Path):
     assert done is not None and done.was == "0.7.0"
     text = path.read_text(encoding="utf-8")
     assert "    mouse_enabled = true" in text, "the line the build writes, written into the file"
+    assert "    invert_mouse_scroll = false" in text, "and the one that arrived with it"
     assert load_config(path).mouse_enabled is True
+    assert load_config(path).invert_mouse_scroll is False
     assert load_config(path).created_by == shape_version()
 
 
@@ -9113,9 +9115,15 @@ def test_a_file_that_has_the_setting_keeps_what_it_says(tmp_path: Path):
     from spoider.config import load_config, migrate
 
     path = tmp_path / "c.conf"
-    path.write_text("created_by = 0.0.1\n    mouse_enabled = false\n    autosave = true\n",
-                    encoding="utf-8")
+    path.write_text(
+        "created_by = 0.0.1\n"
+        "    mouse_enabled = false\n"
+        "    invert_mouse_scroll = true\n"
+        "    autosave = true\n",
+        encoding="utf-8",
+    )
 
     migrate(path)
     assert load_config(path).mouse_enabled is False
+    assert load_config(path).invert_mouse_scroll is True
     assert load_config(path).autosave is True
