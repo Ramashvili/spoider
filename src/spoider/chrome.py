@@ -17,7 +17,7 @@ from textual.widget import Widget
 
 if TYPE_CHECKING:
     from .app import SpoiderApp
-from .keys import BINDINGS
+from .keys import BINDINGS, WANTED
 
 #: nano's shorthand: ctrl is ^, meta (alt) is M-, and shift gets the Sh- that
 #: nano never needed, in the same shape. Letters and dashes, not glyphs nobody
@@ -127,6 +127,18 @@ DIVIDER = "│"
 ARROWS = {"up": "↑", "down": "↓", "left": "←", "right": "→"}
 
 
+class Hint(Text):
+    """A footer entry that remembers the key it shows.
+
+    The bar is a picture of the keyboard, so a press on a word is a press on the key beside it.
+    The key is kept in the Textual spelling the binding uses, and an entry drawn from something
+    that is not one key — `esc/^C` — keeps none, because there is no one key to press.
+    """
+
+    #: The key this entry stands for, in Textual's spelling; "" when it stands for none.
+    key: str = ""
+
+
 def key_cap(key: str) -> str:
     """One chord as it appears in the bar: ⇥, ⏎, ^D, M-↑, h …
 
@@ -159,7 +171,10 @@ def unbound(label: str) -> Text:
 def entry(key: str, label: str, *, literal: bool = False) -> Text:
     """`literal` prints the string as given — for caps like "esc/^C" that are not
     single keys and cannot be derived from a binding."""
-    chunk = Text()
+    chunk = Hint()
+    # the cap is what a person reads; the key is what a press hands over, in the spelling a
+    # terminal uses: `?` is `question_mark`, `,` is `comma`
+    chunk.key = "" if literal else WANTED.get(key, key)
     chunk.append(f" {key if literal else key_cap(key)} ", style=CAP_STYLE)
     chunk.append(f"{label} ")
     return chunk
@@ -244,7 +259,8 @@ def _split(chunk: Text) -> tuple[Text, Text]:
 def _aligned(chunk: Text, cap_width: int, label_width: int) -> Text:
     """One hint with its cap widened to the column's and its name padded to the column's."""
     cap, label = _split(chunk)
-    out = Text()
+    out = Hint()
+    out.key = getattr(chunk, "key", "")
     out.append_text(cap)
     out.append(" " * max(0, cap_width - cap.cell_len))
     out.append_text(label)
@@ -323,6 +339,31 @@ def footer_layout(
 def footer_rows(width: int, hints: Sequence[Text]) -> list[list[Text]]:
     """Just the rows, for counting them."""
     return [[chunk for chunk, _column in row] for row in footer_layout(width, hints)]
+
+
+def footer_spans(
+    width: int, hints: Sequence[Text], pinned: Text | None = None
+) -> list[tuple[int, int, int, Text]]:
+    """Where every entry of the bar sits: the row, its first column, its last, and the entry.
+
+    The bar is drawn by `compose_footer`, which packs the hints and puts the pinned cluster hard
+    against the right edge of the last row; this walks the same layout to say what a press at a
+    point in the bar has landed on.
+    """
+    pinned = pinned if pinned is not None else pinned_bar()
+    rows = footer_layout(width, hints, pinned)
+    spans: list[tuple[int, int, int, Text]] = []
+    for row_index, row in enumerate(rows):
+        x = 0
+        for chunk, column in row:
+            spans.append((row_index, x, x + chunk.cell_len - 1, chunk))
+            x += column
+    if pinned.cell_len:
+        x = max(0, width - pinned.cell_len)
+        for chunk in pinned_chunks():
+            spans.append((len(rows) - 1, x, x + chunk.cell_len - 1, chunk))
+            x += chunk.cell_len
+    return spans
 
 
 def compose_footer(width: int, hints: Sequence[Text], pinned: Text | None = None) -> Text:
@@ -510,6 +551,8 @@ class FooterBar(Widget):
         self.pinned = True
         #: the rows the bar asked for, kept where placement can read it before layout runs
         self.rows_needed = 1
+        #: where each entry sat when the bar was last drawn: a press reads it to know what it hit
+        self._spans: list[tuple[int, int, int, Text]] = []
 
     def render(self) -> Text:
         width = self.size.width
@@ -531,7 +574,26 @@ class FooterBar(Widget):
         # the pinned cluster is two keys the user may have rebound: it reads the
         # same keymap the hints do, in every mode
         pins = pinned_bar(spoider.keymap) if self.pinned else Text("")
+        self._spans = footer_spans(width, hints, pins)
         return compose_footer(width, hints, pins)
+
+    def on_mouse_down(self, event: events.MouseDown) -> None:
+        """A press on the bar presses the key it shows.
+
+        The bar is a picture of the keyboard, and a reader who reaches for it with a pointer means
+        the key, so the press is handed to the app as that key: the bindings, the prompts and the
+        panels all see the same thing they see when the key is typed, and nothing here needs to
+        know what any key does.
+        """
+        if event.button != 1:
+            return
+        for row, first, last, chunk in self._spans:
+            if row == event.y and first <= event.x <= last:
+                key = getattr(chunk, "key", "")
+                if key:
+                    event.stop()
+                    self.app.post_message(events.Key(key, None))
+                return
 
     def needed_rows(self) -> int:
         """How many rows the bar takes: the map's own keys decide, in every mode.
@@ -548,11 +610,19 @@ class FooterBar(Widget):
         return len(footer_rows(width, hint_chunks(BINDINGS, skip, spoider.keymap)))
 
     def fit(self) -> None:
-        """Ask for the rows the bar needs; the map gives up what the bar takes."""
+        """Ask for the rows the bar needs; the map gives up what the bar takes.
+
+        A bar that grows pushes the one-row bars above it out of its way, and only the app knows
+        where those sit, so it is asked again once the new height is in place: a bar that grew
+        into the row the notice was on would be a bar with its top line hidden.
+        """
         wanted = self.needed_rows()
         self.rows_needed = wanted
         if self.styles.height != wanted:
             self.styles.height = wanted
+            cast("SpoiderApp", self.app).call_after_refresh(
+                cast("SpoiderApp", self.app)._place_bars
+            )
 
     def on_resize(self, event: events.Resize) -> None:
         self.fit()

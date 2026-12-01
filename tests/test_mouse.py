@@ -410,3 +410,45 @@ async def test_a_press_on_the_map_is_ignored_while_the_stack_is_open(app: Spoide
         await pilot.pause()
 
         assert app.selected == first.id, "the map did not take the press"
+
+
+def a_span(bar, key: str) -> tuple[int, int, int]:
+    """Where the entry for a key sits: (row, first column, last column)."""
+    for row, first, last, chunk in bar._spans:
+        if getattr(chunk, "key", "") == key:
+            return row, first, last
+    raise AssertionError(f"no entry for {key} in {[getattr(c, 'key', '') for *_, c in bar._spans]}")
+
+
+async def test_a_press_on_the_bar_presses_the_key_it_shows(app: SpoiderApp):
+    async with app.run_test(size=(120, 30)) as pilot:
+        branch, _first, _second, _other = a_branch(app)
+        app.select(branch.id)
+        await pilot.pause()
+        from spoider.chrome import FooterBar
+
+        bar = app.query_one(FooterBar)
+        bar.refresh()
+        await pilot.pause()
+        row, first, last = a_span(bar, "e")
+
+        await pilot.click(FooterBar, offset=((first + last) // 2, row))
+        await pilot.pause()
+
+        assert app.editing, "the press on `e edit` opened the cell"
+
+
+async def test_a_press_on_the_pinned_cluster_opens_what_it_names(app: SpoiderApp):
+    async with app.run_test(size=(120, 30)) as pilot:
+        await pilot.pause()
+        from spoider.chrome import FooterBar
+
+        bar = app.query_one(FooterBar)
+        bar.refresh()
+        await pilot.pause()
+        row, first, last = a_span(bar, "question_mark")
+
+        await pilot.click(FooterBar, offset=((first + last) // 2, row))
+        await pilot.pause()
+
+        assert app.mode == "help", "the press asked for the help"
