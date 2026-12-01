@@ -547,10 +547,7 @@ class PanelBar(Drawer):
         self._built_for = 0
         self._key_handler: Callable[[str], None] = lambda key: None
 
-    def show(self, text: Text, on_key: Callable[[str], None]) -> None:
-        self.show_built(lambda _width: text, on_key)
-
-    def show_built(self, build: Callable[[int], Text], on_key: Callable[[str], None]) -> None:
+    def show(self, build: Callable[[int], Text], on_key: Callable[[str], None]) -> None:
         """Show a page made for the width it is given.
 
         The help is a table whose columns depend on the window, so it is built for the window it is
@@ -603,6 +600,10 @@ class PanelBar(Drawer):
             page = self._build(max(1, width - 2))
         self._text = page
         self._built_for = width
+        # a new layout has a new left edge: the offset the reader scrolled to may point past the
+        # end of this page, or into the middle of a page that now fits, and nothing on screen would
+        # say so because the chevrons answer for a page wider than the window
+        self._left = 0
         return page
 
     @staticmethod
@@ -648,7 +649,7 @@ class PanelBar(Drawer):
         self.refresh()
 
     def jump_to(self, where: str) -> None:
-        total = self._text.plain.count("\n") + 1
+        total = self._page().plain.count("\n") + 1
         highest = max(0, total - self._rows)
         self._offset = 0 if where == "top" else highest
         self.refresh()
@@ -691,8 +692,10 @@ class PanelBar(Drawer):
     def _window(self, line: Text, width: int) -> Text:
         """`line` as much of it as the window shows, from the page's left edge.
 
-        The slice is counted in characters, which are cells here: the help page is written in
-        ASCII and the single-width marks the bar's caps use.
+        The slice is counted in characters, which stand for cells here because every glyph the
+        page can hold is one cell wide: the caps use arrows, ⏎ and ⇥, and the prose uses dashes and
+        brackets. A double-width glyph in a description would put the window out by a column, and
+        an emoji in a help line would be the first sign of that.
         """
         if not self._left and cell_len(line.plain) <= width:
             return line

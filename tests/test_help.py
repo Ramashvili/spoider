@@ -132,9 +132,10 @@ def test_a_narrow_window_keeps_the_words_whole_and_scrolls_sideways(app: Spoider
     """Below the narrowest block the page keeps its width: a river of one word per line is worse."""
     width = 40
     body = help_text(app, width).plain.splitlines()
+    widest = max(cell_len(line) for line in body)
 
-    assert max(cell_len(line) for line in body) >= key_column(app, width) + 4 + NARROWEST_DESCRIPTION
-    assert all(len(line.split()) <= NARROWEST_DESCRIPTION for line in body if line.strip())
+    assert widest > width - 2, "the page is wider than the room it has, so it scrolls"
+    assert widest >= NARROWEST_DESCRIPTION + 4, "and no block of words is folded under 25 cells"
 
 
 def test_a_paragraph_stops_at_seventy_five(app: SpoiderApp):
@@ -279,3 +280,47 @@ async def test_a_page_that_fits_keeps_both_margins_out(tmp_path: Path):
             line.endswith(">") or line.startswith("<")
             for line in panel.render().plain.splitlines()
         )
+
+
+async def test_a_resize_keeps_the_page_at_its_left_edge(tmp_path: Path):
+    """A page rebuilt for a new width has a new left edge: an old offset would draw its middle."""
+    app = SpoiderApp(demo=True, config_path=tmp_path / "c.conf")
+    async with app.run_test(size=(30, 20)) as pilot:
+        await pilot.pause()
+        await pilot.press("escape")
+        await pilot.press("question_mark")
+        await pilot.pause()
+        panel = app.query_one(PanelBar)
+        for _press in range(3):
+            await pilot.press("right")
+        await pilot.pause()
+        assert not panel.render().plain.splitlines()[0].startswith("spoider"), "scrolled"
+
+        await pilot.resize_terminal(120, 30)
+        await pilot.pause()
+        first = panel.render().plain.splitlines()[0]
+        assert "spoider" in first and first.startswith("spoider"), (
+            f"the title is back at the left edge: {first!r}"
+        )
+
+
+def test_a_section_heading_wraps_like_the_prose(app: SpoiderApp):
+    """The page is never wider than it must be because one heading is a long sentence."""
+    from spoider.screens import HELP
+
+    longest = max((heading for heading, _section in HELP if heading), key=len)
+    narrow = help_text(app, 40).plain.splitlines()
+    held = [line for line in narrow if line.strip() and not line.startswith(" ")]
+    assert all(cell_len(line) <= 38 for line in held), "no heading runs past the window"
+    assert any(longest.split(":")[0] in line for line in held), "and it is still there"
+
+
+def test_a_line_never_grows_past_its_width_to_avoid_one_word():
+    """Rebalancing may not break the width it promised: a cell over is worse than an orphan."""
+    from spoider.screens import wrapped
+
+    text = "aaa bbb cccccccccccccccccccccc"
+    longest = max(len(word) for word in text.split())
+    for width in range(20, 40):
+        for line in wrapped(text, width):
+            assert len(line) <= max(width, longest), "only a word longer than the line may overflow"

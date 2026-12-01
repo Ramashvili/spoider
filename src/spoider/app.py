@@ -2093,7 +2093,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         # competes with what is being read, and nothing about it can be acted on while
         # any key closes the page
         self.view.display = False
-        self.query_one(PanelBar).show_built(lambda width: help_text(self, width), self._help_key)
+        self.query_one(PanelBar).show(lambda width: help_text(self, width), self._help_key)
         self._sync_footer()
 
     def _help_key(self, key: str) -> None:

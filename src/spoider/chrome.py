@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from .app import SpoiderApp
 from .keys import BINDINGS
 
-#: nano's shorthand: ctrl is ^, meta (alt) is M-, and shift gets the S- that
+#: nano's shorthand: ctrl is ^, meta (alt) is M-, and shift gets the Sh- that
 #: nano never needed, in the same shape. Letters and dashes, not glyphs nobody
 #: can name.
 BINDING_LEGEND = {"ctrl+": "^", "alt+": "M-", "shift+": "Sh-"}

@@ -32,7 +32,7 @@ HelpSection = tuple[str, tuple[HelpRow, ...]]
 @dataclass(frozen=True)
 class Literal:
     """Keys that belong to the editor rather than to a binding: they are handled
-    while a cell is being typed into, so they have no id for `keys_for` to find."""
+    while a cell is being typed into, so they have no id for `caps_for` to find."""
 
     keys: str
 
@@ -218,11 +218,6 @@ def key_cell(caps: list[str]) -> Text:
     return cell
 
 
-def keys_for(app: SpoiderApp, actions: tuple[str, ...]) -> str:
-    """The row's keys as one string, for a caller that wants no colour with them."""
-    return "  ".join(caps_for(app, actions))
-
-
 def _group_arrows(caps: list[str]) -> list[str]:
     """Arrow caps that share a prefix read better as one: M-↑↓, Sh-←↑↓→.
 
@@ -278,22 +273,27 @@ def wrapped(text: str, width: int) -> list[str]:
 
     A line carrying one word reads as a mistake and costs a row on a page that scrolls; when the
     last line would hold one word, a word is taken from the line before it, which is the only
-    rebalancing worth doing to a block this short.
+    rebalancing worth doing to a block this short. The word is kept only when the line it lands in
+    still fits: a long word beside the short one would break the width this promised, and a line
+    one cell over is worse than a line with one word in it.
     """
     parts = textwrap.wrap(text, width, break_long_words=False, break_on_hyphens=False) or [""]
     if len(parts) > 1 and len(parts[-1].split()) == 1 and len(parts[-2].split()) > 1:
         head, _, last = parts[-2].rpartition(" ")
-        parts[-2] = head
-        parts[-1] = f"{last} {parts[-1]}"
+        moved = f"{last} {parts[-1]}"
+        if len(moved) <= width:
+            parts[-2] = head
+            parts[-1] = moved
     return parts
 
 
 def help_text(app: SpoiderApp, width: int = 100) -> Text:
     """The help page: one item per line, its keys on the left and its words wrapped beside them.
 
-    The key column is as wide as the longest row needs, never a guess: a key that is not shown is a
-    key the reader does not have. The words wrap into a block to the right of it, and no block runs
-    wider than `WIDEST_PARAGRAPH`.
+    The key column is as wide as the widest row that fits its share of the window, and a row whose
+    keys need more than that puts them on a line of their own: a key that is not shown is a key the
+    reader does not have. The words wrap into a block to the right of it, and no block runs wider
+    than `WIDEST_PARAGRAPH`.
 
     A window too narrow for that column and a block both drops the column: each row then follows
     its own keys by two spaces, which fits more words before the page has to be wider than the
@@ -318,7 +318,11 @@ def help_text(app: SpoiderApp, width: int = 100) -> Text:
     page.append("\n")
     for heading, section in HELP:
         if heading:  # an unnamed section leads the screen: help, settings and info, first
-            page.append(f"\n{heading}\n", style="reverse")
+            # a heading is prose too, and the longest one would otherwise be the narrowest the page
+            # could ever be: the table can fold, the name of its section could not
+            page.append("\n")
+            for line in wrapped(heading, min(WIDEST_PARAGRAPH, max(NARROWEST_DESCRIPTION, width - 2))):
+                page.append(line + "\n", style="reverse")
         for actions, explanation in section:
             caps = [actions.keys] if isinstance(actions, Literal) else caps_for(app, actions)
             keys = key_cell(caps)

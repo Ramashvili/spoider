@@ -16,7 +16,7 @@ from spoider.editing import MAX_UNDO
 from spoider.history import Step
 from spoider.layout import compute
 from spoider.model import LAYOUTS, MindMap, Node
-from spoider.screens import HELP, help_text, keys_for
+from spoider.screens import HELP, caps_for, help_text
 from spoider.widgets import MindMapView, TopBar, compose_top_bar, stack_column
 
 
@@ -1874,9 +1874,15 @@ async def test_help_lists_every_chord_an_action_answers_to(tmp_path: Path):
             assert second in caps, (action, caps)
             cell = key_cell(caps)
             assert f"({second})" in cell.plain, (action, cell.plain)
-            assert all(
-                span.style == "cyan" for span in cell.spans[1:] if "cyan" in str(span.style)
-            ), "the bracket is not part of the key"
+            bracket = cell.plain.index("(", len(caps[0]))
+            chord = cell.plain.index(second)
+            styled = {
+                at: str(span.style)
+                for span in cell.spans
+                for at in range(span.start, span.end)
+            }
+            assert "cyan" not in styled.get(bracket, ""), "the bracket is not part of the key"
+            assert styled.get(chord) == "cyan", "and the chord inside it is"
 
 
 def test_nothing_that_did_nothing_is_red():
@@ -3301,7 +3307,7 @@ async def test_arrows_follow_a_pyramid(tmp_path: Path):
 async def test_the_layout_key_is_in_the_bar_and_the_help(tmp_path: Path):
     app = SpoiderApp(tmp_path / "map.json", demo=False)
     async with app.run_test():
-        assert keys_for(app, ("layout",)) == "^L"
+        assert caps_for(app, ("layout",)) == ["^L"]
         assert "cycle the shape" in help_text(app).plain
 
 
