@@ -785,7 +785,7 @@ async def test_a_held_middle_press_pulls_the_picture_away_from_it(app: SpoiderAp
         app.mouse_position = Offset(10, 10 + 2 * view.SCROLL_REACH)
         view._scroll_step()
         await pilot.pause()
-        assert view._pan_y < -2, "a pointer twice the reach below pulls a little faster than that"
+        assert view._pan_y == -2, "a pointer twice the reach below pulls two cells a tick"
 
         view._pan_y = 0
         app.mouse_position = Offset(10, 10 + view.SCROLL_REACH // 2)
@@ -915,22 +915,23 @@ async def test_the_scrollbar_can_be_grabbed_and_dragged(app: SpoiderApp):
         assert not view._scrubbing, "and the bar let go when the button did"
 
 
-async def test_the_pull_runs_faster_than_the_distance_alone(app: SpoiderApp):
-    """A hand far from the press point expects more than the arm of a lever would give it."""
+async def test_the_pull_is_the_distance_over_the_reach(app: SpoiderApp):
+    """Twice as far off is twice as fast: the one thing a hand can predict of a held scroll."""
     from textual.geometry import Offset
 
     async with app.run_test(size=(100, 30)) as _pilot:
         a_branch(app)
         view = app.query_one(MindMapView)
+        assert view.SCROLL_REACH == 10
         assert view._pull(0) == 0
-        assert view._pull(3) > 3 * 1000 // view.SCROLL_REACH, "a little faster than linear"
-        assert view._pull(30) > 2 * view._pull(15), "and much faster far off"
+        assert view._pull(10) == 1000, "one reach off is a cell a tick"
+        assert view._pull(20) == 2 * view._pull(10)
 
         view._scroll_from = (10, 10)
         app.mouse_position = Offset(40, 10)  # thirty cells off
         view._pan_x = 0
         view._scroll_step()
-        assert abs(view._pan_x) >= 8, "one tick far off is a leap, not a step"
+        assert abs(view._pan_x) == 3, "three reaches off is three cells a tick"
 
 
 async def test_a_wide_entry_in_the_stack_can_be_pulled_sideways(app: SpoiderApp):

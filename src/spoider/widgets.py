@@ -934,7 +934,7 @@ class MindMapView(Widget, can_focus=True):
 
     #: How far from the point a held middle button went down a cell of scroll a tick takes:
     #: the further off the pointer, the faster the picture runs, as a browser does it.
-    SCROLL_REACH = 6
+    SCROLL_REACH = 10
 
     def on_mouse_scroll_down(self, event: events.MouseScrollDown) -> None:
         """A notch down reads further down, so the picture goes up under the window.
@@ -1015,12 +1015,10 @@ class MindMapView(Widget, can_focus=True):
     def _pull(self, away: int) -> int:
         """How far one tick pulls, in thousandths of a cell, for a pointer `away` cells off.
 
-        The distance sets the pace, and then a little more: the square of it adds a second term
-        that is nothing near the press point and dominates far from it, so a small pull creeps
-        while a pull across the window runs, which is what a hand expects of a scroll it holds.
+        The pace is the distance over `SCROLL_REACH`, and nothing else: a hand that doubles its
+        distance from the press point doubles the speed, which is the one thing it can predict.
         """
-        reach = self.SCROLL_REACH
-        return away * 1000 // reach + away * away * 1000 // (reach * reach * 4)
+        return away * 1000 // self.SCROLL_REACH
 
     def _stop_scrolling(self) -> None:
         if self._scroll_timer is not None:
