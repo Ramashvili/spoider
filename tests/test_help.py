@@ -181,10 +181,10 @@ async def test_the_bar_names_the_side_keys_only_when_the_page_is_wide(tmp_path: 
         assert "across" in app.query_one("#footer").render().plain
 
 
-async def test_a_page_wider_than_the_window_says_so_in_the_margin(tmp_path: Path):
-    """The column of chevrons is the page's own hint that it goes on past the edge."""
+async def test_a_row_that_is_cut_says_so_in_the_margin(tmp_path: Path):
+    """A chevron answers for its own row: the one long list of keys, and not a row that fits."""
     app = SpoiderApp(demo=True, config_path=tmp_path / "c.conf")
-    async with app.run_test(size=(45, 22)) as pilot:
+    async with app.run_test(size=(30, 90)) as pilot:
         await pilot.pause()
         await pilot.press("escape")
         await pilot.press("question_mark")
@@ -196,17 +196,20 @@ async def test_a_page_wider_than_the_window_says_so_in_the_margin(tmp_path: Path
 
         assert panel.wide
         assert all(len(line) == width for line in lines), "the page is drawn to the panel's width"
-        assert all(
-            line.endswith(">") for line in lines if line.strip()
-        ), "every row says there is more to the right"
+        short = next(line for line in lines if "keys and options" in line)
+        long = next(line for line in lines if "(F9)" in line)
+        assert not short.endswith(">"), "a row whose words all fit carries no chevron"
+        assert long.endswith(">"), "the row that runs past the edge carries one"
         assert not any(line.startswith("<") for line in lines), "and nothing to the left yet"
-        assert page.spans and str(page.spans[0].style) == "reverse", "the chevron is reversed"
+        chevrons = [span for span in page.spans if page.plain[span.start : span.end] == ">"]
+        assert chevrons and all(str(span.style) == "reverse" for span in chevrons)
 
         await pilot.press("right")
         await pilot.pause()
-        assert all(
-            line.startswith("<") for line in panel.render().plain.splitlines() if line.strip()
-        ), "scrolled off the left edge, the page says so"
+        scrolled = panel.render().plain.splitlines()
+        assert next(line for line in scrolled if "keys and options" in line).startswith(
+            "<"
+        ), "scrolled off its left edge, a row says so"
 
 
 async def test_the_far_right_edge_has_nothing_further_to_show(tmp_path: Path):

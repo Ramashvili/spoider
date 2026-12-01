@@ -241,7 +241,7 @@ to help.
   as wide as the widest row that fits a share of the window; a longer list of keys takes a
   line of its own and the words follow under it. The words wrap beside the keys and are
   never narrower than 25 cells: below that the page keeps its width and scrolls sideways,
-  with a reversed chevron in the margin saying which way the text goes on, and the bar names
+  with a reversed chevron in the margin of each row that is cut, and the bar names
   the side keys before the page keys, because PgDn is guessed and a page that moves sideways
   is not. Help pins nothing in the bar — every key closes it.
 - **A notification's colour is its meaning.** Green when something worked, yellow for a

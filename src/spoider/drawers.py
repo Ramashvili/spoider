@@ -588,12 +588,28 @@ class PanelBar(Drawer):
         return self._rows
 
     def _page(self) -> Text:
-        """The page for this width, built again when the width it was made for has moved."""
+        """The page for this width, built again when the width it was made for has moved.
+
+        A page that cannot fit the window at all is built once more for two columns less, so the
+        margins the chevrons need come out of the window rather than out of the words: a page laid
+        out at the full width would have every row ending past the edge, and a chevron on every row
+        says nothing.
+        """
         width = self.size.width
-        if self._build is not None and width > 0 and width != self._built_for:
-            self._text = self._build(width)
-            self._built_for = width
-        return self._text
+        if self._build is None or width <= 0 or width == self._built_for:
+            return self._text
+        page = self._build(width)
+        if self._widest_of(page) > width:
+            page = self._build(max(1, width - 2))
+        self._text = page
+        self._built_for = width
+        return page
+
+    @staticmethod
+    def _widest_of(page: Text) -> int:
+        return max(
+            (cell_len(line.plain) for line in page.split("\n", allow_blank=True)), default=0
+        )
 
     @property
     def scrollable(self) -> bool:
@@ -603,10 +619,7 @@ class PanelBar(Drawer):
     @property
     def widest(self) -> int:
         """The width of the longest line, in cells: a page wider than this is scrolled across."""
-        return max(
-            (cell_len(line.plain) for line in self._page().split("\n", allow_blank=True)),
-            default=0,
-        )
+        return self._widest_of(self._page())
 
     @property
     def wide(self) -> bool:
@@ -655,17 +668,18 @@ class PanelBar(Drawer):
         # than one that loses two columns
         margins = self.margins
         area = max(1, width - 2 * margins)
-        # the margins answer for the page, not for a row: a column of chevrons reads as "there is
-        # more this way", where one chevron on one long row reads as a mistake
-        more_left = margins and self._left > 0
-        more_right = margins and self._left + area < self.widest
         # allow_blank keeps a trailing empty line: a panel that asks for air
         # above the bar gets it, rather than being silently trimmed
         lines = self._page().split("\n", allow_blank=True)
         for index, line in enumerate(lines[self._offset : self._offset + self._rows]):
             if index:
                 panel.append("\n")
+            whole = cell_len(line.plain)
             shown = self._window(line, area)
+            # a chevron answers for its own row: only the rows that really have words past the edge
+            # carry one, so the margin says where the cut is instead of claiming the whole page
+            more_left = margins and self._left > 0 and whole > self._left
+            more_right = margins and self._left + area < whole
             if margins:
                 panel.append("<" if more_left else " ", style="reverse" if more_left else "")
             panel.append_text(shown)
