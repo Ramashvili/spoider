@@ -2287,8 +2287,9 @@ def main(argv: list[str] | None = None) -> None:
         metavar="ADDRESS|ID",
         help="print the map as JSON and exit: the whole map when no cell is named, or when the "
         "root is; that cell and everything under it otherwise; every cell carries its id, its text "
-        "and its mark, and the whole map carries the cut stack, which tells a document print from "
-        "a cell print",
+        "and its mark, the text with the line breaks its width forced joined and the ones it meant "
+        "kept, and the whole map carries the cut stack, which tells a document print from a cell "
+        "print",
     )
 
     editing = parser.add_argument_group("editing a map without opening it")

@@ -16,7 +16,7 @@ from pathlib import Path
 from .addressing import address_of, cell, find
 from .editing import reflow
 from .model import MindMap, Node, new_id
-from .text import clean_text
+from .text import clean_text, unwrapped
 
 
 class CommandError(Exception):
@@ -192,9 +192,11 @@ def edit(
 def tree(node: Node) -> dict[str, object]:
     """One cell and everything under it, in the shape a writer reads and writes.
 
-    What a cell says and what it wears: `id`, `text`, and `mark` when it has one. A fold is not
-    here, because a fold is what this reader is looking at and not what the cell holds: its
-    children are printed whether it is open or shut.
+    What a cell says and what it wears: `id`, `text`, and `mark` when it has one. The text is the
+    words rather than the column they were drawn in: a single line break inside a cell is a wrap,
+    so it is joined, and two in a row are a paragraph, so they stay. A fold is not here, because a
+    fold is what this reader is looking at and not what the cell holds: its children are printed
+    whether it is open or shut.
 
     A field is there when it is set and absent when it is not, and `mark` is the verb's own name,
     so what a script reads is spelled the way it writes. `children` is always an array, so a leaf
@@ -203,7 +205,7 @@ def tree(node: Node) -> dict[str, object]:
     Recursive, as deep as `json.dumps` can carry: a map too deep for this is too deep for the
     print it is made for.
     """
-    out: dict[str, object] = {"id": node.id, "text": node.text}
+    out: dict[str, object] = {"id": node.id, "text": unwrapped(node.text)}
     if node.mark:
         out["mark"] = node.mark
     out["children"] = [tree(child) for child in node.children]

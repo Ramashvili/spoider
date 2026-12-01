@@ -304,6 +304,32 @@ def test_print_writes_one_cell_as_json(tmp_path: Path, capsys):
     assert list(told) == ["path", "id", "text", "children"]
 
 
+def test_print_joins_the_line_breaks_a_cell_was_drawn_with(tmp_path: Path, capsys):
+    """A wrap is where the width ran out, not a break the writer asked for: a script wants words."""
+    path, mm = a_map(tmp_path)
+    alpha = mm.root.children[0]
+    alpha.text = "the keys in there colored exactly\nlike the keys in the footer"
+    beta = mm.add_child(alpha.id, "one paragraph\n\nand then another")
+    mm.add_child(beta.id, "  a space-led line\n   and another  ")
+    mm.save(path)
+
+    told = document(mm)
+    alpha_out, beta_out = told["children"][0], told["children"][0]["children"][0]
+
+    assert alpha_out["text"] == "the keys in there colored exactly like the keys in the footer"
+    assert beta_out["text"] == "one paragraph\n\nand then another"
+    assert beta_out["children"][0]["text"] == "a space-led line and another"
+
+
+def test_a_run_of_breaks_is_one_paragraph_break(tmp_path: Path):
+    """Three line breaks are one break between paragraphs: the extra rows never meant more."""
+    _path, mm = a_map(tmp_path)
+    alpha = mm.root.children[0]
+    alpha.text = "first\n\n\nsecond\n \nthird"
+
+    assert document(mm)["children"][0]["text"] == "first\n\nsecond\n\nthird"
+
+
 def test_print_with_no_cell_writes_the_whole_map(tmp_path: Path, capsys):
     """The verb a script opens with: one call, the document, indented so a diff reads it."""
     path, mm = a_map(tmp_path)

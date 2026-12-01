@@ -50,6 +50,26 @@ def clean(value: object) -> str:
     return "".join(ch for ch in text if unicodedata.category(ch) not in _UNSAFE)
 
 
+#: Two or more line breaks with nothing but blanks between them: a paragraph break. One break on
+#: its own is where the text ran out of width.
+_PARAGRAPH = re.compile(r"\n[ \t]*(?:\n[ \t]*)+")
+
+
+def unwrapped(value: str) -> str:
+    """`value` as prose: its wraps joined, its paragraph breaks kept.
+
+    A cell holds line breaks of two kinds and only one of them is content. A single break is where
+    the cell was wrapped, which happened at whatever width it was drawn in and means nothing to a
+    reader elsewhere; two or more in a row are a paragraph the writer asked for. A script that
+    reads the map wants the words, so `--print` joins the wraps into one line per paragraph.
+    """
+    paragraphs = [
+        " ".join(line.strip() for line in block.split("\n") if line.strip())
+        for block in _PARAGRAPH.split(value)
+    ]
+    return "\n\n".join(block for block in paragraphs if block)
+
+
 def clean_text(value: object) -> str:
     """`value` with control characters removed, except the line break and the tab.
 
