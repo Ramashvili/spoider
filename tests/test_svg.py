@@ -19,7 +19,7 @@ from spoider.palettes import (
     fonts,
     is_truetype,
 )
-from spoider.svg import GAP, MARGIN, ExportError, compose, export_map, svg
+from spoider.svg import GAP, MARGIN, ExportError, compose, export_map, svg, usable
 
 SVG = {"s": "http://www.w3.org/2000/svg"}
 MANUAL = Path(__file__).parent.parent / "src/spoider/data/manual.spoider"
@@ -272,8 +272,7 @@ def test_the_folder_has_to_exist(tmp_path: Path):
 def test_only_truetype_travels(tmp_path: Path):
     """A CFF face embeds, loads, and then draws nothing: refused rather than hoped for."""
     assert is_truetype(str(MANUAL)) is False, "a map file is not a font"
-    offered = [face for face in fonts() if face.available and is_truetype(str(face.path))]
-    assert offered, "this machine has a TrueType monospace to draw with"
+    assert usable(), "the face that ships is a TrueType monospace to draw with"
 
     cff = next(
         (face for face in fonts() if face.available and not is_truetype(str(face.path))), None

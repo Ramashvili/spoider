@@ -304,7 +304,7 @@ def test_print_writes_one_cell_as_json(tmp_path: Path, capsys):
     assert list(told) == ["path", "id", "text", "children"]
 
 
-def test_print_joins_the_line_breaks_a_cell_was_drawn_with(tmp_path: Path, capsys):
+def test_print_joins_the_line_breaks_a_cell_was_drawn_with(tmp_path: Path):
     """A wrap is where the width ran out, not a break the writer asked for: a script wants words."""
     path, mm = a_map(tmp_path)
     alpha = mm.root.children[0]
@@ -328,6 +328,20 @@ def test_a_run_of_breaks_is_one_paragraph_break(tmp_path: Path):
     alpha.text = "first\n\n\nsecond\n \nthird"
 
     assert document(mm)["children"][0]["text"] == "first\n\nsecond\n\nthird"
+
+
+def test_printing_a_map_leaves_its_line_breaks_where_they_were(tmp_path: Path, capsys):
+    """The print reads a cell's text as prose; the file keeps the breaks the width wrote."""
+    path, mm = a_map(tmp_path)
+    alpha = mm.root.children[0]
+    alpha.text = "wrapped by a narrow window\nand this line follows it"
+    mm.save(path)
+
+    run_cli([str(path), "--print", "0"])
+    told = json.loads(capsys.readouterr().out)
+    assert told["children"][0]["text"] == "wrapped by a narrow window and this line follows it"
+
+    assert MindMap.load(path).root.children[0].text == alpha.text, "the file is untouched"
 
 
 def test_print_with_no_cell_writes_the_whole_map(tmp_path: Path, capsys):
