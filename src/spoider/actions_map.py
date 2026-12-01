@@ -127,9 +127,10 @@ class MapActions:
         if not ids:
             return
         self._push_undo()
-        mark = self.mm.next_mark(ids[0], self.marks)
+        document = self.document
+        mark = document.next_mark(ids[0], self.marks)
         for node_id in ids:
-            node = self.mm.find(node_id)
+            node = document.find(node_id)
             if node is not None:
                 node.mark = mark
         self._touched(ids[0])
@@ -137,11 +138,12 @@ class MapActions:
     def action_fold(self) -> None:
         """t — fold or unfold, following the lead cell's state across the run."""
         ids = self.selected_ids
-        lead = self.mm.find(ids[0])
+        document = self.document
+        lead = document.find(ids[0])
         if lead is None:
             return
         fold = not lead.collapsed
-        targets = [node for node in map(self.mm.find, ids) if node is not None and node.children]
+        targets = [node for node in map(document.find, ids) if node is not None and node.children]
         if not targets:
             return
         self._push_undo()

@@ -851,8 +851,13 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         if self.editing:
             return "cell edit"
         where = "cut stack" if self.stack_open else "main pane"
-        # a find is a sub-state of the pane it runs in, not a place of its own
-        return f"{where} · find" if self._find_mode else where
+        # a find and a set picked by hand are sub-states of the pane they run in, not places of
+        # their own: the pane is still where the keys are
+        if self._find_mode:
+            return f"{where} · find"
+        if self.picks:
+            return f"{where} · {len(self.picks)} picked"
+        return where
 
     @property
     def mode(self) -> str:
@@ -1018,6 +1023,13 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         """How many cells the document has. The stack's entries are counted beside it, on their own."""
         cells = self.mm.count()
         return "1 cell" if cells == 1 else f"{cells} cells"
+
+    def pick_stat(self) -> str:
+        """How many cells are picked by hand, or nothing when the selection is one cell."""
+        picked = len(self.picks)
+        if not picked:
+            return ""
+        return "1 picked" if picked == 1 else f"{picked} picked"
 
     def find_stat(self) -> str:
         """How many cells a search found, or nothing when no search is running."""

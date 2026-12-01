@@ -49,6 +49,22 @@ STAT_ACTIVE_STYLE = "black on yellow"
 GAP = "  "
 
 
+class TopLine(Text):
+    """The bar above the map, with the columns each count sits on.
+
+    The counts are tabs: the one for the cells goes to the map and the one for the cuts opens the
+    stack, so the line has to say where each of them is. It is a `Text` like any other, so writing
+    it out is what it always was.
+    """
+
+    #: (first column, last column, which count) for every count drawn.
+    regions: list[tuple[int, int, str]]
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.regions = []
+
+
 def compose_top_bar(
     width: int,
     version: str,
@@ -60,6 +76,7 @@ def compose_top_bar(
     stat_active: bool = False,
     find: str = "",
     find_active: bool = False,
+    picked: str = "",
 ) -> Text:
     """One line: name+version left, location centred, statistics right.
 
@@ -79,19 +96,21 @@ def compose_top_bar(
     def fits(candidate: str) -> bool:
         return width >= cell_len(candidate) + 6  # the name, and a gap either side
 
-    items: list[tuple[str, bool]] = [(stat, stat_active)]
+    items: list[tuple[str, bool, str]] = [(stat, stat_active, "cells")]
     if extra:
-        items.append((extra, extra_active))
+        items.append((extra, extra_active, "cuts"))
+    if picked:
+        items.append((picked, True, "picked"))
     if find:
-        items.append((find, find_active))
+        items.append((find, find_active, "find"))
     # The cells stay, since every other count is a fact about them. The matches leave first, because
-    # they last only as long as a search, and the cuts leave after them.
-    while len(items) > 1 and not fits(GAP.join(text for text, _active in items)):
+    # they last only as long as a search, then the picked count, and the cuts leave after them.
+    while len(items) > 1 and not fits(GAP.join(text for text, _active, _role in items)):
         items.pop()
     segments: list[tuple[str, str]] = [
-        (text, STAT_ACTIVE_STYLE if active else STAT_STYLE) for text, active in items
+        (text, STAT_ACTIVE_STYLE if active else STAT_STYLE) for text, active, _role in items
     ]
-    joined = GAP.join(text for text, _active in items)
+    joined = GAP.join(text for text, _active, _role in items)
     right_width = cell_len(joined)
     if width < right_width + 2:
         return Text(clip_head(joined, width), style=STAT_STYLE)
@@ -106,7 +125,7 @@ def compose_top_bar(
     if band >= 6:
         middle = where if cell_len(where) <= band else "…" + where[-(band - 1) :]
 
-    bar = Text(name)
+    bar = TopLine(name)
     if middle:
         pad = (band - cell_len(middle)) // 2
         bar.append(" " * (1 + pad))
@@ -114,10 +133,14 @@ def compose_top_bar(
         bar.append(" " * (band - pad - cell_len(middle) + 1))
     else:
         bar.append(" " * (width - cell_len(name) - right_width))
-    for index, (text, style) in enumerate(segments):
+    regions: list[tuple[int, int, str]] = []
+    for index, ((text, style), (_text, _active, role)) in enumerate(zip(segments, items)):
         if index:
             bar.append(GAP)  # each count is its own item
+        first = bar.cell_len
         bar.append(text, style=style)
+        regions.append((first, bar.cell_len - 1, role))
+    bar.regions = regions
     return bar
 
 
@@ -145,6 +168,11 @@ STACK_SHARE = 62
 #: percentage is the stricter rule.
 STACK_NARROW = 130
 STACK_COLUMNS = 80
+
+
+#: The stack's scrollbar: a track and the part of it that is on the screen.
+TRACK = "│"
+THUMB = "█"
 
 
 def stack_column(panel: Layout | None, width: int) -> int:
@@ -194,9 +222,29 @@ class TopBar(Widget):
             extra=app.cut_stat(),
             extra_active=app.stack_open,
             stat_active=app.in_main_pane,
+            picked=app.pick_stat(),
             find=app.find_stat(),
             find_active=app.finding,
         )
+
+    async def on_mouse_down(self, event: events.MouseDown) -> None:
+        """A count is a tab: the cells go to the map, the cuts open the stack.
+
+        The two pictures share one screen, and the counts at the top are what says which is
+        which: a press on one of them is the reader asking for that one.
+        """
+        if event.button != 1:
+            return
+        app = cast("SpoiderApp", self.app)
+        line = self.render()
+        for first, last, role in getattr(line, "regions", ()):
+            if first <= event.x <= last:
+                event.stop()
+                if role == "cuts" and not app.stack_open:
+                    await app.run_action("toggle_stack")
+                elif role == "cells" and app.stack_open:
+                    await app.run_action("toggle_stack")
+                return
 
 
 class MindMapView(Widget, can_focus=True):
@@ -248,9 +296,12 @@ class MindMapView(Widget, can_focus=True):
         #: picture then scrolls away from that point for as long as it is held and pushed.
         self._scroll_from: tuple[int, int] | None = None
         self._scroll_timer: Timer | None = None
-        #: How far the stack's own picture was moved under a still caret, right and down: the
-        #: panel follows its selection, and this is the reader's hand on top of that.
-        self._panel_pan_x = 0
+        #: What a slow pull has moved that is not yet a whole cell, kept so it is not lost between
+        #: ticks: the picture then creeps at speeds below a cell a tick instead of standing still.
+        self._scroll_leftover_x = 0
+        self._scroll_leftover_y = 0
+        #: How far the stack's own picture was moved up or down under a still caret: the panel
+        #: follows its selection, and this is the reader's hand on top of that.
         self._panel_pan_y = 0
         #: How far the picture was moved under a still caret, right and down, in cells: a drag of
         #: four cells to the right leaves the picture four cells to the right. A keyboard move puts
@@ -473,7 +524,6 @@ class MindMapView(Widget, can_focus=True):
             id(self.layout_),
             self._pan_x,
             self._pan_y,
-            self._panel_pan_x,
             self._panel_pan_y,
             self._drop,
             self.spoider.selected,
@@ -504,7 +554,9 @@ class MindMapView(Widget, can_focus=True):
         # next time the panel opens.
         if panel is not None:
             self._panel_page = self._panel_shift(panel, width)
-            self._panel_top = self._panel_origin(panel, width, height)[1]
+            # where the page wants to be, before the reader's hand: `_panel_origin` keeps it, so a
+            # pan is not added twice on the next frame
+            self._panel_origin(panel, width, height)
         self._caret = self._caret_here(self.layout_)
         self._settled_for = key
 
@@ -618,13 +670,17 @@ class MindMapView(Widget, can_focus=True):
         """Where the panel's own arrangement starts on the screen: its column, and its scroll.
 
         A stack taller than the column follows its own selection. One place works this out, so the
-        picture and the caret drawn into it cannot disagree about where an entry is.
+        picture and the caret drawn into it cannot disagree about where an entry is, and the
+        reader's own hand is laid on top of it and then held inside the stack: a stack never
+        begins below the first row of the column, never runs past the last row, and never shows
+        blank ground at either end. The pan is brought back to the edge it ran into, so a wheel
+        held against the end does not bank a scroll it would take back later.
         """
         column = stack_column(panel, width)
         wall = width - column
         chosen = self.spoider.selected
         focus = panel.box(chosen) if chosen else None
-        top = 2
+        top = self._panel_top or 2
         if focus is not None:
             # The page follows the line being typed into, and the top of the entry when nothing is.
             # While that line is inside the window the page stays where it is, so a caret walking
@@ -634,13 +690,25 @@ class MindMapView(Widget, can_focus=True):
             row = at[1] if at is not None else focus.y + BOX_H
             if not 2 <= self._panel_top + row <= height - 3:
                 top = 2 - max(0, row + 2 - (height - 3))
-            else:
-                top = self._panel_top
-        # the reader's own hand on the column, taken off the same way the map's pan is
-        return (
-            wall + 2 - self._panel_shift(panel, width) - self._panel_pan_x,
-            top - self._panel_pan_y,
-        )
+
+        # The rows the stack may stand on: the title takes the first row of the picture and a blank
+        # one under it, and the last row of the stack is the last row of the picture. A stack that
+        # fits does not move at all; a taller one travels between its own first and last row.
+        start = 2
+        # and the last row of the stack stops one row short of the picture's end, so a caret at the
+        # foot of a tall entry is never the last thing on the screen
+        reach = height - 1 - panel.height
+        rows = (start, start) if reach >= start else (reach, start)
+        follow = top
+        self._panel_top = follow  # the page remembers where it wants to be, not where the hand put it
+        top = max(rows[0], min(follow + self._panel_pan_y, rows[1]))
+        # the pan is held to what the column can show, so a wheel against the end banks nothing
+        self._panel_pan_y = top - follow
+
+        # across, the column is filled by construction: the panel's own shift follows its caret and
+        # puts the window where the caret is, so the only thing a hand could do there is show
+        # blank ground. A picture wider than the column is cut at the wall by the drawing code.
+        return wall + 2 - self._panel_shift(panel, width), top
 
     def _panel_shift(self, panel: Layout, width: int) -> int:
         """How far the stack's page is moved left, so that the chosen entry is in the column.
@@ -743,15 +811,46 @@ class MindMapView(Widget, can_focus=True):
             taken=self.spoider.locked_cells,
             lock_visible=self.spoider.lock_visible,
         )
+        # the column's own edges: the stack is drawn inside its half of the screen and nowhere
+        # else, so a picture pushed sideways is cut at the wall rather than written over the map
+        first_column, last_column = wall + 1, width - 2
         for (x, y), cell in art.cells.items():
             row = top + y
+            column = left + x
             if shift <= x <= shift + inner and 0 < row < height:
-                combined.cells[(self._offset_x + left + x, self._offset_y + row)] = cell
+                if first_column <= column <= last_column:
+                    combined.cells[(self._offset_x + column, self._offset_y + row)] = cell
         for x, y in art.wide:
             row = top + y
+            column = left + x
             if shift <= x <= shift + inner and 0 < row < height:
-                combined.wide.add((self._offset_x + left + x, self._offset_y + row))
+                if first_column <= column <= last_column:
+                    combined.wide.add((self._offset_x + column, self._offset_y + row))
+        self._stack_scrollbar(combined, panel, width, height, top)
         return combined
+
+    #: How many rows the panel's picture may use: the title takes the first.
+    def _stack_scrollbar(
+        self, grid: Grid, panel: Layout, width: int, height: int, top: int
+    ) -> None:
+        """A bar down the right edge of the column, when the stack is taller than the screen.
+
+        The thumb says where the window stands in the stack and how much of it is on the screen;
+        the track is the rest. A stack that fits has no bar at all, because a bar that always sat
+        there would say a picture continues when it does not.
+        """
+        track = height - 1  # from the row under the title to the last row of the picture
+        if panel.height <= track or width <= 2:
+            return
+        column = width - 1
+        for row in range(1, height):
+            grid.cells[(self._offset_x + column, self._offset_y + row)] = (TRACK, "bright_black")
+        length = max(1, round(track * track / panel.height))
+        travel = 2 - (height - 1 - panel.height)  # how far the stack may go, start to end
+        moved = 2 - top  # how far it has gone, from the top of the stack
+        at = 1 + round((track - length) * max(0, min(moved, travel)) / max(1, travel))
+        for row in range(at, min(height, at + length)):
+            grid.cells[(self._offset_x + column, self._offset_y + row)] = (THUMB, "bright_white")
 
     #: Two presses on one cell inside this many seconds are one double click. The terminal hands
     #: over presses, not chains, so the chain is counted here.
@@ -784,24 +883,22 @@ class MindMapView(Widget, can_focus=True):
 
     def reset_pan(self) -> None:
         """Put the caret back in the middle of the window: what any keyboard move means."""
-        if self._pan_x or self._pan_y or self._panel_pan_x or self._panel_pan_y:
+        if self._pan_x or self._pan_y or self._panel_pan_y:
             self._pan_x = self._pan_y = 0
-            self._panel_pan_x = self._panel_pan_y = 0
+            self._panel_pan_y = 0
             self._forget()
             self.refresh()
 
-    def pan_panel_by(self, dx: int, dy: int) -> None:
+    def pan_panel_by(self, dy: int) -> None:
         """Move the stack's picture under a still caret: the wheel and a drag in that column.
 
-        The panel otherwise follows its selection, which is right for keys and wrong for a hand:
-        a reader who has scrolled to somewhere else is looking at something the caret does not
-        know about yet.
+        Only up and down: the column is filled across by the panel's own shift, which follows the
+        caret, so there is nothing across to move. How far it may go is decided where the picture
+        is placed, against the stack's own ends.
         """
-        panel = self.spoider.stack_layout()
-        if panel is None:
+        if self.spoider.stack_layout() is None:
             return
-        self._panel_pan_x = max(-panel.width, min(self._panel_pan_x + dx, panel.width))
-        self._panel_pan_y = max(-panel.height, min(self._panel_pan_y + dy, panel.height))
+        self._panel_pan_y += dy
         self._forget()
         self.refresh()
 
@@ -842,7 +939,7 @@ class MindMapView(Widget, can_focus=True):
     def scroll_picture(self, dx: int, dy: int, x: int) -> None:
         """Move whichever picture the pointer is over: the map, or the stack beside it."""
         if self.in_stack(x):
-            self.pan_panel_by(dx, dy)
+            self.pan_panel_by(dy)
         else:
             self.pan_by(dx, dy)
 
@@ -897,21 +994,28 @@ class MindMapView(Widget, can_focus=True):
             self._scroll_timer.pause()
             self._scroll_timer = None
         self._scroll_from = None
+        self._scroll_leftover_x = self._scroll_leftover_y = 0
 
     def _scroll_step(self) -> None:
         """One tick of the held middle button: away from where it went down, faster further off.
 
-        The map answers with its speed in cells a tick, which is the distance from the press point
-        in cells divided by `SCROLL_REACH`: a press a cell away creeps, a press across the window
-        runs.
+        The distance from the press point, in cells, is divided by `SCROLL_REACH` and added to a
+        leftover that is kept between ticks: a pointer a cell off moves the picture once every few
+        ticks instead of not at all, so there is no ring near the middle where the button is held
+        and nothing happens.
         """
         if self._scroll_from is None:
             self._stop_scrolling()
             return
         x, y = self._scroll_from
         pointer = self.app.mouse_position
-        away_x = int((pointer.x - x) / self.SCROLL_REACH)
-        away_y = int((pointer.y - y) / self.SCROLL_REACH)
+        # thousandths of a cell, counted in whole numbers: a fraction kept as a float loses the
+        # last thousandth to rounding, and a slow pull would then never quite reach a whole cell
+        self._scroll_leftover_x += (pointer.x - x) * 1000 // self.SCROLL_REACH
+        self._scroll_leftover_y += (pointer.y - y) * 1000 // self.SCROLL_REACH
+        away_x, away_y = self._scroll_leftover_x // 1000, self._scroll_leftover_y // 1000
+        self._scroll_leftover_x -= away_x * 1000
+        self._scroll_leftover_y -= away_y * 1000
         if away_x or away_y:
             self.scroll_picture(-away_x, -away_y, x)
 

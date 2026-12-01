@@ -481,14 +481,27 @@ def stack_ready(app: SpoiderApp, node_id: str) -> None:
     app.action_toggle_stack()
 
 
+def a_tall_stack(app: SpoiderApp, count: int = 12) -> None:
+    """Cut enough cells that the stack runs past the column, and open the panel."""
+    for number in range(count):
+        node = app.mm.add_child(app.mm.root.id, f"cut {number}")
+        app.view.refresh_map()
+        app.select(node.id)
+        app.action_cut()
+    app.action_toggle_stack()
+
+
 async def test_the_wheel_over_the_stack_moves_the_stack(app: SpoiderApp):
     async with app.run_test(size=(100, 30)) as pilot:
-        branch, _first, _second, _other = a_branch(app)
-        stack_ready(app, branch.id)
+        a_branch(app)
+        a_tall_stack(app)
         await pilot.pause()
         view = app.query_one(MindMapView)
-        assert view.in_stack(99), "the last column belongs to the stack"
+        panel = app.stack_layout()
+        assert panel is not None and view.in_stack(99), "the last column belongs to the stack"
+        assert panel.height > view.size.height - 1, "the stack runs past the column"
 
+        before = view._panel_origin(panel, *view.size)[1]
         view.on_mouse_scroll_down(
             events.MouseScrollDown(
                 widget=view, x=95, y=5, delta_x=0, delta_y=1,
@@ -498,25 +511,49 @@ async def test_the_wheel_over_the_stack_moves_the_stack(app: SpoiderApp):
         await pilot.pause()
 
         assert view._panel_pan_y == -view.WHEEL_STEP, "the stack moved, not the map"
+        assert view._panel_origin(panel, *view.size)[1] == before - view.WHEEL_STEP
         assert view._pan_y == 0
+
+
+async def test_the_stack_stops_at_its_own_two_ends(app: SpoiderApp):
+    async with app.run_test(size=(100, 30)) as pilot:
+        a_branch(app)
+        a_tall_stack(app)
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+        panel = app.stack_layout()
+        assert panel is not None
+
+        for _ in range(40):
+            view.pan_panel_by(-5)
+            view._panel_origin(panel, *view.size)
+        top = view._panel_origin(panel, *view.size)[1]
+        assert top == view.size.height - 1 - panel.height, "no further than the stack's last row"
+
+        for _ in range(40):
+            view.pan_panel_by(5)
+            view._panel_origin(panel, *view.size)
+        assert view._panel_origin(panel, *view.size)[1] == 2, "and no higher than its first"
 
 
 async def test_a_drag_from_the_stack_ground_moves_the_stack(app: SpoiderApp):
     async with app.run_test(size=(100, 30)) as pilot:
-        branch, _first, _second, _other = a_branch(app)
-        stack_ready(app, branch.id)
+        a_branch(app)
+        a_tall_stack(app)
         await pilot.pause()
         view = app.query_one(MindMapView)
-        app.select(app._stack_entries()[0].id)
-        await pilot.pause()
-        ground = (95, 25)
+        panel = app.stack_layout()
+        assert panel is not None
+        top_before = view._panel_origin(panel, *view.size)[1]
 
-        await view.on_mouse_down(a_press(view, *ground))
-        view.on_mouse_move(a_move(view, ground[0], ground[1] + 4))
-        view.on_mouse_up(a_release(view, ground[0], ground[1] + 4))
+        await view.on_mouse_down(a_press(view, 95, 25))
+        view.on_mouse_move(a_move(view, 95, 21))
+        view.on_mouse_up(a_release(view, 95, 21))
         await pilot.pause()
 
-        assert view._panel_pan_y == 4, "the stack followed the hand"
+        assert view._panel_origin(panel, *view.size)[1] == top_before - 4, (
+            "the stack followed the hand"
+        )
         assert view._pan_y == 0, "and the map did not"
 
 
@@ -757,3 +794,79 @@ async def test_a_held_middle_press_pulls_the_picture_away_from_it(app: SpoiderAp
 
         view._stop_scrolling()
         assert view._scroll_from is None
+
+
+async def test_a_right_press_folds_and_a_middle_one_marks_inside_the_stack(app: SpoiderApp):
+    """The panel is a document of its own, so the buttons that change a cell work there too."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        branch, first, _second, _other = a_branch(app)
+        app.select(branch.id)
+        await pilot.pause()
+        app.action_cut()
+        await pilot.pause()
+        app.action_toggle_stack()
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+
+        def place(node_id: str) -> tuple[int, int]:
+            panel = app.stack_layout()
+            assert panel is not None
+            left, top = view._panel_origin(panel, *view.size)
+            box = panel.box(node_id)
+            assert box is not None
+            return left + box.cx, top + box.cy
+
+        await pilot.click(MindMapView, offset=place(first.id), button=2)
+        await pilot.pause()
+        assert first.mark, "the middle press marked the cell in the stack"
+
+        await pilot.click(MindMapView, offset=place(branch.id), button=3)
+        await pilot.pause()
+        assert branch.collapsed, "the right press folded it in the stack"
+
+
+async def test_the_counts_at_the_top_are_tabs(app: SpoiderApp):
+    """The cells go to the map and the cuts open the stack: the two pictures, one screen."""
+    async with app.run_test(size=(120, 30)) as pilot:
+        _branch, _first, _second, _other = a_branch(app)
+        a_tall_stack(app)
+        await pilot.pause()
+        from spoider.widgets import TopBar
+
+        bar = app.query_one(TopBar)
+        line = bar.render()
+        place = {(first + last) // 2: role for first, last, role in line.regions}
+        cuts = next(x for x, role in place.items() if role == "cuts")
+        cells = next(x for x, role in place.items() if role == "cells")
+
+        app.action_toggle_stack()
+        await pilot.pause()
+        assert not app.stack_open
+        await pilot.click(TopBar, offset=(cuts, 0))
+        await pilot.pause()
+        assert app.stack_open, "the cuts count opened the stack"
+
+        await pilot.click(TopBar, offset=(cells, 0))
+        await pilot.pause()
+        assert not app.stack_open, "the cells count went back to the map"
+
+
+async def test_a_picked_set_shows_a_count_and_esc_lets_it_go(app: SpoiderApp):
+    """A selection made by hand is a mode of the pane, and it says so where a find says so."""
+    async with app.run_test(size=(120, 30)) as pilot:
+        _branch, first, second, _other = a_branch(app)
+        view = app.query_one(MindMapView)
+        await pilot.click(MindMapView, offset=view.point_of(first.id))
+        await pilot.click(MindMapView, offset=view.point_of(second.id), control=True)
+        await pilot.pause()
+
+        assert app.pick_stat() == "2 picked"
+        assert app.place == "main pane · 2 picked"
+        assert "2 picked" in app.query_one("TopBar").render().plain
+
+        await pilot.press("escape")
+        await pilot.pause()
+
+        assert app.picks == set()
+        assert app.pick_stat() == ""
+        assert app.place == "main pane"
