@@ -58,7 +58,23 @@ def test_the_face_that_ships_is_the_one_named_when_none_is(tmp_path: Path):
     assert sheet.font.label == BUNDLED_FAMILY
     text = written.read_text()
     assert '"Spoider Export, ' + BUNDLED_FAMILY in text, "the face is embedded and named behind it"
-    assert "data:font/woff2;base64," in text
+    # woff2 where the machine can compress one, the font itself where it cannot: the runner has no
+    # woff2_compress, and a file that depends on the machine having it would be a file that only
+    # sometimes carries its own face
+    assert "@font-face" in text and "data:font/" in text and ";base64," in text
+
+
+def test_the_face_still_travels_with_no_woff2_tool(tmp_path: Path, monkeypatch):
+    """The runner has no woff2_compress: the font goes in as it is, larger and still carried."""
+    monkeypatch.setattr(palettes.shutil, "which", lambda name: None)
+    palettes.embedded.cache_clear()
+    try:
+        written, _sheet = export_map(MANUAL, output=tmp_path / "x.svg")
+        text = written.read_text()
+        assert "data:font/ttf;base64," in text, "the font itself, not a reference to it"
+        assert '"Spoider Export, ' + BUNDLED_FAMILY in text
+    finally:
+        palettes.embedded.cache_clear()
 
 
 def test_the_list_of_faces_marks_the_one_an_export_takes(tmp_path: Path, monkeypatch):
