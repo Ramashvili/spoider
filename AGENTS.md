@@ -366,9 +366,19 @@ never by matching mode names: a new prompt mode keeps the keys on return without
 remembering to list it, which is how `justify` came to be left open with the map taking
 its keys after the terminal regained focus.
 
-The mouse is deliberately off (`run(mouse=False)` and no click handlers): a click that
-moved focus away from a drawer left the reader typing into the map with a question on
-screen, and terminal-native selection is worth more than click-to-select.
+The pointer is followed unless the settings file says `mouse_enabled = false`, and it is a second
+way into the same pair: a press moves the cursor, Ctrl+press fills the picks, a second press opens
+the cell, a right press marks, a middle press pulls the picture.
+
+A press belongs to the picture it went down in: the map, or the stack's column beside it. That is
+`hold.pane`, and a pointer that has wandered into the other picture has left the thing it pressed
+on, so `pointer_in_pane` is asked by every held gesture and a drag that reaches the wall lets go
+rather than dropping a cell of one document onto a cell of another. Everything that is down lives
+in one `Hold`, and letting go is one assignment; a fourth gesture added beside `press`, `scroll_from`
+and `scrubbing` belongs in that object, not in a fourth set of view fields.
+
+`wall()` is the one place that decides where the two pictures meet. Anything that recomputes
+`width - stack_column(...)` is a second answer to a question that already has one.
 
 ## The map file, the config file
 

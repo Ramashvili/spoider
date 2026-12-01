@@ -469,12 +469,12 @@ async def test_a_drag_lights_the_cell_it_would_drop_on(app: SpoiderApp):
         view.on_mouse_move(a_move(view, *landing))
         await pilot.pause()
 
-        assert view._drop == other.id, "the place it would land on is lit"
+        assert view.hold.drop == other.id, "the place it would land on is lit"
         assert app.selected_ids == [first.id], "and nothing has moved yet"
 
         view.on_mouse_up(a_release(view, *landing))
         await pilot.pause()
-        assert view._drop is None
+        assert view.hold.drop is None
         assert app.mm.parent(first.id).id == other.id
 
 
@@ -595,7 +595,7 @@ async def test_a_middle_press_on_a_cell_moves_the_picture_and_leaves_the_cell_al
 
         assert not first.mark, "no mark"
         assert app.selected == cursor, "and the cursor did not go there"
-        assert view._scroll_from is not None, "but the picture is ready to be pulled"
+        assert view.hold.scroll_from is not None, "but the picture is ready to be pulled"
 
         app.mouse_position = Offset(view.region.x + point[0], view.region.y + point[1] + 10)
         view._scroll_step()
@@ -803,7 +803,7 @@ async def test_a_held_middle_press_pulls_the_picture_away_from_it(app: SpoiderAp
         _branch, _first, _second, _other = a_branch(app)
         view = app.query_one(MindMapView)
 
-        view._scroll_from = (10, 10)
+        view.hold.scroll_from = (10, 10)
         app.mouse_position = Offset(40, 10)  # thirty cells to the right: about a hundred a second
         view._pan_x = 0
         view._scroll_step()
@@ -816,14 +816,14 @@ async def test_a_held_middle_press_pulls_the_picture_away_from_it(app: SpoiderAp
         assert view._pan_x == 0, "and two cells off is slower than a cell a tick"
 
         view._pan_x = 0
-        view._scroll_leftover_x = 0  # one tick on its own, with nothing left over from the last
-        view._scroll_from = (60, 10)
+        view.hold.leftover_x = 0  # one tick on its own, with nothing left over from the last
+        view.hold.scroll_from = (60, 10)
         app.mouse_position = Offset(30, 10)  # thirty cells to the left: the other way
         view._scroll_step()
         assert view._pan_x == (view._pull(30) // 1000), "left pulls as well, and the other way"
 
         view._stop_scrolling()
-        assert view._scroll_from is None
+        assert view.hold.scroll_from is None
 
 
 async def test_the_buttons_mean_the_same_inside_the_stack(app: SpoiderApp):
@@ -943,7 +943,7 @@ async def test_the_scrollbar_can_be_grabbed_and_dragged(app: SpoiderApp):
 
         view.on_mouse_up(a_release(view, view.size.width - 1, 12))
         assert dragged < first, "the picture followed the button down the bar"
-        assert not view._scrubbing, "and the bar let go when the button did"
+        assert not view.hold.scrubbing, "and the bar let go when the button did"
 
 
 async def test_the_speed_is_the_distance_to_its_power(app: SpoiderApp):
@@ -959,7 +959,7 @@ async def test_the_speed_is_the_distance_to_its_power(app: SpoiderApp):
         assert view._pull(20) / view._pull(10) == pytest.approx(2**view.SCROLL_POWER, rel=0.01)
         assert view._pull(-10) == -view._pull(10), "and a pull the other way is the same speed"
 
-        view._scroll_from = (10, 10)
+        view.hold.scroll_from = (10, 10)
         view._pan_x = view._pan_y = 0
         app.mouse_position = Offset(40, 10)  # thirty cells to the right, none below
         view._scroll_step()
@@ -1036,17 +1036,17 @@ async def test_the_pointer_leaving_the_pane_lets_go_of_everything(app: SpoiderAp
         await view.on_mouse_down(a_press(view, *point))
         view.on_mouse_move(a_move(view, *view.point_of(other.id)))
         await pilot.pause()
-        assert view._press is not None and view._drop == other.id
+        assert view.hold.press is not None and view.hold.drop == other.id
 
         from textual.geometry import Offset
 
-        view._scroll_from = (5, 5)
+        view.hold.scroll_from = (5, 5)
         app.mouse_position = Offset(0, 0)  # above the picture: outside it
         view._scroll_step()
         await pilot.pause()
 
-        assert view._press is None and view._drop is None, "the press is let go"
-        assert view._scroll_from is None and view._scroll_timer is None
+        assert view.hold.press is None and view.hold.drop is None, "the press is let go"
+        assert view.hold.scroll_from is None and view.hold.timer is None
         assert app.mm.parent(first.id).id == branch.id, "and nothing was dropped"
 
 
@@ -1066,7 +1066,7 @@ async def test_the_power_is_worked_out_once_while_the_hand_is_still(app: Spoider
 
         MindMapView._pull = counted  # type: ignore[method-assign]
         try:
-            view._scroll_from = (10, 10)
+            view.hold.scroll_from = (10, 10)
             app.mouse_position = Offset(40, 20)
             for _ in range(10):
                 view._scroll_step()
@@ -1122,7 +1122,7 @@ async def test_the_pull_measures_the_pointer_where_it_is_reported(app: SpoiderAp
         app.mouse_position = Offset(view.region.x + 55, view.region.y + 10)
         view._scroll_step()
 
-        assert view._scroll_speed_for == (45, 0), "forty-five cells across, none down"
+        assert view.hold.speed_for == (45, 0), "forty-five cells across, none down"
         assert view._pan_x == -(view._pull(45) // 1000)
 
         # and straight down, still inside the picture: ten rows, not eight or twelve
@@ -1130,7 +1130,7 @@ async def test_the_pull_measures_the_pointer_where_it_is_reported(app: SpoiderAp
         await view.on_mouse_down(middle_press_at(view, 10, 5))
         app.mouse_position = Offset(view.region.x + 10, view.region.y + 15)
         view._scroll_step()
-        assert view._scroll_speed_for == (0, 10)
+        assert view.hold.speed_for == (0, 10)
 
 
 async def test_a_middle_press_that_does_not_move_scrolls_nothing(app: SpoiderApp):
@@ -1144,13 +1144,13 @@ async def test_a_middle_press_that_does_not_move_scrolls_nothing(app: SpoiderApp
 
         await view.on_mouse_down(middle_press_at(view, 10, 10))
         app.mouse_position = Offset(view.region.x + 10, view.region.y + 10)  # exactly where it went down
-        assert view._scroll_timer is None, "nothing to do until the hand moves"
+        assert view.hold.timer is None, "nothing to do until the hand moves"
         for _ in range(5):
             view._scroll_step()
         await pilot.pause()
 
         assert view._pan_x == 0 and view._pan_y == 0
-        assert view._scroll_speed_for == (0, 0)
+        assert view.hold.speed_for == (0, 0)
 
 
 async def test_a_held_middle_press_leaves_a_mark_where_it_started(app: SpoiderApp):
@@ -1175,7 +1175,7 @@ async def test_a_held_middle_press_leaves_a_mark_where_it_started(app: SpoiderAp
         )
         await pilot.pause()
 
-        assert view._scroll_from is None
+        assert view.hold.scroll_from is None
         assert "v" not in view.render().plain.split("\n")[9][11:14], "and the mark went with it"
 
 
@@ -1220,7 +1220,7 @@ async def test_a_drag_that_crosses_the_wall_lands_nowhere(app: SpoiderApp):
         await view.on_mouse_down(a_press(view, left + box.cx, top + box.cy))
         view.on_mouse_move(a_move(view, 5, 5))  # over the map, across the wall
         await pilot.pause()
-        assert view._press is None, "the drag let go at the wall"
+        assert view.hold.press is None, "the drag let go at the wall"
 
         view.on_mouse_up(a_release(view, 5, 5))
         await pilot.pause()
@@ -1238,7 +1238,7 @@ async def test_a_pull_started_in_the_stack_stops_at_the_wall(app: SpoiderApp):
         assert view.region.y >= 0
 
         await view.on_mouse_down(middle_press_at(view, 95, 6))
-        assert view._pane == "stack"
+        assert view.hold.pane == "stack"
         app.mouse_position = Offset(view.region.x + 95, view.region.y + 20)
         view._scroll_step()
         moved = view._panel_pan_y
@@ -1248,5 +1248,5 @@ async def test_a_pull_started_in_the_stack_stops_at_the_wall(app: SpoiderApp):
         view._scroll_step()
         await pilot.pause()
 
-        assert view._scroll_from is None, "the pull let go at the wall"
+        assert view.hold.scroll_from is None, "the pull let go at the wall"
         assert view._pan_y == 0, "and the map never moved"
