@@ -858,7 +858,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         if self._find_mode:
             states.append("find")
         if self.picks:
-            states.append(f"{len(self.picks)} picked")
+            states.append("multi-selection")  # the count is on the cursor line, not here
         return " · ".join(states)
 
     @property

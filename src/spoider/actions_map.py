@@ -326,24 +326,23 @@ class MapActions:
         self.picks = set(order)
         self.view.refresh_selection(was, self.picks)
     def leave_sub_state(self) -> bool:
-        """Leave the first sub-state the pane is in, and say whether there was one.
+        """Leave the innermost sub-state the pane is in, and say whether there was one.
 
         A find and a set picked by hand are states of the pane rather than places of their own, and
-        both can be running at once. Each is left by its own escape, in the order `place` names
-        them: the find first, because it is a question being asked of the whole map and hiding its
-        matches is the smaller act, and the picks after it. A caller that gets `False` is the pane
-        itself, and knows the next escape is its own.
+        both can be running at once. `place` names them left to right with the innermost last, and
+        esc backs out from the right: the picks go first, then the find, and the pane's own escape
+        comes when neither is left. A caller that gets `False` is the pane itself.
         """
+        if self.picks or self.anchor is not None:
+            was = set(self.selected_ids)
+            self.anchor = None
+            self.picks.clear()
+            self.view.refresh_selection(was, {self.selected})
+            return True
         if self._find_mode:
             self._leave_find()
             return True
-        if self.anchor is None and not self.picks:
-            return False
-        was = set(self.selected_ids)
-        self.anchor = None
-        self.picks.clear()
-        self.view.refresh_selection(was, {self.selected})
-        return True
+        return False
 
     def action_clear_selection(self) -> None:
         """esc on the map — leave a sub-state, one at a time; on one cell there is nothing to leave."""

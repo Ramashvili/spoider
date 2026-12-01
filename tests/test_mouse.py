@@ -891,9 +891,10 @@ async def test_a_picked_set_shows_a_count_and_esc_lets_it_go(app: SpoiderApp):
         await pilot.click(MindMapView, offset=view.point_of(second.id), control=True)
         await pilot.pause()
 
-        assert app.pick_stat() == "2 picked"
-        assert app.place == "main pane · 2 picked"
+        assert app.pick_stat() == "2 picked", "the count is still the count"
+        assert app.place == "main pane · multi-selection", "and the place names the state"
         assert "2 picked" in app.query_one("TopBar").render().plain
+        assert "multi-selection" in str(app.view._property_sections())
 
         await pilot.press("escape")
         await pilot.pause()
@@ -1321,20 +1322,38 @@ async def test_escape_leaves_a_find_and_a_set_one_at_a_time(app: SpoiderApp):
         await pilot.pause()
 
         assert app.finding and app.picks, "a find and a set, both"
-        assert app.place == "cut stack · find · 2 picked", "and the place says so, in that order"
+        assert app.place == "cut stack · find · multi-selection", "named in the order they leave"
 
         await pilot.press("escape")
         await pilot.pause()
-        assert not app.finding, "the find left first"
-        assert app.picks and app.stack_open
-        assert app.place == "cut stack · 2 picked"
+        assert app.picks == set(), "the innermost one, on the right, leaves first"
+        assert app.finding and app.stack_open
+        assert app.place == "cut stack · find"
 
         await pilot.press("escape")
         await pilot.pause()
-        assert app.picks == set() and app.stack_open
+        assert not app.finding and app.stack_open
         assert app.place == "cut stack"
 
         await pilot.press("escape")
         await pilot.pause()
         assert not app.stack_open
         assert app.place == "main pane"
+
+
+async def test_the_info_says_where_autosave_comes_from(app: SpoiderApp):
+    """Following the file writes back, so the line says which setting forced it on."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        await pilot.pause()
+        rows = dict(app.view._property_sections()[1][1])
+
+        assert rows["autosave"] == "off", "nothing is on to begin with"
+        assert rows["hot_reload"] == "off"
+
+        app.config.hot_reload = True
+        rows = dict(app.view._property_sections()[1][1])
+        assert rows["autosave"] == "forced on by hot_reload"
+        assert rows["hot_reload"] == "on"
+        assert list(rows).index("hot_reload") == list(rows).index("autosave") + 1, (
+            "the setting that forces it sits under the one it forces"
+        )

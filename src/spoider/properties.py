@@ -74,6 +74,7 @@ def editor_rows(
     last_edited: str | None,
     *,
     autosave: bool,
+    hot_reload: bool = False,
     place: str = "",
 ) -> list[tuple[str, str]]:
     """Where this session is looking, and what it has touched.
@@ -92,7 +93,13 @@ def editor_rows(
     else:
         text = one_line(node.text) or "(empty)"
         rows.append(("edited", f'{address_of(mm, node.id)}  "{clip_head(text, 22)}"'))
-    rows.append(("autosave", "on" if autosave else "off"))
+    # autosave follows hot_reload whether or not the reader asked for it, so the line says where
+    # the writing comes from: a setting that silently turns another one on is a puzzle otherwise
+    if hot_reload:
+        rows.append(("autosave", "forced on by hot_reload"))
+    else:
+        rows.append(("autosave", "on" if autosave else "off"))
+    rows.append(("hot_reload", "on" if hot_reload else "off"))
     return rows
 
 
@@ -105,12 +112,21 @@ def sections(
     *,
     dirty: bool,
     autosave: bool,
+    hot_reload: bool = False,
     place: str = "",
 ) -> list[Section]:
     return [
         (FILE_TITLE, file_rows(mm, path, dirty=dirty)),
         (
             EDITOR_TITLE,
-            editor_rows(mm, selected, run, last_edited, autosave=autosave, place=place),
+            editor_rows(
+                mm,
+                selected,
+                run,
+                last_edited,
+                autosave=autosave,
+                hot_reload=hot_reload,
+                place=place,
+            ),
         ),
     ]

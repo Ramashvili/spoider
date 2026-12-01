@@ -847,6 +847,7 @@ class MindMapView(Widget, can_focus=True):
             spoider.last_edited,
             dirty=spoider.dirty,
             autosave=spoider.autosave,
+            hot_reload=spoider.config.hot_reload,
             place=spoider.place,
         )
 
