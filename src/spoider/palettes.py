@@ -8,9 +8,9 @@ happens. Four palettes ship, complete in themselves.
 from __future__ import annotations
 
 import base64
+import os
 import struct
 import subprocess
-import tempfile
 from dataclasses import dataclass, field
 from functools import lru_cache
 from importlib import resources
@@ -191,21 +191,39 @@ def _fontconfig(*args: str) -> list[tuple[str, str]]:
     return answers
 
 
+def cache_folder() -> Path:
+    """The user's own cache folder, where a copy taken out of the package may live.
+
+    `XDG_CACHE_HOME` when it is set, `~/.cache` otherwise. Not the shared temporary directory: a
+    file anyone on the machine could have put there is not a file to carry inside a picture
+    somebody else will open.
+    """
+    base = os.environ.get("XDG_CACHE_HOME") or ""
+    root = Path(base) if base else Path.home() / ".cache"
+    folder = root / "spoider"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
 @lru_cache(maxsize=1)
 def bundled() -> Font:
     """The face that travels with spoider, as an ordinary `Font` pointing at the shipped copy.
 
     Read as a resource, because an installed package may be a zip and a zip member has no path a
-    reader can open: when the resource is not a file on disk it is unpacked beside the temporary
-    files once, and the same copy answers from then on. Nothing about an export depends on it
-    being in one place or another.
+    reader can open: when the resource is not a file on disk it is unpacked into the user's cache
+    the first time it is wanted, and written again if the copy there is not the size it should be,
+    so a write that was cut short cannot leave an export drawn in half a font. The file is put in
+    place by a rename, so a reader never opens one that is still being written.
     """
     resource = resources.files("spoider").joinpath("data", BUNDLED_FONT)
     path = Path(str(resource))
     if not path.is_file():
-        path = Path(tempfile.gettempdir()) / BUNDLED_FONT
-        if not path.is_file():
-            path.write_bytes(resource.read_bytes())
+        payload = resource.read_bytes()
+        path = cache_folder() / BUNDLED_FONT
+        if not path.is_file() or path.stat().st_size != len(payload):
+            scratch = path.with_name(BUNDLED_FONT + ".part")
+            scratch.write_bytes(payload)
+            scratch.replace(path)
     return Font("dejavu-sans-mono", BUNDLED_FAMILY, path, BUNDLED_FAMILY)
 
 

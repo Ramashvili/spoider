@@ -90,6 +90,38 @@ def test_the_list_of_faces_marks_the_one_an_export_takes(tmp_path: Path, monkeyp
         palettes.fonts.cache_clear()
 
 
+def test_a_zip_install_unpacks_the_face_into_the_users_cache(tmp_path: Path, monkeypatch):
+    """A package inside a zip has no file to open, so a copy is taken out where the user owns it,
+    written again if it was cut short, and never into a directory anyone on the machine can write."""
+    payload = bundled().path.read_bytes()
+
+    class Zipped:
+        """What a resource inside a zip answers: bytes, and no path anything can open."""
+
+        def joinpath(self, *parts: str) -> Zipped:
+            return self
+
+        def read_bytes(self) -> bytes:
+            return payload
+
+        def __str__(self) -> str:
+            return "/nowhere/inside.whl/spoider/data/DejaVuSansMono.ttf"
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setattr(palettes.resources, "files", lambda package: Zipped())
+    palettes.bundled.cache_clear()
+    try:
+        face = bundled()
+        assert face.path == tmp_path / "cache" / "spoider" / "DejaVuSansMono.ttf"
+        assert face.available and face.path.read_bytes() == payload
+
+        face.path.write_bytes(payload[:100])  # a write that was cut short
+        palettes.bundled.cache_clear()
+        assert bundled().path.stat().st_size == len(payload), "and it is put right"
+    finally:
+        palettes.bundled.cache_clear()
+
+
 def test_the_shipped_face_is_offered_with_whatever_the_machine_has():
     assert BUNDLED_FAMILY in [face.label for face in fonts()]
 
