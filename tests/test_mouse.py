@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from textual import events
 
 from spoider.app import SpoiderApp
 from spoider.layout import compute_with, gaps_for
@@ -126,3 +127,48 @@ async def test_a_click_where_the_map_is_empty_changes_nothing(app: SpoiderApp):
 
         assert app.selected == branch.id
         assert app.picks == {branch.id}
+
+
+async def test_the_wheel_moves_the_picture_under_a_still_caret(app: SpoiderApp):
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, first, _second, _other = a_branch(app)
+        app.select(first.id)
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+        before = view.point_of(first.id)
+
+        await pilot.click(MindMapView, offset=(1, 1))  # a click on empty ground: nothing moves
+        view.post_message(
+            events.MouseScrollDown(
+                widget=view,
+                x=1,
+                y=1,
+                delta_x=0,
+                delta_y=1,
+                button=0,
+                shift=False,
+                meta=False,
+                ctrl=False,
+            )
+        )
+        await pilot.pause()
+
+        assert view.point_of(first.id) != before, "the cell moved on the screen"
+        assert app.selected == first.id, "and the cursor stayed where it was"
+
+
+async def test_a_key_puts_the_picture_back_in_the_middle(app: SpoiderApp):
+    """A key says where the reader wants to be; a pan is the reader steering something else."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, first, _second, _other = a_branch(app)
+        app.select(first.id)
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+        view.pan_by(0, 5)
+        await pilot.pause()
+        assert view._pan_y == 5
+
+        await pilot.press("down")
+        await pilot.pause()
+
+        assert view._pan_y == 0, "the keyboard put the caret back in the middle"

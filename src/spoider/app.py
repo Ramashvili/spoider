@@ -1185,8 +1185,14 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         """Per-document: it is written to the file, not held in the editor."""
         return self.mm.spacing
 
-    def select(self, node_id: str) -> None:
-        """Move the cursor; a plain move gives up the run and anything picked by hand."""
+    def select(self, node_id: str, *, keep_pan: bool = False) -> None:
+        """Move the cursor; a plain move gives up the run and anything picked by hand.
+
+        `keep_pan` is for a press: the reader who panned the picture and then clicked a cell wants
+        the picture where they left it. A key says where they want to be, so it centres again.
+        """
+        if not keep_pan:
+            self.view.reset_pan()
         if node_id == self.selected and self.anchor is None and not self.picks:
             return  # a key that could not move it changes nothing on screen
         was = set(self.selected_ids)

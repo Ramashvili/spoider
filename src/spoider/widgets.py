@@ -234,6 +234,10 @@ class MindMapView(Widget, can_focus=True):
         #: The cell the last press landed on, and when: a second press inside DOUBLE_CLICK opens it.
         self._clicked: str | None = None
         self._clicked_at: float | None = None
+        #: How far the picture was moved under a still caret, by the wheel or a drag. A keyboard
+        #: move puts it back to nothing, because a key says where the reader wants to be.
+        self._pan_x = 0
+        self._pan_y = 0
 
     # -- what the app says changed ------------------------------------
     def refresh_map(self) -> None:
@@ -439,12 +443,16 @@ class MindMapView(Widget, can_focus=True):
             y = -((height - layout.height) // 2)
         else:
             y = min(max(y, 0), layout.height - height)
-        return x, y
+        # the pan is the reader's own steering, added after the window has been placed where the
+        # caret asked: a picture a reader moved stays where their hand put it
+        return x + self._pan_x, y + self._pan_y
 
     def _settle(self) -> None:
         """Work out the field, the camera and the caret once for the rows about to be drawn."""
         key = (
             id(self.layout_),
+            self._pan_x,
+            self._pan_y,
             self.spoider.selected,
             tuple(self.spoider.selected_ids),
             self.spoider.search_query,
@@ -725,6 +733,42 @@ class MindMapView(Widget, can_focus=True):
             return None
         return self.layout_.hit(self._offset_x + x, self._offset_y + y)
 
+    def pan_by(self, dx: int, dy: int) -> None:
+        """Move the picture under a still caret: what the wheel and a drag do to the view.
+
+        A pan never takes the picture off the screen entirely: it may go as far as its own size,
+        which leaves a corner of it showing and a reader with something to aim at.
+        """
+        layout = self.layout_
+        self._pan_x = max(-layout.width, min(self._pan_x + dx, layout.width))
+        self._pan_y = max(-layout.height, min(self._pan_y + dy, layout.height))
+        self._forget()
+        self.refresh()
+
+    def reset_pan(self) -> None:
+        """Put the caret back in the middle of the window: what any keyboard move means."""
+        if self._pan_x or self._pan_y:
+            self._pan_x = self._pan_y = 0
+            self._forget()
+            self.refresh()
+
+    #: How many rows one notch of the wheel moves the picture.
+    WHEEL_STEP = 3
+
+    def on_mouse_scroll_down(self, event: events.MouseScrollDown) -> None:
+        event.stop()
+        if event.shift:
+            self.pan_by(self.WHEEL_STEP, 0)
+        else:
+            self.pan_by(0, self.WHEEL_STEP)
+
+    def on_mouse_scroll_up(self, event: events.MouseScrollUp) -> None:
+        event.stop()
+        if event.shift:
+            self.pan_by(-self.WHEEL_STEP, 0)
+        else:
+            self.pan_by(0, -self.WHEEL_STEP)
+
     def point_of(self, node_id: str) -> tuple[int, int] | None:
         """Where a cell's middle is on the screen: the other way round from `cell_at`."""
         self._settle()
@@ -758,7 +802,7 @@ class MindMapView(Widget, can_focus=True):
         if event.ctrl:
             self.spoider.pick(node_id)
             return
-        self.spoider.select(node_id)
+        self.spoider.select(node_id, keep_pan=True)
         if twice:
             self.spoider.action_edit()
 
