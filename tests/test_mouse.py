@@ -1080,3 +1080,55 @@ async def test_a_pan_that_cannot_move_redraws_nothing(app: SpoiderApp):
         finally:
             view._forget = was  # type: ignore[method-assign]
         await pilot.pause()
+
+
+def middle_press_at(view: MindMapView, x: int, y: int) -> events.MouseDown:
+    return events.MouseDown(
+        widget=view, x=x, y=y, delta_x=0, delta_y=0, button=2,
+        shift=False, meta=False, ctrl=False,
+    )
+
+
+async def test_the_pull_measures_the_pointer_where_it_is_reported(app: SpoiderApp):
+    """The press is kept on the screen, which is the space the pointer is reported in."""
+    from textual.geometry import Offset
+
+    async with app.run_test(size=(100, 30)) as pilot:
+        a_branch(app)
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+        assert view.region.y > 0, "the picture does not start at the top of the screen"
+
+        await view.on_mouse_down(middle_press_at(view, 10, 10))
+        app.mouse_position = Offset(view.region.x + 55, view.region.y + 10)
+        view._scroll_step()
+
+        assert view._scroll_speed_for == (45, 0), "forty-five cells across, none down"
+        assert view._pan_x == -(view._pull(45) // 1000)
+
+        # and straight down, still inside the picture: ten rows, not eight or twelve
+        view._stop_scrolling()
+        await view.on_mouse_down(middle_press_at(view, 10, 5))
+        app.mouse_position = Offset(view.region.x + 10, view.region.y + 15)
+        view._scroll_step()
+        assert view._scroll_speed_for == (0, 10)
+
+
+async def test_a_middle_press_that_does_not_move_scrolls_nothing(app: SpoiderApp):
+    """A click is a click: pressing the button and letting go moves nothing."""
+    from textual.geometry import Offset
+
+    async with app.run_test(size=(100, 30)) as pilot:
+        a_branch(app)
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+
+        await view.on_mouse_down(middle_press_at(view, 10, 10))
+        app.mouse_position = Offset(view.region.x + 10, view.region.y + 10)  # exactly where it went down
+        assert view._scroll_timer is None, "nothing to do until the hand moves"
+        for _ in range(5):
+            view._scroll_step()
+        await pilot.pause()
+
+        assert view._pan_x == 0 and view._pan_y == 0
+        assert view._scroll_speed_for == (0, 0)

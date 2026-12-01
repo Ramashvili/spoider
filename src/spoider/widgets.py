@@ -998,6 +998,12 @@ class MindMapView(Widget, can_focus=True):
         if self._scrubbing:
             self.scrollbar_to(int(event.y))
             return
+        if event.button == 2:
+            # a held middle button: the pull begins when the hand moves, so a click that only
+            # presses and releases scrolls nothing at all
+            if self._scroll_from is not None and self._scroll_timer is None:
+                self._start_scrolling()
+            return
         if self._press is None or event.button != 1:
             return
         x0, y0, pressed = self._press
@@ -1106,7 +1112,8 @@ class MindMapView(Widget, can_focus=True):
         self._scroll_leftover_x -= away_x * 1000
         self._scroll_leftover_y -= away_y * 1000
         if away_x or away_y:
-            self.scroll_picture(-away_x, -away_y, x)
+            # the column is decided by where the pointer is across the picture, not by the press
+            self.scroll_picture(-away_x, -away_y, pointer.x - self.region.x)
 
     def on_mouse_up(self, event: events.MouseUp) -> None:
         """The end of a drag: the selection goes under the cell it was let go on."""
@@ -1270,11 +1277,13 @@ class MindMapView(Widget, can_focus=True):
                 await self.spoider.run_action("mark")
             return
         if event.button == 2:
-            # middle: nothing on a cell, and a place to hold the picture still on empty ground
+            # middle: nothing on a cell, and a place to hold the picture still on empty ground.
+            # The point is kept in the screen's own coordinates, which is the space the pointer is
+            # reported in: a press measured in the picture's coordinates and a pointer measured on
+            # the screen are two different places, two rows apart on a screen with a bar on top.
             if self.cell_anywhere(int(event.x), int(event.y)) is None:
                 event.stop()
-                self._scroll_from = (int(event.x), int(event.y))
-                self._start_scrolling()
+                self._scroll_from = (self.region.x + int(event.x), self.region.y + int(event.y))
             return
         if event.button != 1:
             return
