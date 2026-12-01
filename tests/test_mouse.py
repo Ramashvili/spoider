@@ -785,7 +785,7 @@ async def test_a_held_middle_press_pulls_the_picture_away_from_it(app: SpoiderAp
         app.mouse_position = Offset(10, 10 + 2 * view.SCROLL_REACH)
         view._scroll_step()
         await pilot.pause()
-        assert view._pan_y == -2, "a pointer twice the reach below pulls two cells a tick"
+        assert view._pan_y < -2, "a pointer twice the reach below pulls a little faster than that"
 
         view._pan_y = 0
         app.mouse_position = Offset(10, 10 + view.SCROLL_REACH // 2)
@@ -870,3 +870,122 @@ async def test_a_picked_set_shows_a_count_and_esc_lets_it_go(app: SpoiderApp):
         assert app.picks == set()
         assert app.pick_stat() == ""
         assert app.place == "main pane"
+
+
+async def test_a_press_on_the_scrollbar_goes_to_that_part_of_the_stack(app: SpoiderApp):
+    async with app.run_test(size=(100, 30)) as pilot:
+        a_branch(app)
+        a_tall_stack(app)
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+        panel = app.stack_layout()
+        assert panel is not None
+
+        await view.on_mouse_down(a_press(view, view.size.width - 1, 4))
+        await pilot.pause()
+        near_top = view._panel_origin(panel, *view.size)[1]
+
+        await view.on_mouse_down(a_press(view, view.size.width - 1, view.size.height - 2))
+        await pilot.pause()
+        near_bottom = view._panel_origin(panel, *view.size)[1]
+
+        assert near_bottom < near_top, "the lower the press on the bar, the further down the stack"
+        assert near_bottom == view.size.height - 1 - panel.height, "the end of the bar is the end"
+
+
+async def test_the_scrollbar_can_be_grabbed_and_dragged(app: SpoiderApp):
+    async with app.run_test(size=(100, 30)) as pilot:
+        a_branch(app)
+        a_tall_stack(app)
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+        panel = app.stack_layout()
+        assert panel is not None
+
+        await view.on_mouse_down(a_press(view, view.size.width - 1, 3))
+        await pilot.pause()
+        first = view._panel_origin(panel, *view.size)[1]
+
+        view.on_mouse_move(a_move(view, view.size.width - 1, 12))
+        await pilot.pause()
+        dragged = view._panel_origin(panel, *view.size)[1]
+
+        view.on_mouse_up(a_release(view, view.size.width - 1, 12))
+        assert dragged < first, "the picture followed the button down the bar"
+        assert not view._scrubbing, "and the bar let go when the button did"
+
+
+async def test_the_pull_runs_faster_than_the_distance_alone(app: SpoiderApp):
+    """A hand far from the press point expects more than the arm of a lever would give it."""
+    from textual.geometry import Offset
+
+    async with app.run_test(size=(100, 30)) as _pilot:
+        a_branch(app)
+        view = app.query_one(MindMapView)
+        assert view._pull(0) == 0
+        assert view._pull(3) > 3 * 1000 // view.SCROLL_REACH, "a little faster than linear"
+        assert view._pull(30) > 2 * view._pull(15), "and much faster far off"
+
+        view._scroll_from = (10, 10)
+        app.mouse_position = Offset(40, 10)  # thirty cells off
+        view._pan_x = 0
+        view._scroll_step()
+        assert abs(view._pan_x) >= 8, "one tick far off is a leap, not a step"
+
+
+async def test_a_wide_entry_in_the_stack_can_be_pulled_sideways(app: SpoiderApp):
+    """An entry wider than the column has a tail, and the wheel with shift reaches it."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        node = app.mm.add_child(app.mm.root.id, "MARKERWIDE " + "x" * 120)
+        app.view.refresh_map()
+        app.select(node.id)
+        await pilot.pause()
+        app.action_cut()
+        await pilot.pause()
+        app.action_toggle_stack()
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+        panel = app.stack_layout()
+        assert panel is not None
+        assert panel.width + 3 > view.size.width - stack_column_of(view), "wider than the column"
+        assert view._panel_pan_x == 0
+
+        view.on_mouse_scroll_down(
+            events.MouseScrollDown(
+                widget=view, x=95, y=5, delta_x=0, delta_y=1,
+                button=0, shift=True, meta=False, ctrl=False,
+            )
+        )
+        await pilot.pause()
+
+        assert view._panel_pan_x == view.WHEEL_STEP, "the page moved along the entry"
+        assert view._panel_shift(panel, view.size.width) > 0
+
+
+def stack_column_of(view: MindMapView) -> int:
+    from spoider.widgets import stack_column
+
+    return stack_column(view.spoider.stack_layout(), view.size.width)
+
+
+async def test_the_stack_never_writes_over_the_map(app: SpoiderApp):
+    """A picture wider than its column is cut at the wall, not laid over the map beside it."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        node = app.mm.add_child(app.mm.root.id, "MARKERWIDE " + "y" * 120)
+        other = app.mm.add_child(app.mm.root.id, "beside it")
+        app.view.refresh_map()
+        app.select(node.id)
+        await pilot.pause()
+        app.action_cut()
+        await pilot.pause()
+        app.action_toggle_stack()
+        app.select(other.id)
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+        panel = app.stack_layout()
+        assert panel is not None
+        wall = view.size.width - stack_column_of(view)
+        view.pan_panel_by(0, 40)  # pull it as far sideways as it will go
+
+        rows = ["".join(char for char, _style in row[:wall]) for row in view.screen_cells()]
+        assert not any("MARKERWIDE" in row for row in rows), "the stack stayed in its column"

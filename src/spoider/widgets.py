@@ -285,6 +285,8 @@ class MindMapView(Widget, can_focus=True):
         self._clicked_at: float | None = None
         #: How many presses in a row have landed inside a cell being typed into.
         self._clicks = 0
+        #: True while the button is down on the stack's bar and the picture is following it.
+        self._scrubbing = False
         #: Where the button went down, on which cell, and where the pointer has been since: a
         #: press that travels is a drag, and what it does depends on where it started.
         self._press: tuple[int, int, str | None] | None = None
@@ -300,8 +302,9 @@ class MindMapView(Widget, can_focus=True):
         #: ticks: the picture then creeps at speeds below a cell a tick instead of standing still.
         self._scroll_leftover_x = 0
         self._scroll_leftover_y = 0
-        #: How far the stack's own picture was moved up or down under a still caret: the panel
-        #: follows its selection, and this is the reader's hand on top of that.
+        #: How far the stack's own picture was moved under a still caret: the panel follows its
+        #: selection, and this is the reader's hand on top of that.
+        self._panel_pan_x = 0
         self._panel_pan_y = 0
         #: How far the picture was moved under a still caret, right and down, in cells: a drag of
         #: four cells to the right leaves the picture four cells to the right. A keyboard move puts
@@ -524,6 +527,7 @@ class MindMapView(Widget, can_focus=True):
             id(self.layout_),
             self._pan_x,
             self._pan_y,
+            self._panel_pan_x,
             self._panel_pan_y,
             self._drop,
             self.spoider.selected,
@@ -717,6 +721,19 @@ class MindMapView(Widget, can_focus=True):
         shown whole. The smallest shift that keeps it whole is the one taken; when it is too wide for
         that, the shift follows the caret instead, and the left edge when nothing is being typed.
         """
+        inner = max(0, stack_column(panel, width) - 3)
+        # the reader's own hand: a stack wider than the column can be pulled sideways, and the
+        # pull is held to the stack's own edges, so neither end shows blank ground
+        if self._panel_pan_x:
+            follow = self._panel_follow(panel, width)
+            reach = max(0, panel.width - inner)
+            shift = max(0, min(follow + self._panel_pan_x, reach))
+            self._panel_pan_x = shift - follow
+            return shift
+        return self._panel_follow(panel, width)
+
+    def _panel_follow(self, panel: Layout, width: int) -> int:
+        """Where the column would look if the hand were not on it: the page follows its caret."""
         chosen = self.spoider.selected
         focus = panel.box(chosen) if chosen else None
         if focus is None:
@@ -883,22 +900,25 @@ class MindMapView(Widget, can_focus=True):
 
     def reset_pan(self) -> None:
         """Put the caret back in the middle of the window: what any keyboard move means."""
-        if self._pan_x or self._pan_y or self._panel_pan_y:
+        if self._pan_x or self._pan_y or self._panel_pan_x or self._panel_pan_y:
             self._pan_x = self._pan_y = 0
-            self._panel_pan_y = 0
+            self._panel_pan_x = self._panel_pan_y = 0
             self._forget()
             self.refresh()
 
-    def pan_panel_by(self, dy: int) -> None:
+    def pan_panel_by(self, dy: int, dx: int = 0) -> None:
         """Move the stack's picture under a still caret: the wheel and a drag in that column.
 
-        Only up and down: the column is filled across by the panel's own shift, which follows the
-        caret, so there is nothing across to move. How far it may go is decided where the picture
-        is placed, against the stack's own ends.
+        Across as well as up and down: an entry wider than the column can be pulled to see its
+        tail. How far either way may go is decided where the picture is placed, against the
+        stack's own edges, so neither end or side shows blank ground.
         """
         if self.spoider.stack_layout() is None:
             return
         self._panel_pan_y += dy
+        # across, the pan is a shift of the page rather than a move of it: a hand that moves right
+        # shows what is further left, so the page's own shift goes the other way
+        self._panel_pan_x -= dx
         self._forget()
         self.refresh()
 
@@ -939,7 +959,7 @@ class MindMapView(Widget, can_focus=True):
     def scroll_picture(self, dx: int, dy: int, x: int) -> None:
         """Move whichever picture the pointer is over: the map, or the stack beside it."""
         if self.in_stack(x):
-            self.pan_panel_by(dy)
+            self.pan_panel_by(dy, dx)
         else:
             self.pan_by(dx, dy)
 
@@ -953,6 +973,9 @@ class MindMapView(Widget, can_focus=True):
         map larger than the window without touching the keyboard. A press that started on a cell
         carries the selection, and the cell it ends on is where the selection goes.
         """
+        if self._scrubbing:
+            self.scrollbar_to(int(event.y))
+            return
         if self._press is None or event.button != 1:
             return
         x0, y0, pressed = self._press
@@ -989,6 +1012,16 @@ class MindMapView(Widget, can_focus=True):
         if self._scroll_timer is None:
             self._scroll_timer = self.set_interval(1 / 30, self._scroll_step, pause=False)
 
+    def _pull(self, away: int) -> int:
+        """How far one tick pulls, in thousandths of a cell, for a pointer `away` cells off.
+
+        The distance sets the pace, and then a little more: the square of it adds a second term
+        that is nothing near the press point and dominates far from it, so a small pull creeps
+        while a pull across the window runs, which is what a hand expects of a scroll it holds.
+        """
+        reach = self.SCROLL_REACH
+        return away * 1000 // reach + away * away * 1000 // (reach * reach * 4)
+
     def _stop_scrolling(self) -> None:
         if self._scroll_timer is not None:
             self._scroll_timer.pause()
@@ -1011,8 +1044,8 @@ class MindMapView(Widget, can_focus=True):
         pointer = self.app.mouse_position
         # thousandths of a cell, counted in whole numbers: a fraction kept as a float loses the
         # last thousandth to rounding, and a slow pull would then never quite reach a whole cell
-        self._scroll_leftover_x += (pointer.x - x) * 1000 // self.SCROLL_REACH
-        self._scroll_leftover_y += (pointer.y - y) * 1000 // self.SCROLL_REACH
+        self._scroll_leftover_x += self._pull(pointer.x - x)
+        self._scroll_leftover_y += self._pull(pointer.y - y)
         away_x, away_y = self._scroll_leftover_x // 1000, self._scroll_leftover_y // 1000
         self._scroll_leftover_x -= away_x * 1000
         self._scroll_leftover_y -= away_y * 1000
@@ -1023,6 +1056,9 @@ class MindMapView(Widget, can_focus=True):
         """The end of a drag: the selection goes under the cell it was let go on."""
         if event.button == 2:
             self._stop_scrolling()
+            return
+        if self._scrubbing:
+            self._scrubbing = False
             return
         press, self._press = self._press, None
         dragged, self._dragged = self._dragged, False
@@ -1077,6 +1113,35 @@ class MindMapView(Widget, can_focus=True):
         if self.in_stack(x):
             return self.stack_cell_at(x, y)
         return self.cell_at(x, y)
+
+    def scrollbar_at(self, x: int, y: int) -> bool:
+        """True when a point is on the stack's own bar, which only exists when it runs past."""
+        panel = self.spoider.stack_layout()
+        if panel is None or panel.height <= self.size.height - 1:
+            return False
+        return x == self.size.width - 1 and 1 <= y < self.size.height
+
+    def scrollbar_to(self, y: int) -> None:
+        """Put the stack's window where a press on its bar points.
+
+        The bar is the whole stack in miniature, so a press on a row of it means that part of the
+        stack: the thumb lands there, which is what a press on a scrollbar does everywhere.
+        """
+        panel = self.spoider.stack_layout()
+        if panel is None:
+            return
+        height = self.size.height
+        start = 2
+        reach = height - 1 - panel.height
+        travel = start - reach
+        if travel <= 0:
+            return
+        # the last row of the track is the end of the stack, and the one under the title is its
+        # beginning: the two rows the picture keeps for the title and its air are not track
+        fraction = (y - 1) / max(1, height - 3)
+        self._panel_pan_y = start - round(travel * max(0.0, min(1.0, fraction))) - self._panel_top
+        self._forget()
+        self.refresh()
 
     def stack_cell_at(self, x: int, y: int) -> str | None:
         """The stack cell drawn at a point in this widget, or None."""
@@ -1158,6 +1223,13 @@ class MindMapView(Widget, can_focus=True):
                 self._start_scrolling()
             return
         if event.button != 1:
+            return
+        if self.scrollbar_at(int(event.x), int(event.y)):
+            # the bar is the stack in miniature: a press on it goes to that part of the stack, and
+            # holding the button scrubs the way a browser's bar does
+            event.stop()
+            self._scrubbing = True
+            self.scrollbar_to(int(event.y))
             return
         if self.spoider.stack_open and not self.in_stack(int(event.x)):
             # while the stack is open the reader is in the stack, and a press in the map beside it
