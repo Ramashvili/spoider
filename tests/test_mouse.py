@@ -325,3 +325,88 @@ async def test_a_drag_carries_every_cell_picked_by_hand(app: SpoiderApp):
         assert app.mm.parent(first.id).id == other.id
         assert app.mm.parent(second.id).id == other.id
         assert [child.id for child in app.mm.find(other.id).children] == [first.id, second.id]
+
+
+async def test_the_picture_follows_the_hand_in_both_axes(app: SpoiderApp):
+    """A drag of six cells to the right and three down leaves the cell six right and three down."""
+    async with app.run_test(size=(60, 20)) as pilot:
+        _branch, first, _second, _other = a_branch(app)
+        view = app.query_one(MindMapView)
+        before = view.point_of(first.id)
+        assert before is not None
+
+        view.on_mouse_down(a_press(view, 0, 0))
+        view.on_mouse_move(a_move(view, 6, 3))
+        view.on_mouse_up(a_release(view, 6, 3))
+        await pilot.pause()
+
+        after = view.point_of(first.id)
+        assert after is not None
+        assert after[0] - before[0] == 6, "right is right"
+        assert after[1] - before[1] == 3, "down is down"
+
+
+async def test_a_wheel_notch_down_reads_further_down(app: SpoiderApp):
+    """The view follows the wheel, which means the picture goes the other way."""
+    async with app.run_test(size=(60, 20)) as pilot:
+        _branch, first, _second, _other = a_branch(app)
+        view = app.query_one(MindMapView)
+        before = view.point_of(first.id)
+        assert before is not None
+
+        view.post_message(
+            events.MouseScrollDown(
+                widget=view, x=1, y=1, delta_x=0, delta_y=1,
+                button=0, shift=False, meta=False, ctrl=False,
+            )
+        )
+        await pilot.pause()
+
+        after = view.point_of(first.id)
+        assert after is not None
+        assert after[1] < before[1], "the picture moved up, so what was below is on the screen"
+
+
+async def test_a_press_in_the_stack_moves_the_stack_cursor(app: SpoiderApp):
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, first, _second, _other = a_branch(app)
+        app.select(first.id)
+        await pilot.pause()
+        app.action_cut()
+        await pilot.pause()
+        app.action_toggle_stack()  # the stack panel, with the cut branch in it
+        await pilot.pause()
+        assert app.stack_open
+
+        view = app.query_one(MindMapView)
+        panel = app.stack_layout()
+        assert panel is not None
+        left, top = view._panel_origin(panel, *view.size)
+        box = panel.box(first.id)
+        assert box is not None
+        await pilot.click(MindMapView, offset=(left + box.cx, top + box.cy))
+        await pilot.pause()
+
+        assert app.selected == first.id, "the press landed on the entry"
+
+
+async def test_a_press_on_the_map_is_ignored_while_the_stack_is_open(app: SpoiderApp):
+    """The reader is in the stack until it shuts, so the map beside it does not answer."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, first, second, _other = a_branch(app)
+        app.select(first.id)
+        await pilot.pause()
+        app.action_cut()
+        app.action_toggle_stack()
+        await pilot.pause()
+        assert app.stack_open
+        app.select(first.id)
+        await pilot.pause()
+
+        view = app.query_one(MindMapView)
+        point = view.point_of(second.id)
+        assert point is not None
+        await pilot.click(MindMapView, offset=point)
+        await pilot.pause()
+
+        assert app.selected == first.id, "the map did not take the press"

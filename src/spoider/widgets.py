@@ -239,8 +239,9 @@ class MindMapView(Widget, can_focus=True):
         self._press: tuple[int, int, str | None] | None = None
         self._moved_to: tuple[int, int] = (0, 0)
         self._dragged = False
-        #: How far the picture was moved under a still caret, by the wheel or a drag. A keyboard
-        #: move puts it back to nothing, because a key says where the reader wants to be.
+        #: How far the picture was moved under a still caret, right and down, in cells: a drag of
+        #: four cells to the right leaves the picture four cells to the right. A keyboard move puts
+        #: it back to nothing, because a key says where the reader wants to be.
         self._pan_x = 0
         self._pan_y = 0
 
@@ -448,9 +449,10 @@ class MindMapView(Widget, can_focus=True):
             y = -((height - layout.height) // 2)
         else:
             y = min(max(y, 0), layout.height - height)
-        # the pan is the reader's own steering, added after the window has been placed where the
-        # caret asked: a picture a reader moved stays where their hand put it
-        return x + self._pan_x, y + self._pan_y
+        # the pan is the reader's own steering, taken off after the window has been placed where
+        # the caret asked: a picture a reader moved stays where their hand put it, and the hand
+        # moves it the way a hand does
+        return x - self._pan_x, y - self._pan_y
 
     def _settle(self) -> None:
         """Work out the field, the camera and the caret once for the rows about to be drawn."""
@@ -761,18 +763,19 @@ class MindMapView(Widget, can_focus=True):
     WHEEL_STEP = 3
 
     def on_mouse_scroll_down(self, event: events.MouseScrollDown) -> None:
-        event.stop()
-        if event.shift:
-            self.pan_by(self.WHEEL_STEP, 0)
-        else:
-            self.pan_by(0, self.WHEEL_STEP)
-
-    def on_mouse_scroll_up(self, event: events.MouseScrollUp) -> None:
+        """A notch down reads further down the map, so the picture goes up under the window."""
         event.stop()
         if event.shift:
             self.pan_by(-self.WHEEL_STEP, 0)
         else:
             self.pan_by(0, -self.WHEEL_STEP)
+
+    def on_mouse_scroll_up(self, event: events.MouseScrollUp) -> None:
+        event.stop()
+        if event.shift:
+            self.pan_by(self.WHEEL_STEP, 0)
+        else:
+            self.pan_by(0, self.WHEEL_STEP)
 
     #: A press has to travel this far, in cells, before it is a drag rather than a shaky click.
     DRAG_THRESHOLD = 2
@@ -810,6 +813,25 @@ class MindMapView(Widget, can_focus=True):
         if landed is not None and landed != press[2]:
             self.spoider.move_under(landed)
 
+    def stack_entry_at(self, x: int, y: int) -> str | None:
+        """The stack entry drawn at a point in this widget, or None.
+
+        The panel is a picture of the stack laid out beside the map, so it answers with the same
+        `hit` the map does, in its own coordinates; the invisible cell its entries hang from is
+        not something a press can land on.
+        """
+        panel = self.spoider.stack_layout()
+        if panel is None:
+            return None
+        width, height = self.size
+        if x < width - stack_column(panel, width):
+            return None
+        left, top = self._panel_origin(panel, width, height)
+        found = panel.hit(x - left, y - top)
+        if found is None or found not in self.spoider.stack_cells():
+            return None
+        return found
+
     def point_of(self, node_id: str) -> tuple[int, int] | None:
         """Where a cell's middle is on the screen: the other way round from `cell_at`."""
         self._settle()
@@ -831,6 +853,14 @@ class MindMapView(Widget, can_focus=True):
         if event.button != 1 or self.spoider.mode not in ("keys", "edit"):
             return
         if self.spoider.editing:
+            return
+        if self.spoider.stack_open:
+            # while the stack is open the reader is in the stack, and a press in the map beside it
+            # is a press on something they are not working on
+            entry = self.stack_entry_at(event.x, event.y)
+            if entry is not None:
+                event.stop()
+                self.spoider.select(entry)
             return
         node_id = self.cell_at(event.x, event.y)
         event.stop()

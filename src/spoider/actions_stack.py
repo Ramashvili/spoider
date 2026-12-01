@@ -118,6 +118,10 @@ class StackActions:
         """
         self._stack_layout_key = None
 
+    def stack_cells(self) -> set[str]:
+        """Every cell the panel holds, so the pointer knows what it landed on."""
+        return {node.id for entry in self._stack_entries() for node in entry.walk()}
+
     def stack_layout(self) -> Layout | None:
         """The picture of the stack, or None when the panel is shut.
 
