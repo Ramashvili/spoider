@@ -2372,7 +2372,8 @@ def main(argv: list[str] | None = None) -> None:
         "--font",
         default=None,
         metavar="NAME",
-        help="a monospace family, by slug or by name; the first one here without it; svg only",
+        help="a monospace family, by slug or by name; the one that ships with spoider without "
+        "it, so an export is the same picture everywhere; svg only",
     )
     exporting.add_argument(
         "--no-stack",

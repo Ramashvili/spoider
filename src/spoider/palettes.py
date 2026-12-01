@@ -14,6 +14,7 @@ import subprocess
 import tempfile
 from dataclasses import dataclass, field
 from functools import lru_cache
+from importlib import resources
 from pathlib import Path
 
 #: The ANSI order: the eight ordinary colours, then the eight bright ones.
@@ -121,6 +122,13 @@ def ink(palette: Palette, style: str | None) -> Ink:
 #: cell a mark stands in comes out blank, which reads as a cell with nothing in it.
 EMOJI_FAMILIES = ("Noto Color Emoji", "Noto Emoji", "Apple Color Emoji", "Segoe UI Emoji", "Emoji")
 
+#: The face an export is drawn in when the writer names none, shipped inside the package. A machine
+#: may have no monospace at all, and two machines rarely have the same one: a picture that depends
+#: on which is installed is a picture nobody can compare, and the grid it is built on would move
+#: with it.
+BUNDLED_FAMILY = "DejaVu Sans Mono"
+BUNDLED_FONT = "DejaVuSansMono.ttf"
+
 
 @dataclass(frozen=True)
 class Font:
@@ -185,11 +193,31 @@ def _fontconfig(*args: str) -> list[tuple[str, str]]:
 
 
 @lru_cache(maxsize=1)
+def bundled() -> Font:
+    """The face that travels with spoider, as an ordinary `Font` pointing at the shipped copy.
+
+    Read as a resource, because an installed package may be a zip and a zip member has no path a
+    reader can open: when the resource is not a file on disk it is unpacked beside the temporary
+    files once, and the same copy answers from then on. Nothing about an export depends on it
+    being in one place or another.
+    """
+    resource = resources.files("spoider").joinpath("data", BUNDLED_FONT)
+    path = Path(str(resource))
+    if not path.is_file():
+        path = Path(tempfile.gettempdir()) / BUNDLED_FONT
+        if not path.is_file():
+            path.write_bytes(resource.read_bytes())
+    return Font("dejavu-sans-mono", BUNDLED_FAMILY, path, BUNDLED_FAMILY)
+
+
+@lru_cache(maxsize=1)
 def fonts() -> tuple[Font, ...]:
-    """Every monospace family this machine has, one face each, in alphabetical order.
+    """Every monospace family this machine has, and the one that ships with spoider.
 
     Asking fontconfig what is installed beats naming a favourite and calling the rest "the
-    system": the machine the export runs on is the one that knows which faces are there.
+    system": the machine the export runs on is the one that knows which faces are there. The
+    bundled face is in the list whatever fontconfig says, and it answers for its own family: a
+    machine that also has DejaVu is not given the choice between two copies of it.
     """
     chosen: dict[str, tuple[int, Font]] = {}
     for family_field, file in _fontconfig("list", ":spacing=mono"):
@@ -206,6 +234,8 @@ def fonts() -> tuple[Font, ...]:
                 rank,
                 Font(family.casefold().replace(" ", "-"), family, path, family_field),
             )
+    shipped = bundled()
+    chosen[shipped.family] = (0, shipped)
     return tuple(sorted((font for _rank, font in chosen.values()), key=lambda f: f.label.casefold()))
 
 

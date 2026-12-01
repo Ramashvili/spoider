@@ -564,6 +564,14 @@ typefaces. `outline.py` writes the same map as a document, in markdown or plain 
 saved JSON alone: no palette, no face, nothing embedded, which is why a text export cannot come
 out looking wrong on another machine.
 
+The SVG is drawn in the face that ships with spoider (`data/DejaVuSansMono.ttf`) unless the
+writer names another one, and that face is in `fonts()` on every machine, beside whatever
+fontconfig found. A picture built from the machine's first monospace was a picture that
+changed with the machine, and the grid moves with the face's own advance, so the bundled copy
+is what makes an export comparable, and what lets an export happen at all on a box with no
+fonts. Marks are still the reader's emoji face: no emoji font ships, they are too large and
+too unevenly supported, and the export reserves their cells either way.
+
 Markdown gives the root and its children headings and everything below them a nested list,
 two spaces a level; the cut stack is a second part of the document, so its heading sits at the
 title's level and ends the file. Plain text is the same tree with no headings and no dashes,

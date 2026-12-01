@@ -23,6 +23,7 @@ from .palettes import (
     Font,
     Ink,
     Palette,
+    bundled,
     by_name,
     embedded,
     font_by_name,
@@ -281,6 +282,20 @@ def write_svg(sheet: Sheet, path: Path, *, overwrite: bool = False) -> Path:
     return written
 
 
+def offered() -> str:
+    """The faces a writer may name, in order, with the one an export takes by itself marked.
+
+    The shipped face is always in the list, on a machine that has it installed and on one that has
+    no fonts at all, so a reader who names nothing can see what they are getting and a reader who
+    names something is told the names that exist.
+    """
+    shipped = bundled()
+    return ", ".join(
+        f"{face.name} (the default)" if face.name == shipped.name else face.name
+        for face in fonts()
+    )
+
+
 def export_map(
     path: Path,
     *,
@@ -311,8 +326,7 @@ def export_map(
     if font_name:
         font = font_by_name(font_name)
         if font is None or not font.available:
-            known = ", ".join(item.name for item in fonts())
-            raise ExportError(f"no typeface called {font_name}; there is {known}")
+            raise ExportError(f"no typeface called {font_name}; there is {offered()}")
         if font not in usable:
             known = ", ".join(face.name for face in usable) or "none on this machine"
             raise ExportError(
@@ -320,9 +334,11 @@ def export_map(
                 f"there is {known}"
             )
     else:
-        if not usable:
-            raise ExportError("this machine has no TrueType monospace face to draw with")
-        font = usable[0]
+        # the face that ships with spoider, so the same map and palette make the same picture on a
+        # machine with no fonts, a machine with a hundred, and the runner that has neither
+        font = bundled()
+        if not font.available or not is_truetype(str(font.path)):
+            raise ExportError("the face that ships with spoider is missing; name one with --font")
 
     sheet = compose(document=document, palette=palette, font=font, with_stack=with_stack)
     target = output or path.with_suffix(".svg")

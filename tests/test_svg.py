@@ -10,7 +10,15 @@ from pathlib import Path
 
 import pytest
 
-from spoider.palettes import PALETTES, by_name, fonts, is_truetype
+from spoider import palettes
+from spoider.palettes import (
+    BUNDLED_FAMILY,
+    PALETTES,
+    bundled,
+    by_name,
+    fonts,
+    is_truetype,
+)
 from spoider.svg import GAP, MARGIN, ExportError, compose, export_map, svg
 
 SVG = {"s": "http://www.w3.org/2000/svg"}
@@ -37,9 +45,51 @@ def test_the_american_spelling_of_a_palette_is_answered_and_never_listed():
 
 
 def a_font():
-    face = next((font for font in fonts() if font.available and is_truetype(str(font.path))), None)
-    assert face is not None, "the tests need one monospace face on this machine"
-    return face
+    """The face that ships with spoider: the tests draw in the one an export draws in, so what
+    they measure is the same on a machine with Adwaita, a machine with DejaVu and a runner with
+    no monospace at all."""
+    return bundled()
+
+
+def test_the_face_that_ships_is_the_one_named_when_none_is(tmp_path: Path):
+    """A box with no fonts still makes the picture, and it is the picture every other box makes."""
+    written, sheet = export_map(MANUAL, output=tmp_path / "x.svg")
+
+    assert sheet.font.label == BUNDLED_FAMILY
+    text = written.read_text()
+    assert '"Spoider Export, ' + BUNDLED_FAMILY in text, "the face is embedded and named behind it"
+    assert "data:font/woff2;base64," in text
+
+
+def test_the_list_of_faces_marks_the_one_an_export_takes(tmp_path: Path, monkeypatch):
+    """A writer naming nothing should be able to see what they will get, and by which name."""
+    monkeypatch.setattr(palettes, "_fontconfig", lambda *args: [])
+    palettes.fonts.cache_clear()
+    try:
+        with pytest.raises(ExportError) as refused:
+            export_map(MANUAL, output=tmp_path / "x.svg", font_name="nope")
+        listed = str(refused.value)
+        assert "dejavu-sans-mono (the default)" in listed, listed
+        assert listed.index("dejavu-sans-mono") == listed.index("there is ") + len("there is ")
+    finally:
+        palettes.fonts.cache_clear()
+
+
+def test_the_shipped_face_is_offered_with_whatever_the_machine_has():
+    assert BUNDLED_FAMILY in [face.label for face in fonts()]
+
+
+def test_a_machine_with_no_fonts_still_exports(tmp_path: Path, monkeypatch):
+    """The state the checks run in: fontconfig answers nothing, and the picture is still made."""
+    monkeypatch.setattr(palettes, "_fontconfig", lambda *args: [])
+    palettes.fonts.cache_clear()
+    try:
+        assert [face.label for face in fonts()] == [BUNDLED_FAMILY], "the shipped face is the list"
+        written, sheet = export_map(MANUAL, output=tmp_path / "x.svg")
+        assert sheet.font.label == BUNDLED_FAMILY
+        assert written.exists()
+    finally:
+        palettes.fonts.cache_clear()
 
 
 @pytest.fixture
@@ -305,9 +355,11 @@ def test_a_short_last_line_is_not_spread_across_the_box(manual):
 
     last = [(x, ch) for x, ch in lines[-1] if ch.isalpha()]  # the borders are the box's, not the word
     assert "".join(ch for _x, ch in last) == "eleven"
-    cell = round(last[1][0] - last[0][0], 4)
-    assert all(round(b[0] - a[0], 4) == cell for a, b in itertools.pairwise(last)), (
-        "and its letters sit one cell apart, not spread over the box"
+    # a coordinate is written to the hundredth, so a cell of 7.2246 comes out as steps of 7.22 and
+    # 7.23 in turn: what is being refused is a letter moved by a fraction of a cell, not a rounded one
+    steps = [b[0] - a[0] for a, b in itertools.pairwise(last)]
+    assert all(abs(step - steps[0]) < 0.02 for step in steps), (
+        f"and its letters sit one cell apart, not spread over the box: {steps}"
     )
 
 
