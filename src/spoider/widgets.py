@@ -170,6 +170,15 @@ STACK_NARROW = 130
 STACK_COLUMNS = 80
 
 
+def _whole(thousandths: int) -> int:
+    """Thousandths as a whole number of cells, rounded towards zero, in either direction.
+
+    `//` rounds a negative number down rather than towards zero, which would make a pull up or to
+    the left move one cell more than the same pull down or to the right.
+    """
+    return thousandths // 1000 if thousandths >= 0 else -((-thousandths) // 1000)
+
+
 #: The stack's scrollbar: a track and the part of it that is on the screen.
 TRACK = "│"
 THUMB = "█"
@@ -936,7 +945,7 @@ class MindMapView(Widget, can_focus=True):
     #: press point is raised to: a pointer ten cells off moves the picture ten to the 1.25 cells a
     #: second, and the two axes are counted apart.
     SCROLL_TICKS = 30
-    SCROLL_POWER = 1.25
+    SCROLL_POWER = 1.35
 
     def on_mouse_scroll_down(self, event: events.MouseScrollDown) -> None:
         """A notch down reads further down, so the picture goes up under the window.
@@ -1023,9 +1032,10 @@ class MindMapView(Widget, can_focus=True):
         counted on its own: a pull that is mostly sideways moves the picture mostly sideways, and
         a pointer back on the press point stops entirely.
         """
-        if away <= 0:
+        if not away:
             return 0
-        return round(away**self.SCROLL_POWER * 1000 / self.SCROLL_TICKS)
+        size = round(abs(away) ** self.SCROLL_POWER * 1000 / self.SCROLL_TICKS)
+        return size if away > 0 else -size
 
     def pointer_inside(self) -> bool:
         """True while the pointer is over this picture.
@@ -1073,7 +1083,7 @@ class MindMapView(Widget, can_focus=True):
         # last thousandth to rounding, and a slow pull would then never quite reach a whole cell
         self._scroll_leftover_x += self._pull(pointer.x - x)
         self._scroll_leftover_y += self._pull(pointer.y - y)
-        away_x, away_y = self._scroll_leftover_x // 1000, self._scroll_leftover_y // 1000
+        away_x, away_y = _whole(self._scroll_leftover_x), _whole(self._scroll_leftover_y)
         self._scroll_leftover_x -= away_x * 1000
         self._scroll_leftover_y -= away_y * 1000
         if away_x or away_y:
@@ -1232,21 +1242,18 @@ class MindMapView(Widget, can_focus=True):
             self.spoider.caret_to(index, clicks=self._count_click())
             return
         if event.button == 3:
-            # right: fold or unfold the cell, which is the one thing a cell can do to its children
+            # right: the mark, the one thing a press on a cell does. Folding stays with the keys,
+            # since a folded cell is a thing you do to what you are reading rather than to a cell
             cell = self.cell_anywhere(int(event.x), int(event.y))
             if cell is not None:
                 event.stop()
                 self.spoider.select(cell, keep_pan=True)
-                await self.spoider.run_action("fold")
+                await self.spoider.run_action("mark")
             return
         if event.button == 2:
-            # middle: a mark on a cell, and a place to hold the picture still on empty ground
-            cell = self.cell_anywhere(int(event.x), int(event.y))
-            event.stop()
-            if cell is not None:
-                self.spoider.select(cell, keep_pan=True)
-                await self.spoider.run_action("mark")
-            else:
+            # middle: nothing on a cell, and a place to hold the picture still on empty ground
+            if self.cell_anywhere(int(event.x), int(event.y)) is None:
+                event.stop()
                 self._scroll_from = (int(event.x), int(event.y))
                 self._start_scrolling()
             return

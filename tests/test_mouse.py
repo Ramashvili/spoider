@@ -557,7 +557,8 @@ async def test_a_drag_from_the_stack_ground_moves_the_stack(app: SpoiderApp):
         assert view._pan_y == 0, "and the map did not"
 
 
-async def test_a_right_press_folds_the_cell_under_it(app: SpoiderApp):
+async def test_a_right_press_marks_the_cell_under_it(app: SpoiderApp):
+    """A press on a cell gives it a mark; folding stays with the keys."""
     async with app.run_test(size=(100, 30)) as pilot:
         branch, _first, _second, _other = a_branch(app)
         await pilot.pause()
@@ -568,23 +569,25 @@ async def test_a_right_press_folds_the_cell_under_it(app: SpoiderApp):
         await pilot.click(MindMapView, offset=point, button=3)
         await pilot.pause()
 
-        assert branch.collapsed, "the children are folded away"
+        assert branch.mark, "the mark the map cycles through landed on the cell"
+        assert not branch.collapsed, "and nothing was folded"
         assert app.selected == branch.id
 
 
-async def test_a_middle_press_marks_the_cell_under_it(app: SpoiderApp):
+async def test_a_middle_press_on_a_cell_does_nothing(app: SpoiderApp):
     async with app.run_test(size=(100, 30)) as pilot:
         _branch, first, _second, _other = a_branch(app)
-        await pilot.pause()
         view = app.query_one(MindMapView)
+        app.select(other_id := app.mm.root.id, keep_pan=True)
+        await pilot.pause()
         point = view.point_of(first.id)
         assert point is not None
 
         await pilot.click(MindMapView, offset=point, button=2)
         await pilot.pause()
 
-        assert first.mark, "the mark the map cycles through landed on the cell"
-        assert app.mm.find(first.id).mark == first.mark
+        assert not first.mark, "no mark"
+        assert app.selected == other_id, "and the cursor did not go there"
 
 
 async def test_the_bar_answers_while_a_cell_is_being_typed_into(app: SpoiderApp):
@@ -782,22 +785,29 @@ async def test_a_held_middle_press_pulls_the_picture_away_from_it(app: SpoiderAp
         view = app.query_one(MindMapView)
 
         view._scroll_from = (10, 10)
-        app.mouse_position = Offset(40, 10)  # thirty cells to the right: seventy a second
+        app.mouse_position = Offset(40, 10)  # thirty cells to the right: about a hundred a second
         view._pan_x = 0
         view._scroll_step()
         await pilot.pause()
-        assert view._pan_x == -2, "a tick of that is two cells"
+        assert view._pan_x == -3, "a tick of that is three cells"
 
         view._pan_x = 0
         app.mouse_position = Offset(12, 10)  # two cells right: barely anything
         view._scroll_step()
         assert view._pan_x == 0, "and two cells off is slower than a cell a tick"
 
+        view._pan_x = 0
+        view._scroll_leftover_x = 0  # one tick on its own, with nothing left over from the last
+        view._scroll_from = (60, 10)
+        app.mouse_position = Offset(30, 10)  # thirty cells to the left: the other way
+        view._scroll_step()
+        assert view._pan_x == 3, "left pulls as well, and the other way"
+
         view._stop_scrolling()
         assert view._scroll_from is None
 
 
-async def test_a_right_press_folds_and_a_middle_one_marks_inside_the_stack(app: SpoiderApp):
+async def test_the_buttons_mean_the_same_inside_the_stack(app: SpoiderApp):
     """The panel is a document of its own, so the buttons that change a cell work there too."""
     async with app.run_test(size=(100, 30)) as pilot:
         branch, first, _second, _other = a_branch(app)
@@ -819,11 +829,12 @@ async def test_a_right_press_folds_and_a_middle_one_marks_inside_the_stack(app: 
 
         await pilot.click(MindMapView, offset=place(first.id), button=2)
         await pilot.pause()
-        assert first.mark, "the middle press marked the cell in the stack"
+        assert not first.mark, "the middle press did nothing on a cell in the stack"
 
         await pilot.click(MindMapView, offset=place(branch.id), button=3)
         await pilot.pause()
-        assert branch.collapsed, "the right press folded it in the stack"
+        assert branch.mark, "the right press marked it in the stack"
+        assert not branch.collapsed, "and folded nothing"
 
 
 async def test_the_counts_at_the_top_are_tabs(app: SpoiderApp):
@@ -916,16 +927,18 @@ async def test_the_scrollbar_can_be_grabbed_and_dragged(app: SpoiderApp):
         assert not view._scrubbing, "and the bar let go when the button did"
 
 
-async def test_the_speed_is_the_distance_to_the_one_and_a_quarter(app: SpoiderApp):
-    """Ten cells off is seventeen cells a second, and each axis is counted on its own."""
+async def test_the_speed_is_the_distance_to_its_power(app: SpoiderApp):
+    """Ten cells off is twenty-two a second, and each axis is counted on its own."""
     from textual.geometry import Offset
 
     async with app.run_test(size=(100, 30)) as _pilot:
         a_branch(app)
         view = app.query_one(MindMapView)
+        assert view.SCROLL_POWER == pytest.approx(1.35)
         assert view._pull(0) == 0, "a pointer back on the press point stops"
-        assert view._pull(10) == round(10**1.25 * 1000 / view.SCROLL_TICKS)
-        assert view._pull(20) / view._pull(10) == pytest.approx(2**1.25, rel=0.01)
+        assert view._pull(10) == round(10**view.SCROLL_POWER * 1000 / view.SCROLL_TICKS)
+        assert view._pull(20) / view._pull(10) == pytest.approx(2**view.SCROLL_POWER, rel=0.01)
+        assert view._pull(-10) == -view._pull(10), "and a pull the other way is the same speed"
 
         view._scroll_from = (10, 10)
         view._pan_x = view._pan_y = 0
