@@ -234,6 +234,11 @@ class MindMapView(Widget, can_focus=True):
         #: The cell the last press landed on, and when: a second press inside DOUBLE_CLICK opens it.
         self._clicked: str | None = None
         self._clicked_at: float | None = None
+        #: Where the button went down, on which cell, and where the pointer has been since: a
+        #: press that travels is a drag, and what it does depends on where it started.
+        self._press: tuple[int, int, str | None] | None = None
+        self._moved_to: tuple[int, int] = (0, 0)
+        self._dragged = False
         #: How far the picture was moved under a still caret, by the wheel or a drag. A keyboard
         #: move puts it back to nothing, because a key says where the reader wants to be.
         self._pan_x = 0
@@ -769,6 +774,42 @@ class MindMapView(Widget, can_focus=True):
         else:
             self.pan_by(0, -self.WHEEL_STEP)
 
+    #: A press has to travel this far, in cells, before it is a drag rather than a shaky click.
+    DRAG_THRESHOLD = 2
+
+    def on_mouse_move(self, event: events.MouseMove) -> None:
+        """A press that travels drags: the selection to a cell, or the picture under the hand.
+
+        A press that started on empty ground moves the picture, which is the one way to look at a
+        map larger than the window without touching the keyboard. A press that started on a cell
+        carries the selection, and the cell it ends on is where the selection goes.
+        """
+        if self._press is None or event.button != 1:
+            return
+        x0, y0, pressed = self._press
+        if not self._dragged:
+            if abs(event.x - x0) + abs(event.y - y0) < self.DRAG_THRESHOLD:
+                return
+            self._dragged = True
+        event.stop()
+        if pressed is None:
+            last_x, last_y = self._moved_to
+            self.pan_by(int(event.x - last_x), int(event.y - last_y))
+        self._moved_to = (int(event.x), int(event.y))
+
+    def on_mouse_up(self, event: events.MouseUp) -> None:
+        """The end of a drag: the selection goes under the cell it was let go on."""
+        press, self._press = self._press, None
+        dragged, self._dragged = self._dragged, False
+        if press is None or event.button != 1:
+            return
+        event.stop()
+        if not dragged or press[2] is None:
+            return
+        landed = self.cell_at(int(event.x), int(event.y))
+        if landed is not None and landed != press[2]:
+            self.spoider.move_under(landed)
+
     def point_of(self, node_id: str) -> tuple[int, int] | None:
         """Where a cell's middle is on the screen: the other way round from `cell_at`."""
         self._settle()
@@ -783,15 +824,21 @@ class MindMapView(Widget, can_focus=True):
         Only while the map or a cell has the keys: a press that reached a drawer would act on
         something the reader is not looking at. Ctrl turns the press into a pick, and a second
         press on the same cell opens it, which is what a double click means here.
+
+        The press is also remembered, because a press that travels is a drag: one that starts on
+        a cell carries the selection, and one that starts on empty ground moves the picture.
         """
         if event.button != 1 or self.spoider.mode not in ("keys", "edit"):
             return
         if self.spoider.editing:
             return
         node_id = self.cell_at(event.x, event.y)
+        event.stop()
+        self._press = (event.x, event.y, node_id)
+        self._moved_to = (event.x, event.y)
+        self._dragged = False
         if node_id is None:
             return
-        event.stop()
         now = time.monotonic()
         twice = (
             self._clicked == node_id
@@ -802,7 +849,10 @@ class MindMapView(Widget, can_focus=True):
         if event.ctrl:
             self.spoider.pick(node_id)
             return
-        self.spoider.select(node_id, keep_pan=True)
+        if node_id not in self.spoider.selected_ids:
+            # a press on a cell already in the selection keeps the selection, because that is
+            # what the drag that follows carries
+            self.spoider.select(node_id, keep_pan=True)
         if twice:
             self.spoider.action_edit()
 

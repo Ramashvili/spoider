@@ -1204,27 +1204,30 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
     def pick(self, node_id: str) -> None:
         """Ctrl+click: add a cell to the selection, or take it out of it.
 
-        The caret goes with a cell being added, so the camera follows what the reader just chose;
-        taking a cell out leaves the caret where it is, and when that was the cell removed the
-        caret steps into the selection rather than out of it. The root is never picked: it is the
-        map, and it cannot be moved or cut.
+        What is on screen is what the press adds to, whether it came from a click or from a
+        keyboard run: a press is one more hand on a set that is already there. The caret goes
+        with a cell being added, so the camera follows what the reader just chose; taking a cell
+        out leaves the caret where it is, unless that was the cell removed, in which case the
+        caret steps into what is left. The root is never picked: it is the map, and it cannot be
+        moved or cut.
         """
-        if node_id in self.picks:
-            was = set(self.selected_ids)
-            self.picks.discard(node_id)
-            if node_id == self.selected and self.picks:
-                self.selected = next(
-                    node.id for node in self.document.nodes() if node.id in self.picks
-                )
-            self.anchor = None
-            self.view.refresh_selection(was, set(self.selected_ids))
-            return
-        if node_id == self.mm.root.id:
-            return
         was = set(self.selected_ids)
+        chosen = set(was)
+        if node_id in chosen:
+            if len(chosen) == 1:
+                return  # the selection would be empty, and a caret is never nowhere
+            chosen.discard(node_id)
+            if node_id == self.selected:
+                self.selected = next(
+                    node.id for node in self.document.nodes() if node.id in chosen
+                )
+        else:
+            if node_id == self.mm.root.id:
+                return
+            chosen.add(node_id)
+            self.selected = node_id
         self.anchor = None
-        self.selected = node_id
-        self.picks.add(node_id)
+        self.picks = chosen if len(chosen) > 1 else set()
         self.view.refresh_selection(was, set(self.selected_ids))
 
     def _push_undo(self, cells: tuple[CellSteps, ...] = ()) -> None:

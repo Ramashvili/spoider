@@ -79,12 +79,17 @@ async def test_ctrl_click_picks_cells_wherever_they_are(app: SpoiderApp):
         await pilot.click(MindMapView, offset=view.point_of(other.id), control=True)
         await pilot.pause()
 
-        assert app.picks == {other.id}
-        assert app.selected_ids == [other.id], "the caret went with the cell just picked"
+        assert app.picks == {first.id, other.id}, "the press added to what was on screen"
+        assert app.selected == other.id, "the caret went with the cell just picked"
+        assert app.selected_ids == [first.id, other.id], "in the order the map draws them"
 
         await pilot.click(MindMapView, offset=view.point_of(branch.id), control=True)
         await pilot.pause()
-        assert app.selected_ids == [branch.id, other.id], "in the order the map draws them"
+        assert app.selected_ids == [branch.id, first.id, other.id]
+
+        await pilot.click(MindMapView, offset=view.point_of(other.id), control=True)
+        await pilot.pause()
+        assert app.selected_ids == [branch.id, first.id], "a second press takes it out again"
 
 
 async def test_the_root_is_never_picked(app: SpoiderApp):
@@ -224,3 +229,99 @@ async def test_a_drag_can_put_the_selection_under_another_cell(app: SpoiderApp):
         await pilot.press("ctrl+z")
         await pilot.pause()
         assert app.mm.parent(first.id).id == branch.id, "and it can be undone"
+
+
+def a_press(view: MindMapView, x: int, y: int, **held) -> events.MouseDown:
+    return events.MouseDown(
+        widget=view, x=x, y=y, delta_x=0, delta_y=0, button=1,
+        shift=False, meta=False, ctrl=False, **held,
+    )
+
+
+def a_move(view: MindMapView, x: int, y: int, **held) -> events.MouseMove:
+    return events.MouseMove(
+        widget=view, x=x, y=y, delta_x=0, delta_y=0, button=1,
+        shift=False, meta=False, ctrl=False, **held,
+    )
+
+
+def a_release(view: MindMapView, x: int, y: int, **held) -> events.MouseUp:
+    return events.MouseUp(
+        widget=view, x=x, y=y, delta_x=0, delta_y=0, button=1,
+        shift=False, meta=False, ctrl=False, **held,
+    )
+
+
+async def test_a_drag_from_a_cell_carries_the_selection_to_where_it_lands(app: SpoiderApp):
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, first, _second, other = a_branch(app)
+        view = app.query_one(MindMapView)
+        start, landing = view.point_of(first.id), view.point_of(other.id)
+        assert start is not None and landing is not None
+
+        view.on_mouse_down(a_press(view, *start))
+        await pilot.pause()
+        view.on_mouse_move(a_move(view, *landing))
+        view.on_mouse_up(a_release(view, *landing))
+        await pilot.pause()
+
+        assert app.mm.parent(first.id).id == other.id
+
+
+async def test_a_drag_from_empty_ground_moves_the_picture_and_carries_nothing(app: SpoiderApp):
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, first, _second, other = a_branch(app)
+        view = app.query_one(MindMapView)
+        before = app.mm.parent(first.id).id
+
+        view.on_mouse_down(a_press(view, 0, 0))
+        view.on_mouse_move(a_move(view, 0, 6))
+        view.on_mouse_up(a_release(view, 0, 6))
+        await pilot.pause()
+
+        assert view._pan_y == 6, "the picture followed the hand"
+        assert app.mm.parent(first.id).id == before, "and nothing was carried"
+        assert other.id != app.selected
+
+
+async def test_a_press_that_does_not_travel_is_still_a_click(app: SpoiderApp):
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, first, _second, other = a_branch(app)
+        view = app.query_one(MindMapView)
+        start = view.point_of(other.id)
+        assert start is not None
+        app.select(first.id)
+        await pilot.pause()
+
+        view.on_mouse_down(a_press(view, *start))
+        view.on_mouse_move(a_move(view, start[0] + 1, start[1]))
+        view.on_mouse_up(a_release(view, start[0] + 1, start[1]))
+        await pilot.pause()
+
+        assert app.selected == other.id, "the click landed"
+        assert app.mm.parent(other.id).id == app.mm.root.id, "and nothing moved"
+
+
+async def test_a_drag_carries_every_cell_picked_by_hand(app: SpoiderApp):
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, first, second, other = a_branch(app)
+        view = app.query_one(MindMapView)
+        places = {name: view.point_of(node_id) for name, node_id in
+                  (("first", first.id), ("second", second.id), ("other", other.id))}
+
+        await pilot.click(MindMapView, offset=places["first"])
+        await pilot.click(MindMapView, offset=places["second"], control=True)
+        await pilot.pause()
+        assert app.selected_ids == [first.id, second.id]
+
+        view.on_mouse_down(a_press(view, *places["first"]))
+        await pilot.pause()
+        assert app.selected_ids == [first.id, second.id], "the press kept the set it found"
+
+        view.on_mouse_move(a_move(view, *places["other"]))
+        view.on_mouse_up(a_release(view, *places["other"]))
+        await pilot.pause()
+
+        assert app.mm.parent(first.id).id == other.id
+        assert app.mm.parent(second.id).id == other.id
+        assert [child.id for child in app.mm.find(other.id).children] == [first.id, second.id]
