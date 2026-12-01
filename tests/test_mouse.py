@@ -259,7 +259,7 @@ async def test_a_drag_from_a_cell_carries_the_selection_to_where_it_lands(app: S
         start, landing = view.point_of(first.id), view.point_of(other.id)
         assert start is not None and landing is not None
 
-        view.on_mouse_down(a_press(view, *start))
+        await view.on_mouse_down(a_press(view, *start))
         await pilot.pause()
         view.on_mouse_move(a_move(view, *landing))
         view.on_mouse_up(a_release(view, *landing))
@@ -274,7 +274,7 @@ async def test_a_drag_from_empty_ground_moves_the_picture_and_carries_nothing(ap
         view = app.query_one(MindMapView)
         before = app.mm.parent(first.id).id
 
-        view.on_mouse_down(a_press(view, 0, 0))
+        await view.on_mouse_down(a_press(view, 0, 0))
         view.on_mouse_move(a_move(view, 0, 6))
         view.on_mouse_up(a_release(view, 0, 6))
         await pilot.pause()
@@ -293,7 +293,7 @@ async def test_a_press_that_does_not_travel_is_still_a_click(app: SpoiderApp):
         app.select(first.id)
         await pilot.pause()
 
-        view.on_mouse_down(a_press(view, *start))
+        await view.on_mouse_down(a_press(view, *start))
         view.on_mouse_move(a_move(view, start[0] + 1, start[1]))
         view.on_mouse_up(a_release(view, start[0] + 1, start[1]))
         await pilot.pause()
@@ -314,7 +314,7 @@ async def test_a_drag_carries_every_cell_picked_by_hand(app: SpoiderApp):
         await pilot.pause()
         assert app.selected_ids == [first.id, second.id]
 
-        view.on_mouse_down(a_press(view, *places["first"]))
+        await view.on_mouse_down(a_press(view, *places["first"]))
         await pilot.pause()
         assert app.selected_ids == [first.id, second.id], "the press kept the set it found"
 
@@ -335,7 +335,7 @@ async def test_the_picture_follows_the_hand_in_both_axes(app: SpoiderApp):
         before = view.point_of(first.id)
         assert before is not None
 
-        view.on_mouse_down(a_press(view, 0, 0))
+        await view.on_mouse_down(a_press(view, 0, 0))
         view.on_mouse_move(a_move(view, 6, 3))
         view.on_mouse_up(a_release(view, 6, 3))
         await pilot.pause()
@@ -460,7 +460,7 @@ async def test_a_drag_lights_the_cell_it_would_drop_on(app: SpoiderApp):
         view = app.query_one(MindMapView)
         start, landing = view.point_of(first.id), view.point_of(other.id)
 
-        view.on_mouse_down(a_press(view, *start))
+        await view.on_mouse_down(a_press(view, *start))
         await pilot.pause()
         view.on_mouse_move(a_move(view, *landing))
         await pilot.pause()
@@ -472,3 +472,189 @@ async def test_a_drag_lights_the_cell_it_would_drop_on(app: SpoiderApp):
         await pilot.pause()
         assert view._drop is None
         assert app.mm.parent(first.id).id == other.id
+
+
+def stack_ready(app: SpoiderApp, node_id: str) -> None:
+    """Cut a cell so the stack has something in it, and open the panel."""
+    app.select(node_id)
+    app.action_cut()
+    app.action_toggle_stack()
+
+
+async def test_the_wheel_over_the_stack_moves_the_stack(app: SpoiderApp):
+    async with app.run_test(size=(100, 30)) as pilot:
+        branch, _first, _second, _other = a_branch(app)
+        stack_ready(app, branch.id)
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+        assert view.in_stack(99), "the last column belongs to the stack"
+
+        view.on_mouse_scroll_down(
+            events.MouseScrollDown(
+                widget=view, x=95, y=5, delta_x=0, delta_y=1,
+                button=0, shift=False, meta=False, ctrl=False,
+            )
+        )
+        await pilot.pause()
+
+        assert view._panel_pan_y == -view.WHEEL_STEP, "the stack moved, not the map"
+        assert view._pan_y == 0
+
+
+async def test_a_drag_from_the_stack_ground_moves_the_stack(app: SpoiderApp):
+    async with app.run_test(size=(100, 30)) as pilot:
+        branch, _first, _second, _other = a_branch(app)
+        stack_ready(app, branch.id)
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+        app.select(app._stack_entries()[0].id)
+        await pilot.pause()
+        ground = (95, 25)
+
+        await view.on_mouse_down(a_press(view, *ground))
+        view.on_mouse_move(a_move(view, ground[0], ground[1] + 4))
+        view.on_mouse_up(a_release(view, ground[0], ground[1] + 4))
+        await pilot.pause()
+
+        assert view._panel_pan_y == 4, "the stack followed the hand"
+        assert view._pan_y == 0, "and the map did not"
+
+
+async def test_a_right_press_folds_the_cell_under_it(app: SpoiderApp):
+    async with app.run_test(size=(100, 30)) as pilot:
+        branch, _first, _second, _other = a_branch(app)
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+        point = view.point_of(branch.id)
+        assert point is not None
+
+        await pilot.click(MindMapView, offset=point, button=3)
+        await pilot.pause()
+
+        assert branch.collapsed, "the children are folded away"
+        assert app.selected == branch.id
+
+
+async def test_a_middle_press_marks_the_cell_under_it(app: SpoiderApp):
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, first, _second, _other = a_branch(app)
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+        point = view.point_of(first.id)
+        assert point is not None
+
+        await pilot.click(MindMapView, offset=point, button=2)
+        await pilot.pause()
+
+        assert first.mark, "the mark the map cycles through landed on the cell"
+        assert app.mm.find(first.id).mark == first.mark
+
+
+async def test_the_bar_answers_while_a_cell_is_being_typed_into(app: SpoiderApp):
+    """The bar is the same bar in every mode, so it takes presses in every mode."""
+    async with app.run_test(size=(120, 30)) as pilot:
+        branch, _first, _second, _other = a_branch(app)
+        app.select(branch.id)
+        await pilot.pause()
+        app.action_edit()
+        await pilot.pause()
+        assert app.editing
+        from spoider.chrome import FooterBar
+
+        bar = app.query_one(FooterBar)
+        bar.refresh()
+        await pilot.pause()
+        row, first, last = a_span(bar, "ctrl+c")
+
+        await pilot.click(FooterBar, offset=((first + last) // 2, row))
+        await pilot.pause()
+
+        assert not app.editing, "the press on the cancel key left the cell"
+        assert app.mm.find(branch.id) is not None, "and the cell is still there"
+
+
+async def test_the_bar_answers_while_the_stack_has_the_keys(app: SpoiderApp):
+    async with app.run_test(size=(120, 30)) as pilot:
+        branch, _first, _second, _other = a_branch(app)
+        stack_ready(app, branch.id)
+        await pilot.pause()
+        assert app.stack_open
+        from spoider.chrome import FooterBar
+
+        bar = app.query_one(FooterBar)
+        bar.refresh()
+        await pilot.pause()
+        row, first, last = a_span(bar, "e")
+
+        await pilot.click(FooterBar, offset=((first + last) // 2, row))
+        await pilot.pause()
+
+        assert app.editing, "the press on `e edit` opened the cell in the stack"
+        assert app.selected in app.stack_cells()
+
+
+async def test_a_press_in_the_stack_picks_a_cell_and_another_press_opens_it(app: SpoiderApp):
+    """The panel is the map with another document in it, so its gestures are the map's."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        branch, first, second, _other = a_branch(app)
+        app.select(branch.id)
+        await pilot.pause()
+        app.action_cut()
+        await pilot.pause()
+        app.action_toggle_stack()
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+        assert app.stack_open
+
+        def place(node_id: str) -> tuple[int, int]:
+            panel = app.stack_layout()
+            assert panel is not None
+            left, top = view._panel_origin(panel, *view.size)
+            box = panel.box(node_id)
+            assert box is not None
+            return left + box.cx, top + box.cy
+
+        await pilot.click(MindMapView, offset=place(first.id))
+        await pilot.pause()
+        assert app.selected == first.id
+
+        await pilot.click(MindMapView, offset=place(second.id), control=True)
+        await pilot.pause()
+        assert app.picks == {first.id, second.id}, "Ctrl+press picks inside the stack too"
+
+        await pilot.click(MindMapView, offset=place(second.id))
+        await pilot.pause()
+        await pilot.click(MindMapView, offset=place(second.id))
+        await pilot.pause()
+        assert app.editing, "a second press opens the cell where it stands"
+        assert app.selected in app.stack_cells()
+
+
+async def test_a_drag_in_the_stack_moves_a_cell_inside_the_stack(app: SpoiderApp):
+    async with app.run_test(size=(100, 30)) as pilot:
+        branch, first, second, _other = a_branch(app)
+        app.select(branch.id)
+        await pilot.pause()
+        app.action_cut()
+        await pilot.pause()
+        app.action_toggle_stack()
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+
+        def place(node_id: str) -> tuple[int, int]:
+            panel = app.stack_layout()
+            assert panel is not None
+            left, top = view._panel_origin(panel, *view.size)
+            box = panel.box(node_id)
+            assert box is not None
+            return left + box.cx, top + box.cy
+
+        await view.on_mouse_down(a_press(view, *place(first.id)))
+        await pilot.pause()
+        view.on_mouse_move(a_move(view, *place(second.id)))
+        view.on_mouse_up(a_release(view, *place(second.id)))
+        await pilot.pause()
+
+        document = app._stack_doc()
+        assert document.parent(first.id) is not None
+        assert document.parent(first.id).id == second.id, "the cell moved inside the stack"

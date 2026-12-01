@@ -345,13 +345,19 @@ class MapActions:
         same run again. A drag onto itself or into its own branch says so and changes nothing.
         """
         ids = self.selected_ids
-        movable = self.mm.movable_under(ids, target_id)
+        document = self.document
+        movable = document.movable_under(ids, target_id)
         if not movable:
             self.notify("a cell cannot go inside itself", severity="warning", timeout=NOTE)
             return
         self._push_undo()  # before the move: the step is the document as it stands
-        self.mm.reparent(movable, target_id)
-        self._mark_dirty()
+        document.reparent(movable, target_id)
+        if self.stack_open:
+            # the panel's top level *is* the stack, so a move inside it goes back there
+            self._commit_stack(document)
+            self._stack_changed()
+        else:
+            self._mark_dirty()
         self.anchor = None
         self.picks = set(movable)
         self.selected = movable[0]

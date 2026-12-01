@@ -11,6 +11,7 @@ from rich.text import Text
 from textual import events
 from textual.geometry import Region
 from textual.strip import Strip
+from textual.timer import Timer
 from textual.widget import Widget
 
 from .chrome import DIVIDER
@@ -241,6 +242,14 @@ class MindMapView(Widget, can_focus=True):
         self._dragged = False
         #: The cell a drag over the map would drop on, lit while the press is still down.
         self._drop: str | None = None
+        #: Where the middle button went down on empty ground, while it is being held there: the
+        #: picture then scrolls away from that point for as long as it is held and pushed.
+        self._scroll_from: tuple[int, int] | None = None
+        self._scroll_timer: Timer | None = None
+        #: How far the stack's own picture was moved under a still caret, right and down: the
+        #: panel follows its selection, and this is the reader's hand on top of that.
+        self._panel_pan_x = 0
+        self._panel_pan_y = 0
         #: How far the picture was moved under a still caret, right and down, in cells: a drag of
         #: four cells to the right leaves the picture four cells to the right. A keyboard move puts
         #: it back to nothing, because a key says where the reader wants to be.
@@ -462,6 +471,8 @@ class MindMapView(Widget, can_focus=True):
             id(self.layout_),
             self._pan_x,
             self._pan_y,
+            self._panel_pan_x,
+            self._panel_pan_y,
             self._drop,
             self.spoider.selected,
             tuple(self.spoider.selected_ids),
@@ -623,7 +634,11 @@ class MindMapView(Widget, can_focus=True):
                 top = 2 - max(0, row + 2 - (height - 3))
             else:
                 top = self._panel_top
-        return wall + 2 - self._panel_shift(panel, width), top
+        # the reader's own hand on the column, taken off the same way the map's pan is
+        return (
+            wall + 2 - self._panel_shift(panel, width) - self._panel_pan_x,
+            top - self._panel_pan_y,
+        )
 
     def _panel_shift(self, panel: Layout, width: int) -> int:
         """How far the stack's page is moved left, so that the chosen entry is in the column.
@@ -767,28 +782,67 @@ class MindMapView(Widget, can_focus=True):
 
     def reset_pan(self) -> None:
         """Put the caret back in the middle of the window: what any keyboard move means."""
-        if self._pan_x or self._pan_y:
+        if self._pan_x or self._pan_y or self._panel_pan_x or self._panel_pan_y:
             self._pan_x = self._pan_y = 0
+            self._panel_pan_x = self._panel_pan_y = 0
             self._forget()
             self.refresh()
+
+    def pan_panel_by(self, dx: int, dy: int) -> None:
+        """Move the stack's picture under a still caret: the wheel and a drag in that column.
+
+        The panel otherwise follows its selection, which is right for keys and wrong for a hand:
+        a reader who has scrolled to somewhere else is looking at something the caret does not
+        know about yet.
+        """
+        panel = self.spoider.stack_layout()
+        if panel is None:
+            return
+        self._panel_pan_x = max(-panel.width, min(self._panel_pan_x + dx, panel.width))
+        self._panel_pan_y = max(-panel.height, min(self._panel_pan_y + dy, panel.height))
+        self._forget()
+        self.refresh()
+
+    def in_stack(self, x: int) -> bool:
+        """True when a column of this widget belongs to the stack rather than to the map."""
+        panel = self.spoider.stack_layout()
+        if panel is None:
+            return False
+        return x >= self.size.width - stack_column(panel, self.size.width)
 
     #: How many rows one notch of the wheel moves the picture.
     WHEEL_STEP = 3
 
+    #: How far from the point a held middle button went down a cell of scroll a tick takes:
+    #: the further off the pointer, the faster the picture runs, as a browser does it.
+    SCROLL_REACH = 6
+
     def on_mouse_scroll_down(self, event: events.MouseScrollDown) -> None:
-        """A notch down reads further down the map, so the picture goes up under the window."""
+        """A notch down reads further down, so the picture goes up under the window.
+
+        Over the stack's column the wheel moves the stack, not the map: the panel beside the map is
+        what the reader is looking at there, and a wheel that moved something else would be a
+        wheel that did nothing they could see.
+        """
         event.stop()
         if event.shift:
-            self.pan_by(-self.WHEEL_STEP, 0)
+            self.scroll_picture(-self.WHEEL_STEP, 0, event.x)
         else:
-            self.pan_by(0, -self.WHEEL_STEP)
+            self.scroll_picture(0, -self.WHEEL_STEP, event.x)
 
     def on_mouse_scroll_up(self, event: events.MouseScrollUp) -> None:
         event.stop()
         if event.shift:
-            self.pan_by(self.WHEEL_STEP, 0)
+            self.scroll_picture(self.WHEEL_STEP, 0, event.x)
         else:
-            self.pan_by(0, self.WHEEL_STEP)
+            self.scroll_picture(0, self.WHEEL_STEP, event.x)
+
+    def scroll_picture(self, dx: int, dy: int, x: int) -> None:
+        """Move whichever picture the pointer is over: the map, or the stack beside it."""
+        if self.in_stack(x):
+            self.pan_panel_by(dx, dy)
+        else:
+            self.pan_by(dx, dy)
 
     #: A press has to travel this far, in cells, before it is a drag rather than a shaky click.
     DRAG_THRESHOLD = 2
@@ -803,6 +857,7 @@ class MindMapView(Widget, can_focus=True):
         if self._press is None or event.button != 1:
             return
         x0, y0, pressed = self._press
+        press_x = x0
         if not self._dragged:
             if abs(event.x - x0) + abs(event.y - y0) < self.DRAG_THRESHOLD:
                 return
@@ -810,15 +865,49 @@ class MindMapView(Widget, can_focus=True):
         event.stop()
         if pressed is None:
             last_x, last_y = self._moved_to
-            self.pan_by(int(event.x - last_x), int(event.y - last_y))
+            self.scroll_picture(
+                int(event.x - last_x), int(event.y - last_y), press_x
+            )
         else:
-            over = self.cell_at(int(event.x), int(event.y))
+            over = self.cell_anywhere(int(event.x), int(event.y))
             self._drop = over if over is not None and over != pressed else None
             self.refresh()
         self._moved_to = (int(event.x), int(event.y))
 
+    def _start_scrolling(self) -> None:
+        """Hold the picture still and let the pointer pull it: one step per tick, for as long as
+        the middle button is down."""
+        if self._scroll_timer is None:
+            self._scroll_timer = self.set_interval(1 / 30, self._scroll_step, pause=False)
+
+    def _stop_scrolling(self) -> None:
+        if self._scroll_timer is not None:
+            self._scroll_timer.pause()
+            self._scroll_timer = None
+        self._scroll_from = None
+
+    def _scroll_step(self) -> None:
+        """One tick of the held middle button: away from where it went down, faster further off.
+
+        The map answers with its speed in cells a tick, which is the distance from the press point
+        in cells divided by `SCROLL_REACH`: a press a cell away creeps, a press across the window
+        runs.
+        """
+        if self._scroll_from is None:
+            self._stop_scrolling()
+            return
+        x, y = self._scroll_from
+        pointer = self.app.mouse_position
+        away_x = int((pointer.x - x) / self.SCROLL_REACH)
+        away_y = int((pointer.y - y) / self.SCROLL_REACH)
+        if away_x or away_y:
+            self.scroll_picture(-away_x, -away_y, x)
+
     def on_mouse_up(self, event: events.MouseUp) -> None:
         """The end of a drag: the selection goes under the cell it was let go on."""
+        if event.button == 2:
+            self._stop_scrolling()
+            return
         press, self._press = self._press, None
         dragged, self._dragged = self._dragged, False
         self._drop = None
@@ -827,9 +916,31 @@ class MindMapView(Widget, can_focus=True):
         event.stop()
         if not dragged or press[2] is None:
             return
-        landed = self.cell_at(int(event.x), int(event.y))
+        landed = self.cell_anywhere(int(event.x), int(event.y))
         if landed is not None and landed != press[2]:
             self.spoider.move_under(landed)
+
+    def cell_anywhere(self, x: int, y: int) -> str | None:
+        """The cell drawn at a point, in whichever picture the point is over.
+
+        The map and the stack are two documents in two pictures on one screen, and a reader does
+        not care which is which: a press lands on a cell, and what that cell is behind is the
+        app's business.
+        """
+        if self.in_stack(x):
+            return self.stack_cell_at(x, y)
+        return self.cell_at(x, y)
+
+    def stack_cell_at(self, x: int, y: int) -> str | None:
+        """The stack cell drawn at a point in this widget, or None."""
+        panel = self.spoider.stack_layout()
+        if panel is None:
+            return None
+        left, top = self._panel_origin(panel, *self.size)
+        found = panel.hit(x - left, y - top)
+        if found is None or found not in self.spoider.stack_cells():
+            return None
+        return found
 
     def stack_entry_at(self, x: int, y: int) -> str | None:
         """The stack entry drawn at a point in this widget, or None.
@@ -858,7 +969,7 @@ class MindMapView(Widget, can_focus=True):
             return None
         return box.cx - self._offset_x, box.cy - self._offset_y
 
-    def on_mouse_down(self, event: events.MouseDown) -> None:
+    async def on_mouse_down(self, event: events.MouseDown) -> None:
         """A left press lands on a cell: go there, pick it, or open it for typing.
 
         Only while the map or a cell has the keys: a press that reached a drawer would act on
@@ -868,19 +979,36 @@ class MindMapView(Widget, can_focus=True):
         The press is also remembered, because a press that travels is a drag: one that starts on
         a cell carries the selection, and one that starts on empty ground moves the picture.
         """
-        if event.button != 1 or self.spoider.mode not in ("keys", "edit"):
+        if self.spoider.mode not in ("keys", "edit"):
             return
         if self.spoider.editing:
             return
-        if self.spoider.stack_open:
+        if event.button == 3:
+            # right: fold or unfold the cell, which is the one thing a cell can do to its children
+            cell = self.cell_anywhere(int(event.x), int(event.y))
+            if cell is not None:
+                event.stop()
+                self.spoider.select(cell, keep_pan=True)
+                await self.spoider.run_action("fold")
+            return
+        if event.button == 2:
+            # middle: a mark on a cell, and a place to hold the picture still on empty ground
+            cell = self.cell_anywhere(int(event.x), int(event.y))
+            event.stop()
+            if cell is not None:
+                self.spoider.select(cell, keep_pan=True)
+                await self.spoider.run_action("mark")
+            else:
+                self._scroll_from = (int(event.x), int(event.y))
+                self._start_scrolling()
+            return
+        if event.button != 1:
+            return
+        if self.spoider.stack_open and not self.in_stack(int(event.x)):
             # while the stack is open the reader is in the stack, and a press in the map beside it
             # is a press on something they are not working on
-            entry = self.stack_entry_at(event.x, event.y)
-            if entry is not None:
-                event.stop()
-                self.spoider.select(entry)
             return
-        node_id = self.cell_at(event.x, event.y)
+        node_id = self.cell_anywhere(int(event.x), int(event.y))
         event.stop()
         self._press = (event.x, event.y, node_id)
         self._moved_to = (event.x, event.y)

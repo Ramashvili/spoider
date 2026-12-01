@@ -168,13 +168,18 @@ def unbound(label: str) -> Text:
     return Text(f" {label} ", style="dim")
 
 
-def entry(key: str, label: str, *, literal: bool = False) -> Text:
+def entry(key: str, label: str, *, literal: bool = False, press: str = "") -> Text:
     """`literal` prints the string as given — for caps like "esc/^C" that are not
-    single keys and cannot be derived from a binding."""
+    single keys and cannot be derived from a binding.
+
+    `press` is the key such a cap stands for when a pointer lands on it: a cap that names two
+    keys says which one a press should send, and one that names a shape rather than a key takes
+    no press at all.
+    """
     chunk = Hint()
     # the cap is what a person reads; the key is what a press hands over, in the spelling a
     # terminal uses: `?` is `question_mark`, `,` is `comma`
-    chunk.key = "" if literal else WANTED.get(key, key)
+    chunk.key = WANTED.get(press or key, press or key) if not literal else WANTED.get(press, press)
     chunk.append(f" {key if literal else key_cap(key)} ", style=CAP_STYLE)
     chunk.append(f"{label} ")
     return chunk
@@ -437,14 +442,22 @@ def edit_chunks(chords: dict[str, list[str]] | None = None) -> list[Text]:
     chords = chords or {}
     chunks: list[Text] = []
     for actions, label in EDIT_HINTS:
-        caps = [key_cap(chord) for action in actions for chord in chords.get(action) or []]
-        if caps:
-            chunks.append(entry("/".join(caps), label, literal=True))
+        listed = [chord for action in actions for chord in chords.get(action) or []]
+        if listed:
+            # the cap names every way out; a press takes the first, as the bar's own entries do
+            chunks.append(entry("/".join(key_cap(chord) for chord in listed), label, literal=True, press=listed[0]))
     return chunks
 
 
+#: The search bar's caps and the key a press on each of them sends.
+SEARCH_PRESS = {"⏎": "enter", "esc/^C": "escape", "↑↓": "up"}
+
+
 def search_chunks() -> list[Text]:
-    return [entry(key, label, literal=True) for key, label in SEARCH_HINTS]
+    return [
+        entry(key, label, literal=True, press=SEARCH_PRESS.get(key, ""))
+        for key, label in SEARCH_HINTS
+    ]
 
 
 def prompt_chunks(verb: str, undo: str = "", redo: str = "") -> list[Text]:
@@ -454,11 +467,11 @@ def prompt_chunks(verb: str, undo: str = "", redo: str = "") -> list[Text]:
     that arrives empty is unbound, and an action with no key gets no cap rather than a guess.
     """
     keys = [
-        entry("⏎", verb, literal=True),
-        entry("esc/^C", "cancel", literal=True),
+        entry("⏎", verb, literal=True, press="enter"),
+        entry("esc/^C", "cancel", literal=True, press="escape"),
     ]
     keys += [entry(chord, name) for chord, name in ((undo, "undo"), (redo, "redo")) if chord]
-    keys.append(entry("Sh-←→", "select", literal=True))
+    keys.append(entry("Sh-←→", "select", literal=True, press="shift+left"))
     return keys
 
 
@@ -481,12 +494,12 @@ def ask_chunks(affirm: str = "save", deny: str = "discard", cancel: str | None =
     `cancel` is None when escaping does what saying no does: one answer keeps one entry, and
     both keys are named on it, rather than the same word promised twice.
     """
-    keys = [entry("y", affirm, literal=True)]
+    keys = [entry("y", affirm, literal=True, press="y")]
     if cancel is None:
-        keys.append(entry("esc/n", deny, literal=True))
+        keys.append(entry("esc/n", deny, literal=True, press="n"))
     else:
-        keys.append(entry("n", deny, literal=True))
-        keys.append(entry("esc", cancel, literal=True))
+        keys.append(entry("n", deny, literal=True, press="n"))
+        keys.append(entry("esc", cancel, literal=True, press="escape"))
     return keys
 
 
@@ -497,13 +510,13 @@ def find_chunks(next_chord: str = "", previous_chord: str = "") -> list[Text]:
         for chord, name in ((next_chord, "next"), (previous_chord, "prev"))
         if chord
     ]
-    keys.append(entry("esc", "done", literal=True))
+    keys.append(entry("esc", "done", literal=True, press="escape"))
     return keys
 
 
 def error_chunks() -> list[Text]:
     """The bar while an error is up: one way out, and nothing else to press."""
-    return [entry("⏎/esc", "close", literal=True)]
+    return [entry("⏎/esc", "close", literal=True, press="enter")]
 
 
 def help_chunks(scrollable: bool = False, wide: bool = False) -> list[Text]:
@@ -513,13 +526,13 @@ def help_chunks(scrollable: bool = False, wide: bool = False) -> list[Text]:
     only when the page runs past the screen, and the side keys only when it runs past
     the window.
     """
-    chunks = [entry("esc", "close", literal=True)]
+    chunks = [entry("esc", "close", literal=True, press="escape")]
     # the key a reader cannot guess comes before the one they already know: a page that scrolls
     # sideways says so first, and only then does the bar spend its width on page keys
     if wide:
-        chunks.append(entry("←/→", "across", literal=True))
+        chunks.append(entry("←/→", "across", literal=True, press="right"))
     if scrollable:
-        chunks.append(entry("pgup/pgdn", "scroll", literal=True))
+        chunks.append(entry("pgup/pgdn", "scroll", literal=True, press="pagedown"))
     return chunks
 
 

@@ -887,7 +887,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
 
     @property
     def node(self) -> Node | None:
-        return self.mm.find(self.selected)
+        """The cell the cursor is on: from the map, or from the stack while that has the keys."""
+        return self._live_node(self.selected)
 
     @property
     def stack_open(self) -> bool:
@@ -1222,8 +1223,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
                     node.id for node in self.document.nodes() if node.id in chosen
                 )
         else:
-            if node_id == self.mm.root.id:
-                return
+            if node_id == self.document.root.id:
+                return  # the root of either picture: the map's, or the stack's invisible one
             chosen.add(node_id)
             self.selected = node_id
         self.anchor = None
