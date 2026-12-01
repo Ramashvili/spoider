@@ -289,6 +289,10 @@ The whole map is drawn, from its first cell to its last, never the part of it th
 be on screen, in the colour mode the map itself was saved with. The cut stack sits beside it
 unless `--no-stack` asks otherwise, and a caption underneath counts what the file holds.
 
+The picture is drawn in `dejavu-sans-mono`, a font that travels with spoider, so the same map
+makes the same picture on every machine. `--font` picks a font of your choice instead, by slug
+or by name.
+
 The documents are the other three:
 
 ```bash
@@ -317,7 +321,7 @@ says what it says on the screen.
 | `--export` | `svg`, `markdown`, `text` or `mermaid` |
 | `-o`, `--output` | the file to write; required with `--export` |
 | `--palette` | `paper` (the default), `coloured-paper`, `coloured-ink` or `ink`; `svg` only |
-| `--font` | a monospace family, by slug or by name; `svg` only |
+| `--font` | a font of your choice, by slug or by name; `dejavu-sans-mono` when you name none; `svg` only |
 | `--no-stack` | leave the cut stack out of `svg`, `markdown` and `text` |
 | `-f`, `--force` | write over a file that is already there |
 
