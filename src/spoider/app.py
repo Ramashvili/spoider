@@ -2521,12 +2521,17 @@ def main(argv: list[str] | None = None) -> None:
     if args.export:
         from .formats import ExportError
 
-        if args.export in TEXT_FORMATS and (
-            args.palette is not None or args.font is not None
-        ):
-            # a document has no colours and no face; naming them would only mislead
+        # a document has no colours and no face; naming them would only mislead, so the flag is
+        # named back rather than dropped: the reader typed something the format cannot hold
+        refused = [
+            flag
+            for flag, given in (("--palette", args.palette), ("--font", args.font))
+            if given is not None
+        ]
+        if args.export in TEXT_FORMATS and refused:
+            flags = " and ".join(refused)
             parser.error(
-                f"{args.export} writes the map as a document: no --palette and no --font"
+                f"{flags} flag{'s' if len(refused) > 1 else ''} not allowed for {args.export}"
             )
         if path is None:
             parser.error("--export needs a map to read")

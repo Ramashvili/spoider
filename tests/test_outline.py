@@ -333,7 +333,7 @@ def test_a_document_refuses_a_palette_and_a_face(tmp_path: Path, capsys):
         with pytest.raises(SystemExit) as done:
             main([str(source), "--export", "markdown", "-o", str(tmp_path / "x.md"), flag, value])
         assert done.value.code == 2
-        assert "no --palette and no --font" in capsys.readouterr().err
+        assert f"{flag} flag not allowed for markdown" in capsys.readouterr().err
 
 
 def test_a_document_export_refuses_a_directory_and_does_not_offer_force(tmp_path: Path):
