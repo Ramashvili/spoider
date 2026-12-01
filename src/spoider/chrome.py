@@ -22,7 +22,7 @@ from .keys import BINDINGS
 #: nano's shorthand: ctrl is ^, meta (alt) is M-, and shift gets the S- that
 #: nano never needed, in the same shape. Letters and dashes, not glyphs nobody
 #: can name.
-BINDING_LEGEND = {"ctrl+": "^", "alt+": "M-", "shift+": "S-"}
+BINDING_LEGEND = {"ctrl+": "^", "alt+": "M-", "shift+": "Sh-"}
 
 #: The caret is not a character: it inverts the cell it is on, here and in the
 #: inline editor alike, so it never widens what it is sitting in.
@@ -271,7 +271,9 @@ def _column_widths(top: Sequence[Text], bottom: Sequence[Text]) -> list[tuple[in
     return widths
 
 
-def footer_layout(width: int, hints: Sequence[Text]) -> list[list[tuple[Text, int]]]:
+def footer_layout(
+    width: int, hints: Sequence[Text], pinned: Text | None = None
+) -> list[list[tuple[Text, int]]]:
     """The hints as one row, or as two rows of columns when one will not hold them.
 
     Packed from the left, never spread: the space a row does not need stays at its end. Two rows
@@ -279,8 +281,8 @@ def footer_layout(width: int, hints: Sequence[Text]) -> list[list[tuple[Text, in
     and a column is as wide as its widest cap and its widest name, so the names line up under one
     another. The visible hints are always the first ones.
     """
-    pinned = pinned_bar()
-    cluster_width = pinned.cell_len + len(DIVIDER) + 1
+    pinned = pinned if pinned is not None else pinned_bar()
+    cluster_width = pinned.cell_len + len(DIVIDER) + 1 if pinned.cell_len else 0
     avail = max(1, width - cluster_width - 1)
     if sum(chunk.cell_len for chunk in hints) <= avail:
         return [[(chunk, chunk.cell_len) for chunk in hints]]
@@ -330,8 +332,9 @@ def compose_footer(width: int, hints: Sequence[Text], pinned: Text | None = None
     cluster keeps the bottom right corner of the second.
     """
     pinned = pinned if pinned is not None else pinned_bar()
-    cluster_width = pinned.cell_len + len(DIVIDER) + 1
-    rows = footer_layout(width, hints)
+    # a bar with nothing pinned spends the whole width on what the mode has to say
+    cluster_width = pinned.cell_len + len(DIVIDER) + 1 if pinned.cell_len else 0
+    rows = footer_layout(width, hints, pinned)
     line = Text()
     for index, row in enumerate(rows):
         if index:
@@ -345,6 +348,9 @@ def compose_footer(width: int, hints: Sequence[Text], pinned: Text | None = None
                 line.append(" " * pad)
                 used += pad
         if index == len(rows) - 1:
+            if not cluster_width:
+                line.append(" " * max(0, width - used))
+                continue
             line.append(" " * max(1, width - cluster_width - used))
             line.append(f"{DIVIDER} ", style="dim")
             line.append_text(pinned)
@@ -411,7 +417,7 @@ def prompt_chunks(verb: str, undo: str = "", redo: str = "") -> list[Text]:
         entry("esc/^C", "cancel", literal=True),
     ]
     keys += [entry(chord, name) for chord, name in ((undo, "undo"), (redo, "redo")) if chord]
-    keys.append(entry("shift+←→", "select", literal=True))
+    keys.append(entry("Sh-←→", "select", literal=True))
     return keys
 
 
@@ -459,13 +465,18 @@ def error_chunks() -> list[Text]:
     return [entry("⏎/esc", "close", literal=True)]
 
 
-def help_chunks(scrollable: bool = False) -> list[Text]:
+def help_chunks(scrollable: bool = False, wide: bool = False) -> list[Text]:
     """The bar while help is open: how to close it, and how to read the rest.
 
     Any key closes it, so the closing word is always there; the scroll keys are named
-    only when the page runs past the screen.
+    only when the page runs past the screen, and the side keys only when it runs past
+    the window.
     """
     chunks = [entry("esc", "close", literal=True)]
+    # the key a reader cannot guess comes before the one they already know: a page that scrolls
+    # sideways says so first, and only then does the bar spend its width on page keys
+    if wide:
+        chunks.append(entry("←/→", "across", literal=True))
     if scrollable:
         chunks.append(entry("pgup/pgdn", "scroll", literal=True))
     return chunks
@@ -494,6 +505,9 @@ class FooterBar(Widget):
         self.mode = "keys"
         #: hints for the drawer modes, which know their own keys
         self.custom: list[Text] = []
+        #: whether the pinned cluster of keys belongs beside them: a drawer that answers every
+        #: key has nothing to pin, and its own keys need the width more
+        self.pinned = True
         #: the rows the bar asked for, kept where placement can read it before layout runs
         self.rows_needed = 1
 
@@ -516,7 +530,8 @@ class FooterBar(Widget):
             hints = hint_chunks(BINDINGS, skip, spoider.keymap)
         # the pinned cluster is two keys the user may have rebound: it reads the
         # same keymap the hints do, in every mode
-        return compose_footer(width, hints, pinned_bar(spoider.keymap))
+        pins = pinned_bar(spoider.keymap) if self.pinned else Text("")
+        return compose_footer(width, hints, pins)
 
     def needed_rows(self) -> int:
         """How many rows the bar takes: the map's own keys decide, in every mode.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -111,7 +112,7 @@ def test_every_glyph_is_pinned_to_its_own_cell(manual):
         "every glyph is drawn from the left edge of its cell, never centred in it"
     )
     xs = sorted({float(x) for x in re.findall(r'<text x="([0-9.]+)"', text)})
-    steps = [round(b - a, 6) for a, b in zip(xs, xs[1:])]
+    steps = [round(b - a, 6) for a, b in itertools.pairwise(xs)]
     cell = min(steps)
     off = [(x - xs[0]) / cell for x in xs]
     assert all(abs(v - round(v)) < 1e-6 for v in off), "every column is a whole number of cells"
@@ -201,7 +202,7 @@ def test_a_wide_glyph_takes_two_columns_and_the_next_starts_after_them():
     document.root.text = "⭐x"
     text = svg(sheet_of(document))
     every = sorted({float(x) for x in re.findall(r'<text x="([0-9.]+)"', text)})
-    cell = min(round(b - a, 6) for a, b in zip(every, every[1:]))
+    cell = min(round(b - a, 6) for a, b in itertools.pairwise(every))
     glyphs = {
         ch: float(x) for x, ch in re.findall(r'<text x="([0-9.]+)"[^>]*>([^<]*)</text>', text)
     }
@@ -298,7 +299,7 @@ def test_a_short_last_line_is_not_spread_across_the_box(manual):
     last = [(x, ch) for x, ch in lines[-1] if ch.isalpha()]  # the borders are the box's, not the word
     assert "".join(ch for _x, ch in last) == "eleven"
     cell = round(last[1][0] - last[0][0], 4)
-    assert all(round(b[0] - a[0], 4) == cell for a, b in zip(last, last[1:])), (
+    assert all(round(b[0] - a[0], 4) == cell for a, b in itertools.pairwise(last)), (
         "and its letters sit one cell apart, not spread over the box"
     )
 

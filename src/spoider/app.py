@@ -1953,6 +1953,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         footer = self.query_one("#footer", FooterBar)
         footer.fit()
         mode = self._mode
+        # help answers every key and pins nothing: its own hints get the whole bar
+        footer.pinned = mode != "help"
         if mode in ("keys", "edit") and self._find_mode and not self.editing:
             footer.mode = "custom"
             footer.custom = find_chunks(
@@ -1982,7 +1984,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             footer.custom = error_chunks()
         else:  # help
             footer.mode = "custom"
-            footer.custom = help_chunks(self.query_one(PanelBar).scrollable)
+            panel = self.query_one(PanelBar)
+            footer.custom = help_chunks(panel.scrollable, panel.wide)
         # hidden by preference while the map, the stack panel or a cell has the keys;
         # it comes back for a drawer, because a drawer's keys are named in the bar
         hiding = self.config.hide_footer and self._mode in ("keys", "edit")
@@ -2090,12 +2093,17 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         # competes with what is being read, and nothing about it can be acted on while
         # any key closes the page
         self.view.display = False
-        self.query_one(PanelBar).show(help_text(self), self._help_key)
+        self.query_one(PanelBar).show_built(lambda width: help_text(self, width), self._help_key)
         self._sync_footer()
 
     def _help_key(self, key: str) -> None:
-        """Scroll the help a screen at a time; any other key closes it."""
+        """Scroll the help, a screen or a step at a time; any other key closes it.
+
+        The side keys scroll across only when the page is wider than the window: a key that does
+        nothing in the common case is a key the reader has to remember is not the way out.
+        """
         panel = self.query_one(PanelBar)
+        step = 8
         if key in ("pagedown", "ctrl+f"):
             panel.scroll_by(panel.rows)
         elif key == "pageup":
@@ -2104,6 +2112,10 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             panel.scroll_by(1)
         elif key in ("up", "k"):
             panel.scroll_by(-1)
+        elif key in ("right", "l") and panel.wide:
+            panel.scroll_across(step)
+        elif key in ("left", "h") and panel.wide:
+            panel.scroll_across(-step)
         elif key == "end":
             panel.jump_to("bottom")
         elif key == "home":

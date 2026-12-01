@@ -6,13 +6,15 @@ screen never draws its own footer and there is only ever the one bar.
 
 from __future__ import annotations
 
+import textwrap
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from rich.cells import cell_len
 from rich.text import Text
 
-from .chrome import key_cap
+from .chrome import CAP_STYLE, key_cap
 from .keys import chords_by_id
 
 if TYPE_CHECKING:
@@ -41,6 +43,7 @@ HELP: tuple[HelpSection, ...] = (
         (
             (("help",), "this help"),
             (("settings",), "the editor's settings, opened in your editor"),
+            (("toggle_properties",), "the file's properties and where the cursor stands"),
         ),
     ),
     (
@@ -103,7 +106,6 @@ HELP: tuple[HelpSection, ...] = (
             (("spacing_less",), "less air, down to cells sharing a border row"),
             (("move_up",), "move the cell up among its siblings"),
             (("move_down",), "move it down"),
-            (("toggle_properties",), "the file's properties and where the cursor stands"),
         ),
     ),
     (
@@ -124,26 +126,35 @@ HELP: tuple[HelpSection, ...] = (
         "Input mode: applies to all places where user edits text",
         (
             (("finish_cell",), "done: keep the text and leave; a cell left empty goes away"),
-            (("discard_cell",), "cancel: leave the cell without the change"),
+            (("discard_cell",), "cancel: discard the current cell edit and leave the cell"),
             (("insert_line_break",), "start a new line"),
             (("insert_tab",), "type a tab"),
             (("toggle_overwrite",), "overwrite: typing replaces the character under the caret"),
             (("delete_char_back", "delete_char_forward"), "erase a character back, or forward"),
             (("delete_word_back", "delete_word_forward"), "erase a word back, or forward"),
             (("caret_left", "caret_right", "caret_up", "caret_down"), "move the caret"),
-            (("caret_home", "caret_end", "caret_page_up", "caret_page_down",
-              "caret_document_home", "caret_document_end"), "jump: line ends, a page, or the text"),
+            (("caret_home", "caret_end"), "to the start or the end of the line"),
+            (("caret_page_up", "caret_page_down"), "a page up or down"),
+            (("caret_document_home", "caret_document_end"), "to the start or the end of the text"),
             (("caret_word_left", "caret_word_right"), "move by a word"),
-            (("select_left", "select_right", "select_up", "select_down", "select_home",
-              "select_end", "select_page_up", "select_page_down", "select_word_left",
-              "select_word_right"), "select text: by character, word or page"),
+            (("select_left", "select_right", "select_up", "select_down"), "select by character"),
+            (("select_word_left", "select_word_right"), "select by word"),
+            (("select_home", "select_end"), "select to the ends of the line"),
+            (("select_page_up", "select_page_down"), "select a page"),
         ),
     ),
 )
 
 
-def _pad(text: str, width: int) -> str:
-    return text + " " * max(1, width - cell_len(text))
+#: The narrowest the description column may be. Below it the page is wider than the window and
+#: scrolls sideways, rather than squeezing the words into a river one letter wide.
+NARROWEST_DESCRIPTION = 25
+
+#: The most of the window the key column may take, and the least. A row whose keys need more than
+#: the column may have puts them on a line of their own: the keys are never dropped, and the words
+#: never become a column of single letters because one action answers to nine chords.
+KEY_COLUMN_SHARE = 40
+KEY_COLUMN_FLOOR = 16
 
 
 def describe_action(action: str, fallback: str = "") -> str:
@@ -161,12 +172,12 @@ def describe_action(action: str, fallback: str = "") -> str:
 ARROW_CHARS = "←↑↓→"
 
 
-def keys_for(app: SpoiderApp, actions: tuple[str, ...]) -> str:
-    """Every chord these actions answer to, in the order the binding lists them.
+def caps_for(app: SpoiderApp, actions: tuple[str, ...]) -> list[str]:
+    """Every chord these actions answer to, as the bar draws them, in the binding's order.
 
-    All of them, because a second chord is as real as the first: `save` reads `^S  F2`,
-    and `go_left` reads `←  ^B  h` with the arrow still leading. A binding whose chords
-    were all refused says `none` rather than showing a key it no longer has.
+    All of them, because a second chord is as real as the first: `save` reads `^S (F2)`, and
+    `go_left` reads `←  ^B  h` with the arrow still leading. A binding whose chords were all
+    refused says `none` rather than showing a key it no longer has.
     """
     # both tables: an input id is as real a line in the help as a command one, and the ids are
     # unique across the modes, so one lookup answers for either
@@ -184,11 +195,32 @@ def keys_for(app: SpoiderApp, actions: tuple[str, ...]) -> str:
             cap = key_cap(chord)
             if cap not in caps:
                 caps.append(cap)
-    return "  ".join(_group_arrows(caps))
+    return _group_arrows(caps)
+
+
+def key_cell(caps: list[str]) -> Text:
+    """One row's keys: the first bare, every other in brackets, and the brackets left plain.
+
+    A second key is worth knowing but is not the one the row is about, so it is offered rather
+    than announced, and only the cap itself carries the colour the bar gives keys.
+    """
+    cell = Text()
+    for at, cap in enumerate(caps):
+        if at:
+            cell.append(" (")
+        cell.append(cap, style=CAP_STYLE)
+        if at:
+            cell.append(")")
+    return cell
+
+
+def keys_for(app: SpoiderApp, actions: tuple[str, ...]) -> str:
+    """The row's keys as one string, for a caller that wants no colour with them."""
+    return "  ".join(caps_for(app, actions))
 
 
 def _group_arrows(caps: list[str]) -> list[str]:
-    """Arrow caps that share a prefix read better as one: M-↑↓, S-←↑↓→.
+    """Arrow caps that share a prefix read better as one: M-↑↓, Sh-←↑↓→.
 
     Only when every cap is an arrow, so a row like `^P  ↑  k` keeps its shape.
     """
@@ -201,14 +233,85 @@ def _group_arrows(caps: list[str]) -> list[str]:
     return [prefix + "".join(arrows)]
 
 
-def help_text(app: SpoiderApp) -> Text:
-    text = Text()
-    text.append("spoider — keys and options\n")
-    for heading, rows in HELP:
-        if heading:  # an unnamed section leads the screen: help and settings, first
-            text.append(f"\n{heading}\n", style="reverse")
-        for actions, explanation in rows:
-            keys = actions.keys if isinstance(actions, Literal) else keys_for(app, actions)
-            text.append(f"  {_pad(keys, 16)}")
-            text.append(f"{explanation}\n")
-    return text
+#: The page's opening words: what the marks in the table mean, and what a terminal may do to them.
+LEGEND = (
+    "^ stands for Ctrl, M- for meta (Alt, or Cmd where the keyboard has one), Sh- for shift. "
+    "A chord in brackets is another way to press the same thing. A terminal that cannot tell some "
+    "chords apart sends the nearest thing it has, so a shifted letter or a three-key chord may "
+    "arrive as something else."
+)
+
+
+def key_column_width(wanted: Iterable[int], width: int) -> int:
+    """How wide the key column is: the widest row that fits in its share of the window.
+
+    Sizing the column to the single longest list would spend most of the width on the one row that
+    needs it and wrap every other row for no reason, so that row puts its keys on a line of their
+    own and the column is as wide as the rows that will actually use it.
+    """
+    cap = max(KEY_COLUMN_FLOOR, width * KEY_COLUMN_SHARE // 100)
+    widths = list(wanted)
+    fitting = [width_ for width_ in widths if width_ <= cap]
+    return max(fitting) if fitting else min(widths, default=KEY_COLUMN_FLOOR)
+
+
+def wrapped(text: str, width: int) -> list[str]:
+    """`text` split into lines of at most `width`, never ending on a single word.
+
+    A line carrying one word reads as a mistake and costs a row on a page that scrolls; when the
+    last line would hold one word, a word is taken from the line before it, which is the only
+    rebalancing worth doing to a block this short.
+    """
+    parts = textwrap.wrap(text, width, break_long_words=False, break_on_hyphens=False) or [""]
+    if len(parts) > 1 and len(parts[-1].split()) == 1 and len(parts[-2].split()) > 1:
+        head, _, last = parts[-2].rpartition(" ")
+        parts[-2] = head
+        parts[-1] = f"{last} {parts[-1]}"
+    return parts
+
+
+def help_text(app: SpoiderApp, width: int = 100) -> Text:
+    """The help page: one item per line, its keys on the left and its words wrapped beside them.
+
+    The key column is as wide as the longest row needs, never a guess: a key that is not shown is a
+    key the reader does not have. The words wrap into a block to the right of it, and when the
+    window is too narrow to hold the narrowest block, the page keeps its width and scrolls sideways
+    rather than folding every explanation into a column of single words.
+    """
+    rows = [
+        ([actions.keys] if isinstance(actions, Literal) else caps_for(app, actions), explanation)
+        for _heading, section in HELP
+        for actions, explanation in section
+    ]
+    keycol = key_column_width((cell_len(key_cell(caps).plain) for caps, _ in rows), width)
+    words = max(NARROWEST_DESCRIPTION, width - keycol - 4)
+
+    page = Text()
+    page.append("spoider — keys and options\n")
+    for paragraph in wrapped(LEGEND, max(NARROWEST_DESCRIPTION, width - 2)):
+        page.append(paragraph + "\n")
+    for heading, section in HELP:
+        if heading:  # an unnamed section leads the screen: help, settings and info, first
+            page.append(f"\n{heading}\n", style="reverse")
+        for actions, explanation in section:
+            caps = [actions.keys] if isinstance(actions, Literal) else caps_for(app, actions)
+            keys = key_cell(caps)
+            parts = wrapped(explanation, words)
+            if cell_len(keys.plain) > keycol:
+                # more keys than the column may hold: they take a line of their own, and the words
+                # begin under them rather than beyond the right edge of the window
+                page.append("  ")
+                page.append_text(keys)
+                page.append("\n")
+                for part in parts:
+                    page.append(" " * (keycol + 4) + part + "\n")
+                continue
+            for at, part in enumerate(parts):
+                if at:
+                    page.append("\n" + " " * (keycol + 4) + part)
+                else:
+                    page.append("  ")
+                    page.append_text(keys)
+                    page.append(" " * (keycol - cell_len(keys.plain) + 2) + part)
+            page.append("\n")
+    return page

@@ -227,7 +227,7 @@ to help.
   `mark`, `marks`, `spacing`, `layout`, `colours` and `cut_stack`. `spoider.conf` holds
   autosave, `marks_default` and chord overrides. Anything that changes how a map looks belongs to the
   document, so a file looks the same wherever it is opened.
-- **Chords are spelled nano's way** everywhere — `^` ctrl, `M-` alt, `S-` shift — never
+- **Chords are spelled nano's way** everywhere — `^` ctrl, `M-` alt, `Sh-` shift — never
   `⌥`/`⇧` glyphs. Ctrl chords first; a bare key only where it collides with nothing
   and the action is used constantly. One chord per job.
 - **The bar describes what has the keys, and comes back for it.** It can be hidden from
@@ -237,6 +237,12 @@ to help.
   Panels keep one blank line above the bar. The one thing that floats is the `,`
   info overlay in the top-left corner, drawn over cells: it is read-only and costs no
   space, where a drawer or a column would take the space it exists to describe.
+- **The help is a table that never loses a key.** One item per line, its keys in a column
+  as wide as the widest row that fits a share of the window; a longer list of keys takes a
+  line of its own and the words follow under it. The words wrap beside the keys and are
+  never narrower than 25 cells: below that the page keeps its width and scrolls sideways,
+  and the bar names the side keys before the page keys, because PgDn is guessed and a page
+  that moves sideways is not. Help pins nothing in the bar — every key closes it.
 - **A notification's colour is its meaning.** Green when something worked, yellow for a
   neutral note (a cut, a paste, an empty stack), red when something did not: a refusal, a
   paste cut short, a file that would not write.

@@ -1074,7 +1074,7 @@ def test_help_text_covers_keys(tmp_path: Path):
     app = SpoiderApp(tmp_path / "map.json", demo=False)
     body = help_text(app).plain
     # chords come from the keymap, so they read as they are actually bound
-    for expected in ("Making cells", "Navigation", "Arrangement", "File", "⇥", "⏎", "^D", "^X", "M-↑", "M-↓", "S-←↑↓→", "?", "."):
+    for expected in ("Making cells", "Navigation", "Arrangement", "File", "⇥", "⏎", "^D", "^X", "M-↑", "M-↓", "Sh-←↑↓→", "?", "."):
         assert expected in body, expected
     # no lectures: the panel is the keys, nothing else
     for absent in ("Mouse", "Saving", "Colours", "Also", "esc closes"):
@@ -1854,24 +1854,29 @@ def test_an_unbound_action_keeps_its_place_in_the_bar():
 
 async def test_help_lists_every_chord_an_action_answers_to(tmp_path: Path):
     """The second chord is as real as the first, so the screen that answers "what can I
-    press" names both, with the one the file leads with still leading."""
-    from spoider.screens import help_text
+    press" names both: the one the file leads with first, the rest in brackets."""
+    from spoider.screens import caps_for, key_cell
 
     app = SpoiderApp(demo=True, config_path=tmp_path / "c.conf")
     async with app.run_test() as pilot:
         await pilot.pause()
-        text = help_text(app).plain
 
-        for row, second in (
-            ("write straight back", "F2"),
-            ("quit; asks", "F10"),
-            ("undo or redo the last edit", "F3"),
-            ("this help", "F1"),
-            ("the editor's settings", "F9"),
-            ("write out", "F12"),
+        for action, second in (
+            ("save", "F2"),
+            ("quit", "F10"),
+            ("undo", "F3"),
+            ("help", "F1"),
+            ("settings", "F9"),
+            ("write", "F12"),
         ):
-            line = next(line for line in text.splitlines() if row in line)
-            assert second in line, (row, second)
+            caps = caps_for(app, (action,))
+            assert caps[0] not in ("none", second), (action, caps)
+            assert second in caps, (action, caps)
+            cell = key_cell(caps)
+            assert f"({second})" in cell.plain, (action, cell.plain)
+            assert all(
+                span.style == "cyan" for span in cell.spans[1:] if "cyan" in str(span.style)
+            ), "the bracket is not part of the key"
 
 
 def test_nothing_that_did_nothing_is_red():
@@ -3624,11 +3629,11 @@ async def test_the_bar_says_what_each_drawer_accepts(tmp_path: Path):
         await pilot.press("escape")
         await pilot.pause()
 
-        await pilot.press("question_mark")  # help: any key closes, nothing to say
+        await pilot.press("question_mark")  # help: any key closes, nothing to pin
         await pilot.pause()
         line = bar.render().plain
         assert "move" not in line and "cancel" not in line
-        assert "config" in line, "the pinned cluster stays"
+        assert "config" not in line, "the pinned keys do nothing here, so they are not offered"
         await pilot.press("x")
         await pilot.pause()
         assert app.mode == "keys"
@@ -3988,7 +3993,7 @@ async def test_help_keeps_the_bar_and_says_how_to_leave(tmp_path: Path):
         assert app.mode == "help"
         bar = app.query_one("#footer", FooterBar).render().plain
         assert "esc" in bar and "close" in bar, "the bar says what help accepts"
-        assert "config" in bar, "and the pinned cluster is still there"
+        assert "config" not in bar, "and nothing is pinned: every key closes the page"
 
 
 def _four(app):
@@ -4184,7 +4189,7 @@ async def test_help_lists_the_selection_keys(tmp_path: Path):
         await pilot.pause()
 
         body = app.query_one(PanelBar).render().plain
-        assert "S-←↑↓→" in body and "select a run of siblings" in body
+        assert "Sh-←↑↓→" in body and "select a run of siblings" in body
         assert "single cell" in body
 
 
@@ -5866,7 +5871,7 @@ async def test_the_colouring_shows_in_the_help_and_the_bar(tmp_path: Path):
     async with app.run_test(size=(240, 30)) as pilot:
         await pilot.pause()
         assert _hint(str(app.query_one("#footer").render().plain), "c", "colours") >= 0
-        assert "colour by depth, or by family" in help_text(app).plain
+        assert "colour by depth, or by family" in " ".join(help_text(app).plain.split())
 
 
 async def test_shift_enter_starts_a_new_line_and_enter_finishes_the_cell(tmp_path: Path):
@@ -6169,7 +6174,7 @@ async def test_the_editor_bar_shows_its_own_keys(tmp_path: Path):
         assert "⏎/esc done" in bar
         assert "^C cancel" in bar
         assert "esc/^C" not in bar, "esc and ^C are not the same action in a cell"
-        assert "S-⏎ new line" in bar
+        assert "Sh-⏎ new line" in bar
         assert "^J justify" in bar
         assert "^K cut" in bar and "^U paste" in bar
         assert "←→ move" in bar or "←/→ move" in bar

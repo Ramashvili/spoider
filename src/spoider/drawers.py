@@ -542,22 +542,42 @@ class PanelBar(Drawer):
         self._text = Text("")
         self._rows = 0
         self._offset = 0
+        self._left = 0
+        self._build: Callable[[int], Text] | None = None
+        self._built_for = 0
         self._key_handler: Callable[[str], None] = lambda key: None
 
     def show(self, text: Text, on_key: Callable[[str], None]) -> None:
-        self._text = text
+        self.show_built(lambda _width: text, on_key)
+
+    def show_built(self, build: Callable[[int], Text], on_key: Callable[[str], None]) -> None:
+        """Show a page made for the width it is given.
+
+        The help is a table whose columns depend on the window, so it is built for the window it is
+        drawn in and built again when that changes: a page laid out for one width and drawn in
+        another is clipped at one end or scrolled for no reason at the other.
+        """
+        self._build = build
+        self._built_for = 0
+        self._text = Text("")
         self._offset = 0
+        self._left = 0
         self._key_handler = on_key
         # the page takes every row the top line and the bar of keys leave, whatever else the
         # screen is showing: the bar is the last row, and the text scrolls inside the page
         self.styles.height = "1fr"
-        self._rows = max(1, text.plain.count("\n") + 1)
+        self._rows = max(1, self.size.height)
+        self._page()  # a page for the width this panel has now, if it has one yet
         self.open()
+        # the bar says whether the page scrolls, and that answer depends on the page: it is set
+        # again once this panel has been laid out at its real width
+        self.call_after_refresh(lambda: cast("SpoiderApp", self.app).refresh_footer())
 
     def on_resize(self, event: events.Resize) -> None:
         """The window over the text is however many rows the page has been given, and the
         bar of keys says whether it scrolls, so it is set again when that number moves."""
         self._rows = max(1, self.size.height)
+        self._page()  # the columns are laid out again for the new width
         self.refresh()
         if self.display:
             cast("SpoiderApp", self.app).refresh_footer()
@@ -567,17 +587,44 @@ class PanelBar(Drawer):
         """How many lines the panel is showing."""
         return self._rows
 
+    def _page(self) -> Text:
+        """The page for this width, built again when the width it was made for has moved."""
+        width = self.size.width
+        if self._build is not None and width > 0 and width != self._built_for:
+            self._text = self._build(width)
+            self._built_for = width
+        return self._text
+
     @property
     def scrollable(self) -> bool:
         """True when the panel holds more than the screen shows."""
-        return self._text.plain.count("\n") + 1 > self._rows
+        return self._page().plain.count("\n") + 1 > self._rows
+
+    @property
+    def widest(self) -> int:
+        """The width of the longest line, in cells: a page wider than this is scrolled across."""
+        return max(
+            (cell_len(line.plain) for line in self._page().split("\n", allow_blank=True)),
+            default=0,
+        )
+
+    @property
+    def wide(self) -> bool:
+        """True when the page is wider than the window it is drawn in."""
+        return self.size.width > 0 and self.widest > self.size.width
+
+    def scroll_across(self, columns: int) -> None:
+        """Move the window along the page, stopping at both edges. The rows stay where they are."""
+        highest = max(0, self.widest - self.size.width)
+        self._left = max(0, min(self._left + columns, highest))
+        self.refresh()
 
     def scroll_by(self, rows: int) -> None:
         """Move the window over the text, stopping at both ends.
 
         Not `scroll`: Textual already has one with a different signature.
         """
-        total = self._text.plain.count("\n") + 1
+        total = self._page().plain.count("\n") + 1
         highest = max(0, total - self._rows)
         self._offset = max(0, min(self._offset + rows, highest))
         self.refresh()
@@ -600,12 +647,23 @@ class PanelBar(Drawer):
         panel = Text()
         # allow_blank keeps a trailing empty line: a panel that asks for air
         # above the bar gets it, rather than being silently trimmed
-        lines = self._text.split("\n", allow_blank=True)
+        lines = self._page().split("\n", allow_blank=True)
         for index, line in enumerate(lines[self._offset : self._offset + self._rows]):
             if index:
                 panel.append("\n")
-            if cell_len(line.plain) > width:
-                panel.append(clip_tail(line.plain, width - 1), style=str(line.spans[0].style) if line.spans else "")
-            else:
-                panel.append_text(line)
+            panel.append_text(self._window(line, width))
         return panel
+
+    def _window(self, line: Text, width: int) -> Text:
+        """`line` as much of it as the window shows, from the page's left edge.
+
+        The slice is counted in characters, which are cells here: the help page is written in
+        ASCII and the single-width marks the bar's caps use.
+        """
+        if not self._left and cell_len(line.plain) <= width:
+            return line
+        if self._left:
+            rest = line.divide([self._left])
+            line = rest[1] if len(rest) > 1 else Text("")
+        line.truncate(width, overflow="crop", pad=False)  # truncate edits in place and says nothing
+        return line
