@@ -610,6 +610,12 @@ Still unguarded: a TrueType face with no letters (an icon font) draws nothing ei
 character check the other branch had needs `fc-query --format %{charset}` here, and it is not
 built yet.
 
+**A refusal names what was typed, never the rule it breaks.** `--font flag not allowed for
+markdown` says which flag and which format; "markdown writes the map as a document: no
+`--palette` and no `--font`" states a rule for a flag the reader may not have typed, and leaves
+them looking for the part of it they broke. The same holds for a flag given no value: it answers
+with the names that may be given, not with "expected one argument".
+
 ## Export safety
 
 `write_svg` and `outline.export_document` both refuse to replace an existing file without
