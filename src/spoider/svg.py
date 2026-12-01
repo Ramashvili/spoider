@@ -202,11 +202,10 @@ def svg(sheet: Sheet) -> str:
     family = sheet.font.families
     face = ""
     if sheet.font.path is not None and is_truetype(str(sheet.font.path)):
-        media, payload = embedded(str(sheet.font.path))
-        kind = "woff2" if media.endswith("woff2") else "truetype"
+        payload = embedded(str(sheet.font.path))
         face = (
             "<style>@font-face{font-family:'Spoider Export';"
-            f"src:url(data:{media};base64,{payload}) format('{kind}')"
+            f"src:url(data:font/ttf;base64,{payload}) format('truetype')"
             "}</style>"
         )
         family = "Spoider Export, " + family

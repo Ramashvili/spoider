@@ -572,6 +572,11 @@ is what makes an export comparable, and what lets an export happen at all on a b
 fonts. Marks are still the reader's emoji face: no emoji font ships, they are too large and
 too unevenly supported, and the export reserves their cells either way.
 
+The face goes into the file as it is, base64, never compressed: woff2 is a third smaller and
+was written only when `woff2_compress` was installed, which made the same map two different
+files depending on the machine, and the smaller one readable only by a viewer that decodes
+woff2. Size is the price of an export that is the same file everywhere.
+
 Markdown gives the root and its children headings and everything below them a nested list,
 two spaces a level; the cut stack is a second part of the document, so its heading sits at the
 title's level and ends the file. Plain text is the same tree with no headings and no dashes,

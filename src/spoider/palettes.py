@@ -8,7 +8,6 @@ happens. Four palettes ship, complete in themselves.
 from __future__ import annotations
 
 import base64
-import shutil
 import struct
 import subprocess
 import tempfile
@@ -304,23 +303,16 @@ def is_truetype(path: str) -> bool:
 
 
 @lru_cache(maxsize=8)
-def embedded(path: str) -> tuple[str, str]:
-    """(media type, base64) for a font file, as small as this machine can make it.
+def embedded(path: str) -> str:
+    """The font file as base64, carried inside the picture.
 
-    A named font is a suggestion: viewers without it substitute one, which is how an export
-    came to be drawn in a face nobody chose. Carrying the face inside the file removes the
-    question. woff2 when the tools are here, the font itself otherwise.
+    A named font is a suggestion: viewers without it substitute one, which is how an export came
+    to be drawn in a face nobody chose. Carrying the face inside the file removes the question.
+
+    The file goes in as it is. Compressing it to woff2 would make it a third smaller, and would
+    also make the export depend on whether `woff2_compress` happens to be installed: the same map
+    would come out as two different files, and the smaller one would only be read by a viewer that
+    can decode woff2. A TrueType face is the form everything can read, so every export is the same
+    file, on every machine, in whatever viewer it reaches.
     """
-    source = Path(path)
-    if shutil.which("woff2_compress"):
-        with tempfile.TemporaryDirectory() as folder:
-            copy = Path(folder) / source.name
-            shutil.copyfile(source, copy)
-            done = subprocess.run(
-                ["woff2_compress", str(copy)], capture_output=True, check=False, timeout=60
-            )
-            packed = copy.with_suffix(".woff2")
-            if done.returncode == 0 and packed.exists():
-                return "font/woff2", base64.b64encode(packed.read_bytes()).decode("ascii")
-    media = "font/otf" if source.suffix.lower() == ".otf" else "font/ttf"
-    return media, base64.b64encode(source.read_bytes()).decode("ascii")
+    return base64.b64encode(Path(path).read_bytes()).decode("ascii")
