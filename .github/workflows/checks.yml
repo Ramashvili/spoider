@@ -26,4 +26,21 @@ jobs:
       - run: uv sync --dev
       - run: uv run ruff check src tests
       - run: uv run pyright src/spoider
-      - run: uv run pytest -q
+      # the log of a run is readable only by someone signed in, and a red check that says
+      # nothing sends the reader to their own machine to guess. A failing test is echoed as an
+      # annotation, which the API hands to anyone, so the name and its line are on the page.
+      - name: pytest
+        shell: bash
+        run: |
+          set -o pipefail
+          uv run pytest -q 2>&1 | tee "$RUNNER_TEMP/pytest.log"
+      - name: name the tests that failed
+        if: failure()
+        shell: bash
+        run: |
+          {
+            grep -E "^(FAILED|ERROR) " "$RUNNER_TEMP/pytest.log" || true
+            grep -E "^E  " "$RUNNER_TEMP/pytest.log" | head -40 || true
+          } | while IFS= read -r line; do
+              echo "::error title=pytest::${line:0:800}"
+            done
