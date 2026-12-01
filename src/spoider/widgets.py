@@ -239,6 +239,8 @@ class MindMapView(Widget, can_focus=True):
         self._press: tuple[int, int, str | None] | None = None
         self._moved_to: tuple[int, int] = (0, 0)
         self._dragged = False
+        #: The cell a drag over the map would drop on, lit while the press is still down.
+        self._drop: str | None = None
         #: How far the picture was moved under a still caret, right and down, in cells: a drag of
         #: four cells to the right leaves the picture four cells to the right. A keyboard move puts
         #: it back to nothing, because a key says where the reader wants to be.
@@ -460,6 +462,7 @@ class MindMapView(Widget, can_focus=True):
             id(self.layout_),
             self._pan_x,
             self._pan_y,
+            self._drop,
             self.spoider.selected,
             tuple(self.spoider.selected_ids),
             self.spoider.search_query,
@@ -498,9 +501,19 @@ class MindMapView(Widget, can_focus=True):
         self._panel_top = 2
 
     def _chosen(self) -> tuple[str, ...]:
-        """What wears the reverse: one thing at a time, and nothing while a bar has the keys."""
+        """What wears the reverse: one thing at a time, and nothing while a bar has the keys.
+
+        A drag adds the cell it is over: the reader is carrying the selection and wants to know
+        what it is about to land on, which is the one thing the map cannot show without lighting
+        the place up.
+        """
         elsewhere = self.spoider.stack_open or self.spoider.mode not in ("keys", "edit")
-        return () if elsewhere else tuple(self.spoider.selected_ids)
+        if elsewhere:
+            return ()
+        chosen = tuple(self.spoider.selected_ids)
+        if self._drop is not None and self._drop not in chosen:
+            return (*chosen, self._drop)
+        return chosen
 
     def screen_cells(self) -> list[list[tuple[str, str]]]:
         """Every row of the window as it is drawn: what the tests read, and what the eye sees."""
@@ -798,12 +811,17 @@ class MindMapView(Widget, can_focus=True):
         if pressed is None:
             last_x, last_y = self._moved_to
             self.pan_by(int(event.x - last_x), int(event.y - last_y))
+        else:
+            over = self.cell_at(int(event.x), int(event.y))
+            self._drop = over if over is not None and over != pressed else None
+            self.refresh()
         self._moved_to = (int(event.x), int(event.y))
 
     def on_mouse_up(self, event: events.MouseUp) -> None:
         """The end of a drag: the selection goes under the cell it was let go on."""
         press, self._press = self._press, None
         dragged, self._dragged = self._dragged, False
+        self._drop = None
         if press is None or event.button != 1:
             return
         event.stop()

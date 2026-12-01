@@ -452,3 +452,23 @@ async def test_a_press_on_the_pinned_cluster_opens_what_it_names(app: SpoiderApp
         await pilot.pause()
 
         assert app.mode == "help", "the press asked for the help"
+
+
+async def test_a_drag_lights_the_cell_it_would_drop_on(app: SpoiderApp):
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, first, _second, other = a_branch(app)
+        view = app.query_one(MindMapView)
+        start, landing = view.point_of(first.id), view.point_of(other.id)
+
+        view.on_mouse_down(a_press(view, *start))
+        await pilot.pause()
+        view.on_mouse_move(a_move(view, *landing))
+        await pilot.pause()
+
+        assert view._drop == other.id, "the place it would land on is lit"
+        assert app.selected_ids == [first.id], "and nothing has moved yet"
+
+        view.on_mouse_up(a_release(view, *landing))
+        await pilot.pause()
+        assert view._drop is None
+        assert app.mm.parent(first.id).id == other.id
