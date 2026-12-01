@@ -298,10 +298,14 @@ class MapActions:
         target = order.index(self.selected) + (-1 if kind == "go_up" else +1)
         if not 0 <= target < len(order):
             return
+        was = set(self.selected_ids)
         if self.anchor is None:
             self.anchor = self.selected
         self.selected = order[target]
-        self.view.refresh()
+        # the run is the same store the mouse fills: shift+arrow replaces what was picked, rather
+        # than growing a second selection beside it
+        self.picks = set(self.document.range_between(self.anchor, self.selected))
+        self.view.refresh_selection(was, self.picks)
     def action_select_all(self) -> None:
         """^A — the whole text while a cell is being typed into, every sibling on
         the map (which is what a run is: siblings, never cousins)."""
@@ -314,9 +318,11 @@ class MapActions:
         if parent is None or len(parent.children) < 2:
             return
         order = [child.id for child in parent.children]
+        was = set(self.selected_ids)
         self.anchor = order[0]
         self.selected = order[-1]
-        self.view.refresh()
+        self.picks = set(order)
+        self.view.refresh_selection(was, self.picks)
     def action_clear_selection(self) -> None:
         """esc — leave a find first, then go back to one cell without moving it.
 
@@ -326,10 +332,12 @@ class MapActions:
         if self._find_mode:
             self._leave_find()
             return
-        if self.anchor is None:
+        if self.anchor is None and not self.picks:
             return
+        was = set(self.selected_ids)
         self.anchor = None
-        self.view.refresh()
+        self.picks.clear()
+        self.view.refresh_selection(was, {self.selected})
     def action_move_up(self) -> None:
         self._reorder(-1)
     def action_move_down(self) -> None:

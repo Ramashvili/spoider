@@ -455,8 +455,13 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         self._blink_timer: Timer | None = None
         #: The last cell whose text or mark was changed, for the overlay to name.
         self.last_edited: str | None = None
-        #: The far end of a run of selected siblings; None means one cell.
+        #: Where a keyboard run started: shift+arrow grows a run from here to `selected`.
         self.anchor: str | None = None
+        #: The cells picked one at a time, by Ctrl+click. Empty means the selection is `selected`
+        #: alone; when it is not, `selected` is always in it, so the caret is never outside what an
+        #: action would take. A keyboard run fills this set too, so there is one thing to draw and
+        #: one thing to cut, and `anchor` is only where the next shift+arrow grows from.
+        self.picks: set[str] = set()
         #: Id of the cell selected inside the stack panel; None when it is shut.
         #: Whether the cut stack has the keys, and where the map's cursor waits
         #: while it does: the cursor itself is `selected`/`anchor` in both places.
@@ -891,10 +896,18 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
 
     @property
     def selected_ids(self) -> list[str]:
-        """What an action applies to: a run of siblings, or just one cell."""
-        if self.anchor is None or self.anchor == self.selected:
+        """What an action applies to: the cells picked, in the order the map draws them.
+
+        Anything picked wins, because it is the more deliberate act: a keyboard run, or cells
+        Ctrl+clicked one at a time in any order. With nothing picked it is the cursor's own cell,
+        which is how every action behaved before there was a set to have. The order is the map's
+        and not the reader's, so cutting a set parks its cells in the stack in document order
+        however they were picked.
+        """
+        if not self.picks:
             return [self.selected]
-        return self.document.range_between(self.anchor, self.selected)
+        picked = [node.id for node in self.document.nodes() if node.id in self.picks]
+        return picked or [self.selected]
 
     @property
     def autosave(self) -> bool:
@@ -1173,13 +1186,14 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         return self.mm.spacing
 
     def select(self, node_id: str) -> None:
-        """Move the cursor; a plain move gives up the run of selected cells."""
-        if node_id == self.selected and self.anchor is None:
+        """Move the cursor; a plain move gives up the run and anything picked by hand."""
+        if node_id == self.selected and self.anchor is None and not self.picks:
             return  # a key that could not move it changes nothing on screen
-        was = self.selected
+        was = set(self.selected_ids)
         self.anchor = None
+        self.picks.clear()
         self.selected = node_id
-        self.view.refresh_selection(was)
+        self.view.refresh_selection(was, {node_id})
 
     def _push_undo(self, cells: tuple[CellSteps, ...] = ()) -> None:
         """Remember the document as it is, before a change goes into it.
@@ -1335,7 +1349,18 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         self._refresh_chrome()
         return True
 
+    def _settle_picks(self) -> None:
+        """Forget picks whose cells are no longer in the document.
+
+        A cut, a delete or a merge can take the cells a reader picked: an id that names nothing
+        would leave the selection holding a cell that cannot be drawn, and an action over the
+        picks would take an empty list and do nothing without saying so.
+        """
+        if self.picks:
+            self.picks &= {node.id for node in self.document.nodes()}
+
     def _mark_dirty(self) -> None:
+        self._settle_picks()
         self.dirty = True
         self.revision += 1
         if self.search_query:
@@ -1802,9 +1827,11 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             held = {node.id for entry in self.mm.cut_stack for node in entry.walk()}
             if self.selected not in held:
                 self.selected, self.anchor = self._stack_entries()[0].id, None
+                self.picks.clear()
             return
         if self.selected is None or self.mm.find(self.selected) is None:
             self.selected, self.anchor = self.mm.root.id, None
+            self.picks.clear()
 
     def _restore(self, step: Step, *, forward: bool) -> None:
         was = self.mm
@@ -1823,8 +1850,9 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         elif not self._drawn(self.selected):
             # the cursor was on something no pane draws any more: the map's root is always drawn
             self.selected = self.mm.root.id
-        # the anchor belongs to the document we just replaced
+        # the anchor and the picks belong to the document we just replaced
         self.anchor = None
+        self.picks.clear()
         # and the cell it stands on has to survive somewhere, in whichever document is in front
         self._cursor_home()
         self._move_cell_histories(step.cells, forward=forward)

@@ -335,11 +335,18 @@ is nothing: the panel is a look at the stack, and the look is what opening it as
 
 ## One cursor, one selection
 
-`selected`/`anchor` point into whichever document has the keys: opening the panel
-stashes the map's pair and closing puts it back. `selected_ids` reads the run from
-`document`, so `^A`, shift+arrows, mark, fold, cut and delete behave identically on
-the map and inside a cut, and the panel draws the run through the same `build_grid`.
-Anything that reaches for `self.mm` instead of `self.document` is a bug in the panel.
+`selected` is the cursor's cell and `picks` is everything else the reader has picked. A keyboard
+run and a Ctrl+click fill the same set, and `selected_ids` reads it in the map's order, so `^A`,
+shift+arrows, mark, fold, cut and delete behave identically on the map and inside a cut, and the
+panel draws the selection through the same `build_grid`. `selected` is always in `picks` when
+`picks` is not empty, so the caret is never outside what an action would take; a plain move, a
+click or esc empties the set. `anchor` is only where the next shift+arrow grows from, and
+shift+arrow *replaces* the picks rather than adding to them: two ways of growing a selection at
+once is a shape nobody can predict.
+
+Both belong to whichever document has the keys: opening the panel stashes the map's pair and
+closing puts it back. Anything that reaches for `self.mm` instead of `self.document` is a bug in
+the panel.
 
 That pair is also a promise: **the cursor is always on a cell the pane in front draws**. Undo, a
 reload, a cut, a paste and a delete all move or remove cells, and a cursor left on a cell no pane

@@ -9033,3 +9033,60 @@ def test_the_setting_the_app_writes_keeps_the_files_own_shape(tmp_path: Path):
     assert "    hide_footer = true" in text
     assert "\ndesktop_asked" not in text, "no setting sits in the first column"
     assert "\nhide_footer" not in text
+
+
+async def test_cells_picked_in_any_order_are_one_selection(tmp_path: Path):
+    """What Ctrl+click builds: cells anywhere in the map, taken in the order the map draws them."""
+    app = SpoiderApp(tmp_path / "map.json", demo=False)
+    async with app.run_test():
+        a, _b, c, _d = _four(app)
+        app.picks = {c.id, a.id}
+        app.selected = c.id
+        app.view.refresh()
+
+        assert app.selected_ids == [a.id, c.id], "document order, not the order they were picked"
+        assert app.selected_ids != [c.id, a.id]
+
+
+async def test_a_plain_move_gives_up_what_was_picked(tmp_path: Path):
+    app = SpoiderApp(tmp_path / "map.json", demo=False)
+    async with app.run_test():
+        a, b, c, _d = _four(app)
+        app.picks = {a.id, c.id}
+        app.selected = c.id
+
+        app.select(b.id)
+
+        assert app.picks == set()
+        assert app.selected_ids == [b.id]
+
+
+async def test_shift_arrow_replaces_what_was_picked(tmp_path: Path):
+    """One store, one rule: a run grown by keys is the whole selection, not an addition to it."""
+    app = SpoiderApp(tmp_path / "map.json", demo=False)
+    async with app.run_test() as pilot:
+        a, b, _c, d = _four(app)
+        app.picks = {d.id}
+        app.selected = a.id
+        app.anchor = None
+
+        await pilot.press("shift+down")
+
+        assert app.selected == b.id
+        assert app.selected_ids == [a.id, b.id], "the run from the anchor, and d is gone"
+
+
+async def test_a_run_is_cut_in_the_map_order_however_it_was_picked(tmp_path: Path):
+    """Picked as c then a, the cut still takes a first: the map's order, not the click's."""
+    app = SpoiderApp(tmp_path / "map.json", demo=False)
+    async with app.run_test() as pilot:
+        a, _b, c, _d = _four(app)
+        app.picks = {c.id, a.id}
+        app.selected = c.id
+
+        app.action_cut()
+        await pilot.pause()
+
+        assert [entry.id for entry in app.mm.cut_stack] == [c.id, a.id], (
+            "one entry each, the last one cut on top of the stack"
+        )

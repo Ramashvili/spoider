@@ -261,10 +261,20 @@ class MindMapView(Widget, can_focus=True):
         self._forget()
         self.refresh()
 
-    def refresh_selection(self, was: str | None) -> None:
-        """The cursor moved: the two cells it left and reached changed colour, nothing else."""
+    def refresh_selection(self, before: set[str], after: set[str]) -> None:
+        """The selection changed: only the cells that entered or left it are drawn again.
+
+        A run of a dozen cells is still a handful of rows, and a whole row is cheaper to draw than
+        the picture; a selection that changes more cells than a screen holds is repainted whole.
+        """
+        changed = before ^ after
+        if not changed:
+            return
         self._forget()
-        self._touch([node for node in (was, self.spoider.selected) if node])
+        if len(changed) > 40:
+            self.refresh()
+            return
+        self._touch(list(changed))
 
     def refresh_caret(self) -> None:
         """Only the caret moved: the row it left and the row it reached, and no picture rebuilt.
