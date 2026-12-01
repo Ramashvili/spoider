@@ -53,7 +53,8 @@ uvx pyright --pythonpath .venv/bin/python src/spoider    # types
 ```
 
 A change is not done until all three are clean and there is a test that fails without
-it.
+it. `ruff check --fix` leaves what it will not fix on its own and still says so in its last
+line: read the exit code, not the tail of the output.
 
 ## Versions and tags
 
