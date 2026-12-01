@@ -11,8 +11,8 @@
     "❌",
     "💤"
   ],
-  "justify": 10,
-  "cursor": "6863a86e73b3",
+  "justify": 40,
+  "cursor": "a72f659b6e4e",
   "root": {
     "id": "08048bdbb41d",
     "text": "spoider development",
@@ -143,24 +143,9 @@
         "mark": null,
         "children": [
           {
-            "id": "6595b551ac7b",
-            "text": "check if we are rendering svgs in such a way, that\ntext of some lines gets centered on the cell - it\nshould not. There seems do be a discrepancy. We\nwant the text aligned to the left of a cell - fill\nthe rest with empty spaces if necessary. Glyph\ngrid shall reflect the original",
-            "collapsed": false,
-            "mark": null,
-            "children": [
-              {
-                "id": "7c21e36aa250",
-                "text": "this is only aparent in some svg viewers",
-                "collapsed": false,
-                "mark": null,
-                "children": []
-              }
-            ]
-          },
-          {
             "id": "a72f659b6e4e",
             "text": "app opened from desktop launcher\nautomatically saves files directly to home\nfolder without saying it",
-            "collapsed": false,
+            "collapsed": true,
             "mark": "❓",
             "children": [
               {
@@ -196,8 +181,8 @@
         "children": [
           {
             "id": "7a902a791464",
-            "text": "mention the specifying font embeds it in svg.\nElse there is a risk that it will not be\ndrawn nicely",
-            "collapsed": false,
+            "text": "Recomendation: specifying font embeds it in svg.\nElse there is a risk that it will not be\ndrawn nicely",
+            "collapsed": true,
             "mark": null,
             "children": [
               {
@@ -1409,6 +1394,137 @@
           "collapsed": false,
           "mark": null,
           "children": []
+        }
+      ]
+    },
+    {
+      "id": "6595b551ac7b",
+      "text": "check if we are rendering svgs in such a way, that\ntext of some lines gets centered on the cell - it\nshould not. There seems do be a discrepancy. We\nwant the text aligned to the left of a cell - fill\nthe rest with empty spaces if necessary. Glyph\ngrid shall reflect the original",
+      "collapsed": false,
+      "mark": "✅",
+      "children": [
+        {
+          "id": "7c21e36aa250",
+          "text": "this is only aparent in some svg viewers",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        },
+        {
+          "id": "604b2d0db715",
+          "text": "the issue was cause by viewers aligning\nblocks of texts weirdly. Some were\ndropping multiple spaces in a row.",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        },
+        {
+          "id": "e35b8fcad6fc",
+          "text": "fixed by type setting each character to\nexact location at the cost of larger\nfile size - about 1.5x",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "c0555fc8edea",
+      "text": "help page displays badly on a narrow terminal window",
+      "collapsed": false,
+      "mark": "✅",
+      "children": [
+        {
+          "id": "5833df29a45e",
+          "text": "each item must have its own line",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        },
+        {
+          "id": "7164d3ae422b",
+          "text": "make the keys in there colored exactly\nlike the keys in footer",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        },
+        {
+          "id": "a25976f5fb35",
+          "text": "secondary and subsequent binds will be\nshow in brackets `()` - the brackest\nthemselves will not have a color",
+          "collapsed": false,
+          "mark": null,
+          "children": [
+            {
+              "id": "3a315ee335ee",
+              "text": "for example: `  ?  (F1)     open this help`",
+              "collapsed": false,
+              "mark": null,
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "40cbcca4196f",
+          "text": "change S- to Sh- for shift binds\nthroughout the application",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        },
+        {
+          "id": "66869ce2146c",
+          "text": "explain there at the paragraph before\nthat '^' stands for Ctrl and that 'M-'\nmeans meta, which is Alt or Cmd\ndepending on your keyboard. 'Sh-' is shift",
+          "collapsed": false,
+          "mark": null,
+          "children": [
+            {
+              "id": "3ace2b6b36bf",
+              "text": "is it true that some terminal may\nstruggle with shoft chords or 3-key\nchords? Or other weird chords? we shoul\nput short mention of it, if YES",
+              "collapsed": false,
+              "mark": null,
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": "a8d8345aba29",
+          "text": "bound key in the left column must never\ndisapear. It must have enough space to\nshow all keys bount to that action",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        },
+        {
+          "id": "34d5d79a19eb",
+          "text": "action description must wrap into a\nblock. If that block would become\nnarrower than 25 characters, then we can\nmake it continue on the edge of the\nview, with the ability to scroll the\nview to the right",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        },
+        {
+          "id": "085ada1b56cd",
+          "text": "change this `cancel: leave the cell without the change` to\n`cancel: discard current cell edit and leave the cell`",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        },
+        {
+          "id": "b3816da70d98",
+          "text": "change placement of info in the help\ntable: it should be together with\nconfing and help. It is not arangement",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        },
+        {
+          "id": "c586260e6b35",
+          "text": "otherwise check that coresponds to the\ntable in README. Check for general\nconsistency across our documents and\nplaces in the app.",
+          "collapsed": false,
+          "mark": null,
+          "children": [
+            {
+              "id": "4b74ddd8335e",
+              "text": "the README can have some groups of\nactions abstracted, such as\n`Shift+arrows` to sellect multiple cells",
+              "collapsed": false,
+              "mark": null,
+              "children": []
+            }
+          ]
         }
       ]
     }
