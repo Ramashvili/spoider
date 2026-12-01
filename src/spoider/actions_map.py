@@ -338,6 +338,25 @@ class MapActions:
         self.anchor = None
         self.picks.clear()
         self.view.refresh_selection(was, {self.selected})
+    def move_under(self, target_id: str) -> None:
+        """Put the selection under another cell: what a drag that ends on one means.
+
+        The cells that moved stay picked, so the reader sees what the drag did and can move the
+        same run again. A drag onto itself or into its own branch says so and changes nothing.
+        """
+        ids = self.selected_ids
+        movable = self.mm.movable_under(ids, target_id)
+        if not movable:
+            self.notify("a cell cannot go inside itself", severity="warning", timeout=NOTE)
+            return
+        self._push_undo()  # before the move: the step is the document as it stands
+        self.mm.reparent(movable, target_id)
+        self._mark_dirty()
+        self.anchor = None
+        self.picks = set(movable)
+        self.selected = movable[0]
+        self.view.refresh_map()
+
     def action_move_up(self) -> None:
         self._reorder(-1)
     def action_move_down(self) -> None:

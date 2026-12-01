@@ -172,3 +172,55 @@ async def test_a_key_puts_the_picture_back_in_the_middle(app: SpoiderApp):
         await pilot.pause()
 
         assert view._pan_y == 0, "the keyboard put the caret back in the middle"
+
+
+def test_a_branch_moves_under_another_cell():
+    document = MindMap(Node("root"))
+    a = document.add_child(document.root.id, "A")
+    moved = document.add_child(a.id, "a1")
+    b = document.add_child(document.root.id, "B")
+
+    assert document.reparent([moved.id], b.id) == [moved.id]
+    assert document.parent(moved.id).id == b.id
+    assert [child.id for child in b.children] == [moved.id]
+    assert a.children == [], "it left the branch it hung from"
+
+
+def test_a_cell_cannot_go_inside_itself_or_its_own_branch():
+    document = MindMap(Node("root"))
+    a = document.add_child(document.root.id, "A")
+    deep = document.add_child(a.id, "a1")
+
+    assert document.movable_under([a.id], a.id) == [], "onto itself"
+    assert document.movable_under([a.id], deep.id) == [], "into its own subtree"
+    assert document.movable_under([document.root.id], a.id) == [], "the root stays where it is"
+    assert document.reparent([a.id], deep.id) == []
+    assert document.parent(a.id).id == document.root.id, "nothing moved"
+
+
+def test_a_set_delivers_the_cells_that_can_go():
+    """A drag that carried three cells and landed on one of them still moves the other two."""
+    document = MindMap(Node("root"))
+    a = document.add_child(document.root.id, "A")
+    first = document.add_child(a.id, "a1")
+    second = document.add_child(a.id, "a2")
+
+    assert document.movable_under([first.id, a.id, second.id], a.id) == [first.id, second.id]
+
+
+async def test_a_drag_can_put_the_selection_under_another_cell(app: SpoiderApp):
+    async with app.run_test(size=(100, 30)) as pilot:
+        branch, first, _second, other = a_branch(app)
+        app.select(first.id)
+        await pilot.pause()
+
+        app.move_under(other.id)
+        await pilot.pause()
+
+        assert app.mm.parent(first.id).id == other.id
+        assert app.selected_ids == [first.id], "what moved stays picked"
+        assert app.dirty, "a move is a change the file has not got"
+
+        await pilot.press("ctrl+z")
+        await pilot.pause()
+        assert app.mm.parent(first.id).id == branch.id, "and it can be undone"

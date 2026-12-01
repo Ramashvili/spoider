@@ -517,6 +517,49 @@ class MindMap:
         low, high = sorted((a, b))
         return order[low : high + 1]
 
+    def movable_under(self, node_ids: Sequence[str], target_id: str) -> list[str]:
+        """The cells that can move under `target_id`, in the order they would arrive.
+
+        Three cells cannot go where they are asked to: the root, which is the map and has no
+        parent; a cell onto itself; and a cell onto anything inside its own subtree, which would
+        cut the branch it hangs from and lose every cell in it. The rest may go, so a drag that
+        carried a set delivers what it can. `reparent` moves exactly this list, and a caller that
+        needs to know before it takes an undo step asks here.
+        """
+        target = self.find(target_id)
+        if target is None:
+            return []
+        movable: list[str] = []
+        for node_id in node_ids:
+            node = self.find(node_id)
+            if node is None or node is self.root or node.id == target_id:
+                continue
+            if target.id in {inside.id for inside in node.walk()}:
+                continue
+            if self.parent(node.id) is None:
+                continue
+            movable.append(node.id)
+        return movable
+
+    def reparent(self, node_ids: Sequence[str], target_id: str) -> list[str]:
+        """Move the cells of `movable_under` to be `target_id`'s last children, in that order."""
+        target = self.find(target_id)
+        if target is None:
+            return []
+        moved: list[str] = []
+        for node_id in self.movable_under(node_ids, target_id):
+            node = self.find(node_id)
+            parent = self.parent(node_id)
+            if node is None or parent is None:
+                continue
+            parent.children.remove(node)
+            target.children.append(node)
+            target.collapsed = False  # a branch moved somewhere invisible is a surprise
+            moved.append(node.id)
+        if moved:
+            self._reindex()
+        return moved
+
     def move_sibling(self, node_id: str, delta: int) -> bool:
         parent = self.parent(node_id)
         if parent is None:
