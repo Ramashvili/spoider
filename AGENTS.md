@@ -56,6 +56,11 @@ A change is not done until all three are clean and there is a test that fails wi
 it. `ruff check --fix` leaves what it will not fix on its own and still says so in its last
 line: read the exit code, not the tail of the output.
 
+The checks run on a runner with different fonts from a desktop, so no test may name one:
+ask `fonts()` for whichever face is installed and assert against that face's own name and
+metrics. `FONTCONFIG_FILE` pointed at a directory holding a single face reproduces the
+runner's world in a terminal.
+
 ## Versions and tags
 
 The version is the only thing a frozen install knows about where it came from: a wheel carries no

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import re
+import statistics
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -113,9 +114,15 @@ def test_every_glyph_is_pinned_to_its_own_cell(manual):
     )
     xs = sorted({float(x) for x in re.findall(r'<text x="([0-9.]+)"', text)})
     steps = [round(b - a, 6) for a, b in itertools.pairwise(xs)]
-    cell = min(steps)
+    # the cell is measured across the whole line, not from one step: a face whose advance is
+    # 7.2044 and not 7.2 writes coordinates a hundredth apart from one another, and a cell read off
+    # the smallest step then drifts by a fifth of a cell over two hundred columns
+    span = xs[-1] - xs[0]
+    cell = span / max(1, round(span / statistics.median(steps)))
     off = [(x - xs[0]) / cell for x in xs]
-    assert all(abs(v - round(v)) < 1e-6 for v in off), "every column is a whole number of cells"
+    assert all(abs(v - round(v)) * cell < 0.02 for v in off), (
+        "every column is a whole number of cells, within the hundredth the coordinates are written to"
+    )
 
 
 def test_the_face_travels_inside_the_file(manual):
@@ -310,7 +317,8 @@ def test_a_mark_names_the_emoji_faces_first(manual):
 
     document = MindMap()
     document.root.text = "x ⭐"
-    text = svg(sheet_of(document))
+    sheet = sheet_of(document)
+    text = svg(sheet)
     tree = ET.fromstring(text)
     elements = list(tree.findall(".//s:text", SVG))
     star = next(element for element in elements if element.text == "⭐")
@@ -318,5 +326,8 @@ def test_a_mark_names_the_emoji_faces_first(manual):
     assert star.get("font-family", "").startswith("Noto Color Emoji"), (
         "a viewer that takes the first family it is given would draw an empty box"
     )
-    assert "Adwaita Mono" in star.get("font-family", ""), "and the text faces are still behind it"
+    assert sheet.font.named[0] in star.get("font-family", ""), (
+        "the text faces are still behind it: whatever face this machine has, it is the one the "
+        "map is drawn in"
+    )
     assert not plain.get("font-family"), "an ordinary glyph inherits the map's own face"
