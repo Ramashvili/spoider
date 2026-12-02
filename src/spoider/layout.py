@@ -262,6 +262,31 @@ def caret_pos(node: Node) -> tuple[int, int] | None:
     return line, text_width(buffer[start:caret])
 
 
+def index_at(node: Node, row: int, column: int) -> int | None:
+    """The text index a point inside a cell would put the caret at: `caret_pos` the other way.
+
+    A column past the end of a line lands at its end; a row past the last line lands at the end of
+    the text; a row above the first lands at its beginning. Tabs are measured by the same rule
+    `caret_pos` measures them with, so a press and the caret agree about where a column is.
+    """
+    if node.preview is None:
+        return None
+    text = clean_text(node.preview)
+    lines = text.split("\n")
+    if row < 0:
+        return 0
+    if row >= len(lines):
+        return len(text)
+    offset = sum(len(line) + 1 for line in lines[:row])
+    taken = 0
+    for index, char in enumerate(lines[row]):
+        wide = text_width(char)
+        if taken + wide > column:
+            return offset + index
+        taken += wide
+    return offset + len(lines[row])
+
+
 def subtree_height(node: Node, gap_y: int = GAP_Y, walls: bool = True) -> int:
     """How tall a subtree is when its children stack vertically (side layouts)."""
     own = box_height(node, walls)
@@ -321,10 +346,18 @@ class Layout:
         return self.boxes.get(node_id)
 
     def hit(self, x: int, y: int) -> str | None:
+        """The cell drawn at this point, or None where the picture is empty.
+
+        A box keeps its edges inside itself, so two cells on neighbouring rows both claim the
+        seam between them. The deeper cell is the one drawn over the other, so it is the one the
+        point belongs to; a wall does not answer for the room beside it.
+        """
+        found: Placed | None = None
         for box in self.boxes.values():
             if box.x <= x <= box.right and box.y <= y <= box.bottom:
-                return box.node.id
-        return None
+                if found is None or box.depth > found.depth:
+                    found = box
+        return found.node.id if found is not None else None
 
 
 def compute(

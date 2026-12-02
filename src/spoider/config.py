@@ -48,6 +48,20 @@ class Config:
     #: change instead of asking whether to overwrite it. Implies autosave, since a buffer that
     #: follows the file and does not write back is the fork this setting exists to avoid.
     hot_reload: bool = False
+    #: Follow the pointer: a click moves the cursor, Ctrl+click picks a cell, double-click edits,
+    #: the wheel moves the picture. False hands the terminal its own drag-to-select back, which is
+    #: the one thing a program that turns mouse reporting on takes away.
+    mouse_enabled: bool = True
+    #: A wheel notch that reads further down on most terminals reads further up on a few, and a
+    #: reader whose terminal is one of the few has no other way to say so.
+    invert_mouse_scroll: bool = False
+    #: A middle press grabs the picture and it follows the hand, one cell per cell, anywhere in the
+    #: pane. True makes the press a pull instead — the browser's gesture: the picture moves away
+    #: from where the button went down, faster the further the pointer is pulled.
+    middle_button_autoscroll: bool = False
+    #: What the pull's own speed curve is multiplied by: 1 is the built-in pace, and the file may
+    #: ask for anything from 0.1 to 10 — a value outside that is brought to the edge.
+    autoscroll_speed_multiplier: float = 1.0
     #: The spoider version that wrote this file, so a later one can tell whether the
     #: settings in it still mean what they meant. Empty in a file written by hand.
     created_by: str = ""
@@ -160,6 +174,19 @@ def parse(text: str, known: Collection[str] | None = None) -> Config:
             config.blink_cursor = value.lower() in TRUE_WORDS
         elif name == "hot_reload":
             config.hot_reload = value.lower() in TRUE_WORDS
+        elif name == "mouse_enabled":
+            config.mouse_enabled = value.lower() in TRUE_WORDS
+        elif name == "invert_mouse_scroll":
+            config.invert_mouse_scroll = value.lower() in TRUE_WORDS
+        elif name == "middle_button_autoscroll":
+            config.middle_button_autoscroll = value.lower() in TRUE_WORDS
+        elif name == "autoscroll_speed_multiplier":
+            try:
+                # two places, because that is how the file writes it back: a value the writer
+                # would round is a value the file would not keep
+                config.autoscroll_speed_multiplier = round(max(0.1, min(float(value), 10.0)), 2)
+            except ValueError:
+                pass
         elif name == "marks_default":
             marks = marks_of(value.split())
             if marks:
@@ -236,11 +263,27 @@ class Migration:
 #: or removed, or a new layout. Adding a key or a setting is not a shape change (an old file reads
 #: the default, and the line appears the next time the file is written), so it adds nothing here:
 #: a file is rewritten when it must be, not once per release.
+def carry_mouse_settings(config: Config, path: Path) -> None:
+    """0.7.1: the pointer is followed, the wheel turns the reader's way, and the file says so.
+
+    Both settings are new together, so they arrive together: one step rewrites the file once and
+    the template writes both lines. There is nothing to carry, and that is the point — a file
+    without them gets this build's defaults when the template is written back, and a file that
+    already has one keeps what it says. Setting them here would flip a reader's `false` to `true`
+    on the way past.
+    """
+
+
 MIGRATIONS: tuple[tuple[str, str, Callable[[Config, Path], None]], ...] = (
     (
         "0.7.0",
         "the file is ordered and grouped, and the seven shared keys lead it",
         carry_renamed_settings,
+    ),
+    (
+        "0.7.1",
+        "the pointer is followed, the wheel turns the reader's way, and the file says so",
+        carry_mouse_settings,
     ),
 )
 
@@ -441,16 +484,31 @@ def render_config(
         "",
         "# the version of spoider that wrote this file; do not edit",
         f"{INDENT}created_by = {config.created_by or shape_version()}",
+        "",
         "# true or false: whether the first-run question about .spoider was answered",
         f"{INDENT}desktop_asked = {yes(config.desktop_asked)}",
         "",
         *banner("# Editor behavior"),
         "# true or false: save after every edit, and when quitting",
         f"{INDENT}autosave = {yes(config.autosave)}",
+        "",
         "# true or false: keep an eye on the file and synchronize changes that were made in it",
         "# by another instance of spoider or by another program. Two programs can work on a",
         "# file at the same time. Implies autosave.",
         f"{INDENT}hot_reload = {yes(config.hot_reload)}",
+        "",
+        *banner("# Mouse"),
+        "# true or false: click, drag, double-click, scroll, move view.",
+        f"{INDENT}mouse_enabled = {yes(config.mouse_enabled)}",
+        "# true or false: turn the wheel the other way round. Most terminals scroll down when the",
+        "# wheel goes down; a few come out backwards, and this is the switch that puts them right",
+        f"{INDENT}invert_mouse_scroll = {yes(config.invert_mouse_scroll)}",
+        "# true or false: if 'true', you can hold the middle mouse button down and the picture view",
+        "# moves smoothly under it in a direction of the pointer.",
+        "# If 'false', middle mouse button grabs the view",
+        f"{INDENT}middle_button_autoscroll = {yes(config.middle_button_autoscroll)}",
+        "# value between 0.1 and 10; else it will be capped",
+        f"{INDENT}autoscroll_speed_multiplier = {config.autoscroll_speed_multiplier:.2f}",
         "",
         *banner("# Appearance"),
         "# true or false: hide the bar of keys along the bottom",

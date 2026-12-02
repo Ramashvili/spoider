@@ -335,11 +335,25 @@ is nothing: the panel is a look at the stack, and the look is what opening it as
 
 ## One cursor, one selection
 
-`selected`/`anchor` point into whichever document has the keys: opening the panel
-stashes the map's pair and closing puts it back. `selected_ids` reads the run from
-`document`, so `^A`, shift+arrows, mark, fold, cut and delete behave identically on
-the map and inside a cut, and the panel draws the run through the same `build_grid`.
-Anything that reaches for `self.mm` instead of `self.document` is a bug in the panel.
+`selected` is the cursor's cell and `picks` is everything else the reader has picked. A keyboard
+run and a Ctrl+click fill the same set, and `selected_ids` reads it in the map's order, so `^A`,
+shift+arrows, mark, fold, cut and delete behave identically on the map and inside a cut, and the
+panel draws the selection through the same `build_grid`. `selected` is always in `picks` when
+`picks` is not empty, so the caret is never outside what an action would take; a plain move, a
+click or esc empties the set. `anchor` is only where the next shift+arrow grows from, and
+shift+arrow *replaces* the picks rather than adding to them: two ways of growing a selection at
+once is a shape nobody can predict.
+
+A find and a set picked by hand are sub-states of the pane rather than places of their own: both
+can run at once, and `place` names them left to right with the innermost last
+(`cut stack · find · multi-selection`). `leave_sub_state` is the one place that peels them, and esc
+backs out from the right: the picks go, then the find, and only then does esc do anything to the pane
+itself. The count of a multi-selection is not in `place` — it is on the `cursor` line of the info,
+which already says how many cells a run holds.
+
+Both belong to whichever document has the keys: opening the panel stashes the map's pair and
+closing puts it back. Anything that reaches for `self.mm` instead of `self.document` is a bug in
+the panel.
 
 That pair is also a promise: **the cursor is always on a cell the pane in front draws**. Undo, a
 reload, a cut, a paste and a delete all move or remove cells, and a cursor left on a cell no pane
@@ -359,9 +373,38 @@ never by matching mode names: a new prompt mode keeps the keys on return without
 remembering to list it, which is how `justify` came to be left open with the map taking
 its keys after the terminal regained focus.
 
-The mouse is deliberately off (`run(mouse=False)` and no click handlers): a click that
-moved focus away from a drawer left the reader typing into the map with a question on
-screen, and terminal-native selection is worth more than click-to-select.
+The pointer is followed unless the settings file says `mouse_enabled = false`, and it is a second
+way into the same pair: a press moves the cursor, Ctrl+press fills the picks, a second press opens
+the cell, a right press marks. The left button carries cells and nothing else — a drag that starts
+on empty ground does nothing, because a picture is not something you drag with the hand that
+selects. The middle button is the picture's: it grabs, and the picture follows the pointer one cell for one,
+anywhere in the pane. `middle_button_autoscroll` turns the press into a pull instead — a marker at
+the point it went down on, and the view moving away from it at `0.2 * distance ** 2` cells a second
+up to a ceiling. A grab is the default because it is the one that needs no explaining.
+
+`mouse_enabled` is a setting of the terminal rather than of the screen, so Textual takes it once at
+startup and has no way to change its mind: `_apply_mouse` writes the reporting sequences itself on
+every reload, and keeps the driver's own flag in step so its shutdown undoes the right thing. A
+setting that only took effect after a restart looked broken, and this was the one that did.
+
+A drag lights the cell it would land on, and lights it differently from the cells it is carrying:
+the carried cells wear the reverse block, the destination wears the terminal's own foreground with no
+colour and no reverse (`build_grid(drop=...)`). The wall its children hang from is drawn in full blocks with a
+reversed arrow in the middle of it — the side comes from the box's flow, so a branch hangs children
+beside a cell, a pyramid below it, a bush above it, and an outline off the trunk. Those cells are
+written after `Grid.finalize()`, because finalize turns the box's edges into glyphs and would paint
+over them. One means "this is coming with me", the other means
+"this is where it goes", and a reader who cannot tell them apart is being shown one highlight twice.
+
+A press belongs to the picture it went down in: the map, or the stack's column beside it. That is
+`hold.pane`, and a pointer that has wandered into the other picture has left the thing it pressed
+on, so `pointer_in_pane` is asked by every held gesture and a drag that reaches the wall lets go
+rather than dropping a cell of one document onto a cell of another. Everything that is down lives
+in one `Hold`, and letting go is one assignment; a fourth gesture added beside `press`, `scroll_from`
+and `scrubbing` belongs in that object, not in a fourth set of view fields.
+
+`wall()` is the one place that decides where the two pictures meet. Anything that recomputes
+`width - stack_column(...)` is a second answer to a question that already has one.
 
 ## The map file, the config file
 

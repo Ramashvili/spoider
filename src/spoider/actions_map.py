@@ -127,9 +127,10 @@ class MapActions:
         if not ids:
             return
         self._push_undo()
-        mark = self.mm.next_mark(ids[0], self.marks)
+        document = self.document
+        mark = document.next_mark(ids[0], self.marks)
         for node_id in ids:
-            node = self.mm.find(node_id)
+            node = document.find(node_id)
             if node is not None:
                 node.mark = mark
         self._touched(ids[0])
@@ -137,11 +138,12 @@ class MapActions:
     def action_fold(self) -> None:
         """t — fold or unfold, following the lead cell's state across the run."""
         ids = self.selected_ids
-        lead = self.mm.find(ids[0])
+        document = self.document
+        lead = document.find(ids[0])
         if lead is None:
             return
         fold = not lead.collapsed
-        targets = [node for node in map(self.mm.find, ids) if node is not None and node.children]
+        targets = [node for node in map(document.find, ids) if node is not None and node.children]
         if not targets:
             return
         self._push_undo()
@@ -298,10 +300,14 @@ class MapActions:
         target = order.index(self.selected) + (-1 if kind == "go_up" else +1)
         if not 0 <= target < len(order):
             return
+        was = set(self.selected_ids)
         if self.anchor is None:
             self.anchor = self.selected
         self.selected = order[target]
-        self.view.refresh()
+        # the run is the same store the mouse fills: shift+arrow replaces what was picked, rather
+        # than growing a second selection beside it
+        self.hold_selection(self.document.range_between(self.anchor, self.selected))
+        self.view.refresh_selection(was, set(self.selected_ids))
     def action_select_all(self) -> None:
         """^A — the whole text while a cell is being typed into, every sibling on
         the map (which is what a run is: siblings, never cousins)."""
@@ -314,22 +320,58 @@ class MapActions:
         if parent is None or len(parent.children) < 2:
             return
         order = [child.id for child in parent.children]
+        was = set(self.selected_ids)
         self.anchor = order[0]
         self.selected = order[-1]
-        self.view.refresh()
-    def action_clear_selection(self) -> None:
-        """esc — leave a find first, then go back to one cell without moving it.
+        self.hold_selection(order)
+        self.view.refresh_selection(was, set(self.selected_ids))
+    def leave_sub_state(self) -> bool:
+        """Leave the innermost sub-state the pane is in, and say whether there was one.
 
-        A find is a place you are in, and esc is how you leave a place: the count goes back to
-        cells, the marks go with the query, and a second esc clears the run as it always did.
+        A find and a set picked by hand are states of the pane rather than places of their own, and
+        both can be running at once. `place` names them left to right with the innermost last, and
+        esc backs out from the right: the picks go first, then the find, and the pane's own escape
+        comes when neither is left. A caller that gets `False` is the pane itself.
         """
+        if self.picks or self.anchor is not None:
+            was = set(self.selected_ids)
+            self.anchor = None
+            self.picks.clear()
+            self.view.refresh_selection(was, {self.selected})
+            return True
         if self._find_mode:
             self._leave_find()
+            return True
+        return False
+
+    def action_clear_selection(self) -> None:
+        """esc on the map — leave a sub-state, one at a time; on one cell there is nothing to leave."""
+        self.leave_sub_state()
+    def move_under(self, target_id: str) -> None:
+        """Put the selection under another cell: what a drag that ends on one means.
+
+        The cells that moved stay picked, so the reader sees what the drag did and can move the
+        same run again. A drag onto itself or into its own branch says so and changes nothing.
+        """
+        ids = self.selected_ids
+        document = self.document
+        movable = document.movable_under(ids, target_id)
+        if not movable:
+            self.notify("a cell cannot go inside itself", severity="warning", timeout=NOTE)
             return
-        if self.anchor is None:
-            return
+        self._push_undo()  # before the move: the step is the document as it stands
+        document.reparent(movable, target_id)
+        if self.stack_open:
+            # the panel's top level *is* the stack, so a move inside it goes back there
+            self._commit_stack(document)
+            self._stack_changed()
+        else:
+            self._mark_dirty()
         self.anchor = None
-        self.view.refresh()
+        self.hold_selection(movable)
+        self.selected = movable[0]
+        self.view.refresh_map()
+
     def action_move_up(self) -> None:
         self._reorder(-1)
     def action_move_down(self) -> None:

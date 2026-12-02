@@ -222,9 +222,17 @@ def build_grid(
     window: tuple[int, int, int, int] | None = None,
     taken: Collection[str] = (),
     lock_visible: bool = True,
+    drop: str | None = None,
+    drop_side: str | None = None,
 ) -> Grid:
     """`selected` is one id or a whole run of them; `lead` is the one the cursor
-    is on. One selected cell is its own cursor, so a single selection needs no lead."""
+    is on. One selected cell is its own cursor, so a single selection needs no lead.
+
+    `drop` is the cell a drag would land on. It is not part of `selected`: it wears the
+    terminal's own foreground instead, frame and text, so a destination reads as somewhere the
+    cells are going rather than as one more cell going with them. `drop_side` is the wall of that
+    cell its connector comes through, which is drawn in full blocks with an arrow in the middle of
+    it — the wall itself saying which way the branch arrives."""
     chosen = {selected} if isinstance(selected, str) else set(selected)
     if lead is None and len(chosen) == 1:
         lead = next(iter(chosen))
@@ -264,6 +272,11 @@ def build_grid(
         inside = node_style(
             colour, chosen_here if not layout.walls else chosen_here and not lead_here
         )
+        if box.node.id == drop:
+            # the cell the press would land on: the terminal's default foreground, walls and text,
+            # with no reverse and no depth colour — a lit destination, not a member of the set
+            frame = node_style(None, False)
+            inside = frame
         _draw_box(
             grid, box, frame, inside, query, walls=layout.walls, taken=taken, lock=lock_visible
         )
@@ -271,6 +284,14 @@ def build_grid(
     # separate line from the parent down to each child in turn costs n(n+1)/2 cells
     # for n children — a 4 000-sibling map spent four seconds rebuilding the grid on
     # every cursor move. The spine covers the same rows, once.
+    # The destination's wall: blocks, and a reversed arrow in the middle of it. Held until after
+    # the links are drawn, because a link is drawn into that same wall and would paint over the
+    # arrow it is supposed to point at.
+    wall: list[tuple[int, int, str, bool]] = []
+    if drop is not None and drop_side is not None and layout.walls:
+        landed = layout.box(drop)
+        if landed is not None:
+            wall = _drop_wall(landed, drop_side)
     spines: dict[tuple[str, int], tuple[int, int]] = {}
     for box in layout.boxes.values():
         if box.node.collapsed:
@@ -298,7 +319,38 @@ def build_grid(
                 grid, box, child_box, walls=layout.walls, spines=spines, bands=layout.bands
             )
     _draw_spines(grid, spines)
-    return grid.finalize()
+    grid.finalize()  # the edges become glyphs here, and would paint over the wall if it came first
+    for x, y, char, reversed_cell in wall:
+        # the arrow is the one cell turned round, so the eye finds the middle of the wall at once
+        grid.put(x, y, char, node_style(None, reversed_cell))
+    return grid
+
+
+#: What each wall of a cell stands in for: the side, and the arrow that points at it.
+DROP_ARROWS = {"top": "^", "bottom": "v", "left": "<", "right": ">"}
+
+#: The wall a cell's children hang from, read off the direction the box's children flow. An
+#: outline hangs them all off one trunk below, so its trunk stands in for "down".
+CHILD_WALL = {"right": "right", "left": "left", "down": "bottom", "up": "top", "column": "bottom"}
+
+
+def _drop_wall(box: Placed, side: str) -> list[tuple[int, int, str, bool]]:
+    """The cells of a box's wall, as full blocks, with the arrow of its side in the middle.
+
+    A wall is a line of one character where a thin border was, so the cell reads as a solid block on
+    the side its children would hang from; the middle carries the arrow, and it is the only cell of
+    the wall drawn reversed, which is what marks it as the one place the direction is said.
+    """
+    arrow = DROP_ARROWS[side]
+    if side in ("left", "right"):
+        x = box.x if side == "left" else box.right
+        rows = list(range(box.y, box.bottom + 1))
+        middle = rows[box.h // 2]
+        return [(x, y, arrow if y == middle else "█", y == middle) for y in rows]
+    y = box.y if side == "top" else box.bottom
+    columns = list(range(box.x, box.right + 1))
+    middle = columns[box.w // 2]
+    return [(x, y, arrow if x == middle else "█", x == middle) for x in columns]
 
 
 #: Pictures are cached per block of the map rather than per camera position. A caret moving

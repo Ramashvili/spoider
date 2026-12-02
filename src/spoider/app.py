@@ -383,6 +383,9 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         self.config_path = Path(config_path) if config_path is not None else default_config_path()
         self.migration = migration
         self.config: Config = load_config(self.config_path, self._binding_ids())
+        #: Whether the terminal is reporting the mouse, which is a setting of the terminal rather
+        #: than of the screen: Textual decides it once, when the app starts.
+        self._mouse_on = self.config.mouse_enabled
         set_tab_width(self.config.tab_width)
         self.theme = "textual-ansi"
         # No file named means a new buffer: spoider never guesses at one. The
@@ -455,8 +458,13 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         self._blink_timer: Timer | None = None
         #: The last cell whose text or mark was changed, for the overlay to name.
         self.last_edited: str | None = None
-        #: The far end of a run of selected siblings; None means one cell.
+        #: Where a keyboard run started: shift+arrow grows a run from here to `selected`.
         self.anchor: str | None = None
+        #: The cells picked one at a time, by Ctrl+click. Empty means the selection is `selected`
+        #: alone; when it is not, `selected` is always in it, so the caret is never outside what an
+        #: action would take. A keyboard run fills this set too, so there is one thing to draw and
+        #: one thing to cut, and `anchor` is only where the next shift+arrow grows from.
+        self.picks: set[str] = set()
         #: Id of the cell selected inside the stack panel; None when it is shut.
         #: Whether the cut stack has the keys, and where the map's cursor waits
         #: while it does: the cursor itself is `selected`/`anchor` in both places.
@@ -846,8 +854,15 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         if self.editing:
             return "cell edit"
         where = "cut stack" if self.stack_open else "main pane"
-        # a find is a sub-state of the pane it runs in, not a place of its own
-        return f"{where} · find" if self._find_mode else where
+        # a find and a set picked by hand are sub-states of the pane they run in, not places of
+        # their own: the pane is still where the keys are. They can both be running at once, and
+        # they are listed in the order esc leaves them.
+        states = [where]
+        if self._find_mode:
+            states.append("find")
+        if self.picks:
+            states.append("multi-selection")  # the count is on the cursor line, not here
+        return " · ".join(states)
 
     @property
     def mode(self) -> str:
@@ -882,7 +897,8 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
 
     @property
     def node(self) -> Node | None:
-        return self.mm.find(self.selected)
+        """The cell the cursor is on: from the map, or from the stack while that has the keys."""
+        return self._live_node(self.selected)
 
     @property
     def stack_open(self) -> bool:
@@ -891,10 +907,18 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
 
     @property
     def selected_ids(self) -> list[str]:
-        """What an action applies to: a run of siblings, or just one cell."""
-        if self.anchor is None or self.anchor == self.selected:
+        """What an action applies to: the cells picked, in the order the map draws them.
+
+        Anything picked wins, because it is the more deliberate act: a keyboard run, or cells
+        Ctrl+clicked one at a time in any order. With nothing picked it is the cursor's own cell,
+        which is how every action behaved before there was a set to have. The order is the map's
+        and not the reader's, so cutting a set parks its cells in the stack in document order
+        however they were picked.
+        """
+        if not self.picks:
             return [self.selected]
-        return self.document.range_between(self.anchor, self.selected)
+        picked = [node.id for node in self.document.nodes() if node.id in self.picks]
+        return picked or [self.selected]
 
     @property
     def autosave(self) -> bool:
@@ -949,6 +973,32 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         if self._reload_config():
             self.notify("config reloaded", timeout=NOTE)
 
+    #: What a terminal needs to be told to start and to stop reporting the mouse. Written here
+    #: rather than through the driver's own pair, which refuses to run when its flag already says
+    #: what it is being asked for — and a runtime change goes both ways.
+    MOUSE_ON = "\x1b[?1000h\x1b[?1003h\x1b[?1015h\x1b[?1006h"
+    MOUSE_OFF = "\x1b[?1006l\x1b[?1015l\x1b[?1003l\x1b[?1000l"
+
+    def _apply_mouse(self) -> None:
+        """Tell the terminal whether to report the mouse, as the settings now say.
+
+        `mouse_enabled` is a setting of the terminal rather than of the screen, so Textual takes it
+        once when the app starts and has no way to change its mind. A reader who edits the file and
+        comes back means it now: the sequences go out here, and the driver's own flag is kept in
+        step so its shutdown does not undo the wrong thing.
+        """
+        wanted = self.config.mouse_enabled
+        if wanted == self._mouse_on:
+            return
+        self._mouse_on = wanted
+        driver = self._driver
+        if driver is None:
+            return
+        if getattr(driver, "_mouse", None) is not None:
+            setattr(driver, "_mouse", wanted)  # the driver's own flag, kept in step with ours
+        driver.write(self.MOUSE_ON if wanted else self.MOUSE_OFF)
+        driver.flush()
+
     def _reload_config(self) -> bool:
         """Read the file again and put it into force, saying whether it asked for nothing
         it cannot have.
@@ -958,8 +1008,13 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         chord, so the memory of what was already reported is cleared with each read.
         """
         self.config = load_config(self.config_path, self._binding_ids())
-        set_tab_width(self.config.tab_width)  # a new tab stop redraws the map
+        set_tab_width(self.config.tab_width)
+        # A tab stop is read while the text is measured, so the rows drawn with the old one are
+        # wrong now. The arrangement is asked for again for the same reason everywhere else: any
+        # setting the picture reads is a setting the picture has to be given back.
+        self.view.refresh_map()
         self._apply_keymap()  # new chords at once
+        self._apply_mouse()  # the terminal hears about it too, not just the app
         complained = self._report_clashes()
         # hide_footer is a decision _sync_footer makes about the bar's box, so a reload
         # that skips it leaves the bar standing until the next mode change
@@ -1005,6 +1060,14 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         cells = self.mm.count()
         return "1 cell" if cells == 1 else f"{cells} cells"
 
+    def pick_stat(self) -> str:
+        """How many cells are picked by hand, or nothing when the selection is one cell.
+
+        The set is either empty or a real one — `hold_selection` keeps it so — which is why there
+        is no count of one to print.
+        """
+        return f"{len(self.picks)} picked" if self.picks else ""
+
     def find_stat(self) -> str:
         """How many cells a search found, or nothing when no search is running."""
         if not (self._show_matches and self.search_query.strip()):
@@ -1014,9 +1077,12 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
 
     @property
     def in_main_pane(self) -> bool:
-        """True while the map has the keys: on a cell, typing into one, or finding in it."""
-        place = self.place
-        return place.startswith("main pane") or place == "cell edit"
+        """True while the map has the keys: on a cell, typing into one, or finding in it.
+
+        A cell opened in the stack is the panel's cell, not the map's: the count at the top is the
+        map's, and a cell being typed into in the column must not light it up.
+        """
+        return self.mode in ("keys", "edit") and not self.stack_open
 
     # -- search ---------------------------------------------------------
 
@@ -1172,14 +1238,50 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         """Per-document: it is written to the file, not held in the editor."""
         return self.mm.spacing
 
-    def select(self, node_id: str) -> None:
-        """Move the cursor; a plain move gives up the run of selected cells."""
-        if node_id == self.selected and self.anchor is None:
+    def select(self, node_id: str, *, keep_pan: bool = False) -> None:
+        """Move the cursor; a plain move gives up the run and anything picked by hand.
+
+        `keep_pan` is for a press: the reader who panned the picture and then clicked a cell wants
+        the picture where they left it. A key says where they want to be, so it centres again.
+        """
+        if not keep_pan:
+            self.view.reset_pan()
+        if node_id == self.selected and self.anchor is None and not self.picks:
             return  # a key that could not move it changes nothing on screen
-        was = self.selected
+        was = set(self.selected_ids)
         self.anchor = None
+        self.picks.clear()
         self.selected = node_id
-        self.view.refresh_selection(was)
+        self.view.refresh_selection(was, {node_id})
+
+    def pick(self, node_id: str) -> None:
+        """Ctrl+click: add a cell to the selection, or take it out of it.
+
+        What is on screen is what the press adds to, whether it came from a click or from a
+        keyboard run: a press is one more hand on a set that is already there. The caret goes
+        with a cell being added, so the camera follows what the reader just chose; taking a cell
+        out leaves the caret where it is, unless that was the cell removed, in which case the
+        caret steps into what is left. The root is never picked: it is the map, and it cannot be
+        moved or cut.
+        """
+        was = set(self.selected_ids)
+        chosen = set(was)
+        if node_id in chosen:
+            if len(chosen) == 1:
+                return  # the selection would be empty, and a caret is never nowhere
+            chosen.discard(node_id)
+            if node_id == self.selected:
+                self.selected = next(
+                    node.id for node in self.document.nodes() if node.id in chosen
+                )
+        else:
+            if node_id == self.document.root.id:
+                return  # the root of either picture: the map's, or the stack's invisible one
+            chosen.add(node_id)
+            self.selected = node_id
+        self.anchor = None
+        self.hold_selection(chosen)
+        self.view.refresh_selection(was, set(self.selected_ids))
 
     def _push_undo(self, cells: tuple[CellSteps, ...] = ()) -> None:
         """Remember the document as it is, before a change goes into it.
@@ -1335,7 +1437,28 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         self._refresh_chrome()
         return True
 
+    def hold_selection(self, chosen: Iterable[str]) -> None:
+        """Keep a set of cells as the selection, one cell being no set at all.
+
+        `picks` is either empty or holds more than one cell: a set of one draws, counts and is
+        acted on exactly as the cursor alone is, so it is stored as the cursor alone. Every path
+        that fills the selection comes through here, so nothing can leave a set of one behind.
+        """
+        picked = set(chosen)
+        self.picks = picked if len(picked) > 1 else set()
+
+    def _settle_picks(self) -> None:
+        """Forget picks whose cells are no longer in the document.
+
+        A cut, a delete or a merge can take the cells a reader picked: an id that names nothing
+        would leave the selection holding a cell that cannot be drawn, and an action over the
+        picks would take an empty list and do nothing without saying so.
+        """
+        if self.picks:
+            self.picks &= {node.id for node in self.document.nodes()}
+
     def _mark_dirty(self) -> None:
+        self._settle_picks()
         self.dirty = True
         self.revision += 1
         if self.search_query:
@@ -1802,9 +1925,11 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             held = {node.id for entry in self.mm.cut_stack for node in entry.walk()}
             if self.selected not in held:
                 self.selected, self.anchor = self._stack_entries()[0].id, None
+                self.picks.clear()
             return
         if self.selected is None or self.mm.find(self.selected) is None:
             self.selected, self.anchor = self.mm.root.id, None
+            self.picks.clear()
 
     def _restore(self, step: Step, *, forward: bool) -> None:
         was = self.mm
@@ -1823,8 +1948,9 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         elif not self._drawn(self.selected):
             # the cursor was on something no pane draws any more: the map's root is always drawn
             self.selected = self.mm.root.id
-        # the anchor belongs to the document we just replaced
+        # the anchor and the picks belong to the document we just replaced
         self.anchor = None
+        self.picks.clear()
         # and the cell it stands on has to survive somewhere, in whichever document is in front
         self._cursor_home()
         self._move_cell_histories(step.cells, forward=forward)
@@ -2641,7 +2767,7 @@ def main(argv: list[str] | None = None) -> None:
         raise SystemExit(2) from None
     # a file this run has just rewritten is not one to ask about replacing
     ask_desktop(app.config, app.config_path, replace_asked=migration is None)
-    app.run(mouse=False)
+    app.run(mouse=app.config.mouse_enabled)
     if app.load_error is not None:
         # a program that launched this map gets a code it can test, as with a bad --id
         raise SystemExit(2)

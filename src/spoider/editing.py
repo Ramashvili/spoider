@@ -100,6 +100,55 @@ class Buffer:
     def drop_selection(self) -> None:
         self.anchor = None
 
+    def set_caret(self, index: int) -> None:
+        """Put the caret at a place in the text and let go of any selection: a press in the text."""
+        self.caret = max(0, min(index, len(self.text)))
+        self.anchor = None
+        self.goal = None
+
+    def word_bounds(self, index: int) -> tuple[int, int]:
+        """The word around a place: from its first letter to the place after its last.
+
+        Words are runs between spaces, which is what a reader means by double-clicking. A place
+        inside a word takes that word; a place on a space takes the word after it; and a place at
+        the very end of the text takes the word the text ends with, which is where a press past the
+        last letter lands.
+        """
+        place = max(0, min(index, len(self.text)))
+
+        def before(stop: int) -> int:
+            start = stop
+            while start > 0 and not self.text[start - 1].isspace():
+                start -= 1
+            return start
+
+        def after(start: int) -> tuple[int, int]:
+            end = start
+            while end < len(self.text) and self.text[end].isspace():
+                end += 1
+            start = end
+            while end < len(self.text) and not self.text[end].isspace():
+                end += 1
+            return start, end
+
+        if place == len(self.text):
+            if place > 0 and not self.text[place - 1].isspace():
+                return before(place), place
+            return place, place
+        if place > 0 and not self.text[place].isspace():
+            end = place
+            while end < len(self.text) and not self.text[end].isspace():
+                end += 1
+            return before(place), end
+        return after(place)
+
+    def select_word(self, index: int) -> None:
+        """Double-click: the word under the place becomes the selection."""
+        start, end = self.word_bounds(index)
+        self.anchor = start
+        self.caret = end
+        self.goal = None
+
     def select_all(self) -> None:
         self.anchor = 0
         self.caret = len(self.text)

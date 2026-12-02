@@ -357,6 +357,49 @@ class EditActions:
                 timeout=FAILURE,
             )
 
+    def caret_to(self, index: int, clicks: int = 1) -> None:
+        """A press in the text: put the caret there, twice for a word, three times for all of it.
+
+        A cell is a text field while it is open, so it takes the pointer the way a text field does;
+        the press never leaves the cell, and what it selects is the buffer's own selection, which
+        the next key then replaces, as in any editor.
+        """
+        buffer = self._buffer
+        if buffer is None:
+            return
+        buffer.break_run()
+        if clicks >= 3:
+            buffer.select_all()
+        elif clicks == 2:
+            buffer.select_word(index)
+        else:
+            buffer.set_caret(index)
+        self._sync_preview()
+
+    def select_range(self, anchor: int, caret: int) -> None:
+        """A drag inside the cell: the run from where the press was to where the pointer is.
+
+        The cell is a text field while it is open, so a drag in it selects the way a drag in a text
+        field does: the anchor stays where the press went down and the caret follows the pointer.
+        A drag that comes back to its own start leaves nothing selected rather than an empty run.
+        """
+        buffer = self._buffer
+        if buffer is None:
+            return
+        buffer.break_run()
+        buffer.anchor = max(0, min(anchor, len(buffer.text)))
+        buffer.caret = max(0, min(caret, len(buffer.text)))
+        if buffer.anchor == buffer.caret:
+            buffer.anchor = None
+        self._sync_preview()
+
+    def leave_cell(self) -> None:
+        """A press outside the cell being typed into: the text is kept, as Return keeps it."""
+        buffer = self._buffer
+        if buffer is None:
+            return
+        self._run_input_action("finish_cell", buffer)
+
     def finish_edit(self, *, commit: bool) -> None:
         node_id = self._edit_id
         self._edit_id = None
@@ -408,6 +451,7 @@ class EditActions:
                     self._undo.pop()
                 if self.stack_open:
                     self._stack_changed()
+                self._refresh_chrome()  # the count of cells is one cell out of date otherwise
             self._sync_footer()
             self.view.refresh_map()
             self._release_cell()
