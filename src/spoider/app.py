@@ -1042,9 +1042,12 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
 
     @property
     def in_main_pane(self) -> bool:
-        """True while the map has the keys: on a cell, typing into one, or finding in it."""
-        place = self.place
-        return place.startswith("main pane") or place == "cell edit"
+        """True while the map has the keys: on a cell, typing into one, or finding in it.
+
+        A cell opened in the stack is the panel's cell, not the map's: the count at the top is the
+        map's, and a cell being typed into in the column must not light it up.
+        """
+        return self.mode in ("keys", "edit") and not self.stack_open
 
     # -- search ---------------------------------------------------------
 

@@ -1407,3 +1407,69 @@ async def test_a_drag_inside_an_open_cell_selects_what_it_crosses(app: SpoiderAp
         view.on_mouse_up(a_release(view, *further))
         await pilot.pause()
         assert view.hold.text_from is None
+
+
+def top_bar(app: SpoiderApp) -> str:
+    from spoider.widgets import TopBar
+
+    return app.query_one(TopBar).render().plain
+
+
+async def test_the_count_of_picked_cells_follows_every_press(app: SpoiderApp):
+    """The top bar says what is picked, and it says it after each press that changes it."""
+    async with app.run_test(size=(120, 30)) as pilot:
+        _branch, first, second, other = a_branch(app)
+        view = app.query_one(MindMapView)
+        await pilot.click(MindMapView, offset=view.point_of(first.id))
+        await pilot.pause()
+        assert app.pick_stat() == "", "one cell is not a set"
+        assert "2 picked" not in top_bar(app)
+
+        for node, said in ((second, "2 picked"), (other, "3 picked")):
+            await pilot.click(MindMapView, offset=view.point_of(node.id), control=True)
+            await pilot.pause()
+            assert said in top_bar(app), f"{said} after the press that made it"
+
+        await pilot.press("escape")
+        await pilot.pause()
+        assert app.pick_stat() == ""
+        assert "3 picked" not in top_bar(app), "and it goes when the set does"
+
+
+async def test_an_abandoned_cell_is_taken_off_the_count(app: SpoiderApp):
+    """A new cell that is escaped was never a cell: the count comes back with it gone."""
+    async with app.run_test(size=(120, 30)) as pilot:
+        _branch, first, _second, _other = a_branch(app)
+        app.select(first.id)
+        await pilot.pause()
+        before = app.stat_text()
+
+        await pilot.press("enter")  # a new sibling, opened for typing
+        await pilot.pause()
+        assert app.mm.count() > 1
+
+        await pilot.press("escape")  # leave it without words: it was only a promise
+        await pilot.pause()
+
+        assert app.stat_text() == before, "the count is back"
+        assert before in top_bar(app)
+
+
+async def test_a_cell_opened_in_the_stack_does_not_light_the_map_count(app: SpoiderApp):
+    """The cells counted at the top are the map's, and a stack cell is not one of them."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        branch, _first, _second, _other = a_branch(app)
+        app.select(branch.id)
+        await pilot.pause()
+        assert app.in_main_pane, "the map has the keys"
+
+        app.action_cut()
+        await pilot.pause()
+        app.action_toggle_stack()
+        await pilot.pause()
+        assert not app.in_main_pane
+
+        app.action_edit()  # a cell opened in the column
+        await pilot.pause()
+        assert app.editing and app.stack_open
+        assert not app.in_main_pane, "editing in the stack is still the stack"

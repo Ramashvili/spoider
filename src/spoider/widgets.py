@@ -391,6 +391,9 @@ class MindMapView(Widget, can_focus=True):
         A run of a dozen cells is still a handful of rows, and a whole row is cheaper to draw than
         the picture; a selection that changes more cells than a screen holds is repainted whole.
         """
+        # the top bar counts what is picked and says where the keys are, so a selection is a
+        # change to the chrome as well as to the picture
+        self.spoider._refresh_chrome()
         changed = before ^ after
         if not changed:
             return

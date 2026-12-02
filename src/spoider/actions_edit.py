@@ -451,6 +451,7 @@ class EditActions:
                     self._undo.pop()
                 if self.stack_open:
                     self._stack_changed()
+                self._refresh_chrome()  # the count of cells is one cell out of date otherwise
             self._sync_footer()
             self.view.refresh_map()
             self._release_cell()
