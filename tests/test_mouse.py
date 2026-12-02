@@ -1609,10 +1609,11 @@ async def test_the_cell_a_drag_would_land_on_goes_white(app: SpoiderApp):
         board = view.screen_cells()
 
         def styles_of(node_id: str) -> set[str]:
+            """The corner and a letter of a cell: the arrow in a destination's wall is its own case."""
             box = view.layout_.box(node_id)
             assert box is not None
             x, y = box.x - view._offset_x, box.y - view._offset_y
-            return {board[y][x][1], board[y + 1][x][1], board[y + 1][x + 1][1]}
+            return {board[y][x][1], board[y + 1][x + 1][1]}
 
         landed = styles_of(other.id)
         assert landed == {""}, f"the destination is plain, not coloured: {landed}"
@@ -1624,14 +1625,21 @@ async def test_the_cell_a_drag_would_land_on_goes_white(app: SpoiderApp):
         assert other.id not in view._chosen(), "and the destination is not part of the set"
 
 
-def test_each_wall_says_which_way_its_branch_arrives():
-    from spoider.render import DROP_ARROWS
+def test_each_wall_says_which_way_its_children_hang():
+    from spoider.render import CHILD_WALL, DROP_ARROWS
 
     assert DROP_ARROWS == {"top": "^", "bottom": "v", "left": "<", "right": ">"}
+    assert CHILD_WALL == {
+        "right": "right",
+        "left": "left",
+        "down": "bottom",
+        "up": "top",
+        "column": "bottom",
+    }
 
 
 async def test_the_destination_wall_is_blocks_with_an_arrow_in_the_middle(app: SpoiderApp):
-    """The wall the branch arrives through turns solid, and its middle says which wall it is."""
+    """The wall a new child would hang from turns solid, and its middle says which wall it is."""
     async with app.run_test(size=(70, 20)) as pilot:
         _branch, first, _second, other = a_branch(app)
         view = app.query_one(MindMapView)
@@ -1644,13 +1652,16 @@ async def test_the_destination_wall_is_blocks_with_an_arrow_in_the_middle(app: S
         box = view.layout_.box(other.id)
         assert box is not None
         side = view.drop_side(view.layout_)
-        assert side == "right", "in this shape the parent stands to the right of its child"
+        assert side == "left", "this cell's children hang to its left"
 
         cells = view.screen_cells()
-        column = box.right - view._offset_x
+        column = box.x - view._offset_x
         rows = [box.y + index - view._offset_y for index in range(box.h)]
         wall = [cells[row][column] for row in rows]
 
-        assert wall[box.h // 2][0] == ">", f"the middle says which wall: {wall}"
+        assert wall[box.h // 2][0] == "<", f"the middle says which wall: {wall}"
         assert wall[0][0] == "█" and wall[-1][0] == "█", f"and the ends are blocks: {wall}"
-        assert {style for _char, style in wall} == {""}, "all of it white"
+        assert wall[box.h // 2][1] == "reverse", "the arrow is the one cell turned round"
+        assert {style for index, (_char, style) in enumerate(wall) if index != box.h // 2} == {
+            ""
+        }, "the rest of the wall is white, not reversed"

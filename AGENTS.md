@@ -389,9 +389,9 @@ setting that only took effect after a restart looked broken, and this was the on
 
 A drag lights the cell it would land on, and lights it differently from the cells it is carrying:
 the carried cells wear the reverse block, the destination wears the terminal's own foreground with no
-colour and no reverse (`build_grid(drop=...)`). The wall its connector arrives through is drawn in
-full blocks with an arrow in the middle of it, and that side is read from where the parent's box
-stands rather than from the name of the shape, so every shape answers correctly. Those cells are
+colour and no reverse (`build_grid(drop=...)`). The wall its children hang from is drawn in full blocks with a
+reversed arrow in the middle of it — the side comes from the box's flow, so a branch hangs children
+beside a cell, a pyramid below it, a bush above it, and an outline off the trunk. Those cells are
 written after `Grid.finalize()`, because finalize turns the box's edges into glyphs and would paint
 over them. One means "this is coming with me", the other means
 "this is where it goes", and a reader who cannot tell them apart is being shown one highlight twice.

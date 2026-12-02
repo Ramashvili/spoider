@@ -20,6 +20,7 @@ from .chrome import DIVIDER
 from .layout import BOX_H, PAD, Layout, box_height, caret_pos, compute, index_at, mark_cells
 from .properties import sections
 from .render import (
+    CHILD_WALL,
     DEPTH_COLORS,
     LINK_COLOR,
     STACK_START,
@@ -616,27 +617,18 @@ class MindMapView(Widget, can_focus=True):
         self._panel_top = 2
 
     def drop_side(self, layout: Layout) -> str | None:
-        """The wall of the cell a drag would land on that its connector comes through.
+        """The wall of the cell a drag would land on: the side its own children hang from.
 
-        Taken from where the parent's box stands rather than from the name of the shape, so a map
-        in any of the shapes answers correctly: a parent above the cell makes the connector arrive
-        through the top, one to the left through the left, and the root has no connector at all.
+        Not the side its parent is on — the cell a cell goes into is the side the branch grows, and
+        the drop is offering a cell a new child. The direction comes from the box's flow, so the
+        tree shape decides it rather than this code: a branch hangs its children beside it, a
+        pyramid below it, a bush above it, and an outline off the trunk beneath.
         """
         node_id = self.hold.drop
         if node_id is None or not layout.walls:
             return None
         box = layout.box(node_id)
-        parent = self.spoider.document.parent(node_id) if node_id else None
-        above = layout.box(parent.id) if parent is not None else None
-        if box is None or above is None:
-            return None
-        if above.x + above.w <= box.x:
-            return "left"
-        if above.y + above.h <= box.y:
-            return "top"
-        if box.x + box.w <= above.x:
-            return "right"
-        return "bottom"
+        return CHILD_WALL.get(box.flow) if box is not None else None
 
     def _chosen(self) -> tuple[str, ...]:
         """What wears the reverse: one thing at a time, and nothing while a bar has the keys.

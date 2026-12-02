@@ -284,10 +284,10 @@ def build_grid(
     # separate line from the parent down to each child in turn costs n(n+1)/2 cells
     # for n children — a 4 000-sibling map spent four seconds rebuilding the grid on
     # every cursor move. The spine covers the same rows, once.
-    # The destination's connector wall: blocks, and an arrow where the connector arrives. Held
-    # until after the links are drawn, because a link is drawn into that same wall and would paint
-    # over the arrow it is supposed to point at.
-    wall: list[tuple[int, int, str]] = []
+    # The destination's wall: blocks, and a reversed arrow in the middle of it. Held until after
+    # the links are drawn, because a link is drawn into that same wall and would paint over the
+    # arrow it is supposed to point at.
+    wall: list[tuple[int, int, str, bool]] = []
     if drop is not None and drop_side is not None and layout.walls:
         landed = layout.box(drop)
         if landed is not None:
@@ -320,33 +320,37 @@ def build_grid(
             )
     _draw_spines(grid, spines)
     grid.finalize()  # the edges become glyphs here, and would paint over the wall if it came first
-    for x, y, char in wall:
-        grid.put(x, y, char, node_style(None, False))
+    for x, y, char, reversed_cell in wall:
+        # the arrow is the one cell turned round, so the eye finds the middle of the wall at once
+        grid.put(x, y, char, node_style(None, reversed_cell))
     return grid
 
 
-#: What each wall of a cell stands in for: the side a connector arrives from, and the arrow that
-#: says so. A parent above arrives through the top, one to the left through the left.
+#: What each wall of a cell stands in for: the side, and the arrow that points at it.
 DROP_ARROWS = {"top": "^", "bottom": "v", "left": "<", "right": ">"}
 
+#: The wall a cell's children hang from, read off the direction the box's children flow. An
+#: outline hangs them all off one trunk below, so its trunk stands in for "down".
+CHILD_WALL = {"right": "right", "left": "left", "down": "bottom", "up": "top", "column": "bottom"}
 
-def _drop_wall(box: Placed, side: str) -> list[tuple[int, int, str]]:
+
+def _drop_wall(box: Placed, side: str) -> list[tuple[int, int, str, bool]]:
     """The cells of a box's wall, as full blocks, with the arrow of its side in the middle.
 
-    A wall is a line of one character where a thin border was, so the cell reads as a solid white
-    block on the side the branch comes from; the middle of it carries the arrow, which is the one
-    place the direction is said.
+    A wall is a line of one character where a thin border was, so the cell reads as a solid block on
+    the side its children would hang from; the middle carries the arrow, and it is the only cell of
+    the wall drawn reversed, which is what marks it as the one place the direction is said.
     """
     arrow = DROP_ARROWS[side]
     if side in ("left", "right"):
         x = box.x if side == "left" else box.right
         rows = list(range(box.y, box.bottom + 1))
         middle = rows[box.h // 2]
-        return [(x, y, arrow if y == middle else "█") for y in rows]
+        return [(x, y, arrow if y == middle else "█", y == middle) for y in rows]
     y = box.y if side == "top" else box.bottom
     columns = list(range(box.x, box.right + 1))
     middle = columns[box.w // 2]
-    return [(x, y, arrow if x == middle else "█") for x in columns]
+    return [(x, y, arrow if x == middle else "█", x == middle) for x in columns]
 
 
 #: Pictures are cached per block of the map rather than per camera position. A caret moving
