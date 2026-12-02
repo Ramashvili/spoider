@@ -733,15 +733,20 @@ async def open_cell(app: SpoiderApp, node_id: str, pilot) -> MindMapView:
 
 
 def text_place(view: MindMapView, node, row: int = 0, column: int = 0) -> tuple[int, int]:
-    """The point inside a cell's text where a character stands."""
+    """The point in the widget where a character of a cell's text stands.
+
+    The box is laid out in the picture's coordinates and drawn through the camera, so the point on
+    the screen is the box's own less where the camera is: the other way round from `text_point`.
+    """
+    view._settle()
     box = view.layout_.box(node.id)
     assert box is not None
     walls = view.layout_.walls
     from spoider.layout import PAD
 
     return (
-        box.x + (1 if walls else 0) + PAD + column,
-        box.y + (1 if walls else 0) + row,
+        box.x + (1 if walls else 0) + PAD + column - view._offset_x,
+        box.y + (1 if walls else 0) + row - view._offset_y,
     )
 
 
@@ -1522,3 +1527,31 @@ async def test_a_single_dragged_cell_is_not_a_multi_selection(app: SpoiderApp):
         assert app.picks == set(), "and it is the cursor, not a set of one"
         assert app.pick_stat() == ""
         assert app.place == "main pane"
+
+
+async def test_the_text_of_an_open_cell_is_found_where_it_is_drawn(app: SpoiderApp):
+    """A cell opened in the map is drawn through the camera, and the pointer must go through it."""
+    from textual.geometry import Offset
+
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, first, _second, _other = a_branch(app)
+        first.text = "hello wide world"
+        view = await open_cell(app, first.id, pilot)
+
+        for column in (0, 6, 10):
+            point = text_place(view, first, 0, column)
+            assert view.text_point(*point) == column, f"column {column} is where it is drawn"
+
+        # and again with the picture moved under a still caret, which is where the old arithmetic
+        # drifted by whole cells
+        view.pan_by(7, 3)
+        await pilot.pause()
+        point = text_place(view, first, 0, 6)
+        assert view.text_point(*point) == 6, "the camera is part of the answer"
+
+        await view.on_mouse_down(a_press(view, *point))
+        await pilot.pause()
+        assert app._buffer.caret == 6, "and a press there puts the caret there"
+        assert app.editing, "inside the cell, not outside it"
+
+        app.mouse_position = Offset(view.region.x + point[0], view.region.y + point[1])

@@ -1270,6 +1270,7 @@ class MindMapView(Widget, can_focus=True):
         typed into may be in the stack rather than the map, so it is looked for in the picture it
         is drawn in, and the point is brought into that picture's own coordinates first.
         """
+        self._settle()  # the camera the cell was drawn with, which is where the point must land
         node = self.spoider.node
         if node is None or node.preview is None:
             return None
@@ -1280,6 +1281,10 @@ class MindMapView(Widget, can_focus=True):
             x, y = x - left, y - top
         else:
             layout = self.layout_
+            # the map's boxes are laid out in the picture's coordinates and drawn through the
+            # camera: a point in the widget is a point on the picture plus where the camera is,
+            # which is what `cell_at` has always done and this had not
+            x, y = x + self._offset_x, y + self._offset_y
         box = layout.box(node.id)
         if box is None:
             return None
