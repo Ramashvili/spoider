@@ -968,6 +968,12 @@ class MindMapView(Widget, can_focus=True):
             return None
         return self.layout_.hit(self._offset_x + x, self._offset_y + y)
 
+    def _panned(self, moved: bool) -> None:
+        """The picture moved, or it did not: it is drawn again only when it did."""
+        if moved:
+            self._forget()
+            self.refresh()
+
     def pan_by(self, dx: int, dy: int) -> None:
         """Move the picture under a still caret: what the wheel and a drag do to the view.
 
@@ -977,11 +983,9 @@ class MindMapView(Widget, can_focus=True):
         layout = self.layout_
         x = max(-layout.width, min(self._pan_x + dx, layout.width))
         y = max(-layout.height, min(self._pan_y + dy, layout.height))
-        if (x, y) == (self._pan_x, self._pan_y):
-            return  # against an edge: nothing moved, so nothing is redrawn
+        moved = (x, y) != (self._pan_x, self._pan_y)
         self._pan_x, self._pan_y = x, y
-        self._forget()
-        self.refresh()
+        self._panned(moved)  # against an edge nothing moved, and nothing is redrawn
 
     def reset_pan(self) -> None:
         """Put the caret back in the middle of the window: what any keyboard move means."""
@@ -1006,10 +1010,7 @@ class MindMapView(Widget, can_focus=True):
         # across, the pan is a shift of the page rather than a move of it: a hand that moves right
         # shows what is further left, so the page's own shift goes the other way
         self._panel_pan_x -= dx
-        if self._panel_origin(panel, *self.size) == before:
-            return  # at the stack's own end: the pan was brought back, and nothing is redrawn
-        self._forget()
-        self.refresh()
+        self._panned(self._panel_origin(panel, *self.size) != before)
 
     def wall(self) -> int:
         """The column the stack's wall stands in: from here right is the stack's picture.
@@ -1117,7 +1118,6 @@ class MindMapView(Widget, can_focus=True):
         over = self.cell_anywhere(int(event.x), int(event.y))
         self.hold.drop = over if over is not None and over != pressed else None
         self.refresh()
-        self.hold.moved_to = (int(event.x), int(event.y))
 
     def _count_click(self) -> int:
         """How many presses in a row this is: one, two for a word, three for all of it."""
@@ -1196,9 +1196,9 @@ class MindMapView(Widget, can_focus=True):
     def _scroll_step(self) -> None:
         """One tick of the held middle button: away from where it went down, faster further off.
 
-        The speed is `abs(delta) ** SCROLL_POWER` cells a second on each axis, counted in
-        thousandths and carried between ticks, so a pointer a cell off creeps instead of stalling
-        and one far off runs.
+        The speed is `min(SCROLL_CEILING, SCROLL_ACCELERATION * delta ** 2 + SCROLL_STEP)` cells a
+        second on each axis, counted in thousandths and carried between ticks, so a pointer a cell
+        off creeps instead of stalling and one far off runs.
         """
         if self.hold.scroll_from is None:
             self._stop_scrolling()
@@ -1449,7 +1449,6 @@ class MindMapView(Widget, can_focus=True):
         event.stop()
         self.hold.pane = self.pane_at(int(event.x))
         self.hold.press = (event.x, event.y, node_id)
-        self.hold.moved_to = (event.x, event.y)
         self.hold.dragged = False
         if node_id is None:
             return

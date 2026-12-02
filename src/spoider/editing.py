@@ -109,30 +109,38 @@ class Buffer:
     def word_bounds(self, index: int) -> tuple[int, int]:
         """The word around a place: from its first letter to the place after its last.
 
-        Words are runs between spaces, which is what a reader means by double-clicking: a place
-        that sits on a space takes the word after it, and the last word takes the place after it
-        rather than nothing.
+        Words are runs between spaces, which is what a reader means by double-clicking. A place
+        inside a word takes that word; a place on a space takes the word after it; and a place at
+        the very end of the text takes the word the text ends with, which is where a press past the
+        last letter lands.
         """
         place = max(0, min(index, len(self.text)))
 
-        def word_at(start: int) -> tuple[int, int]:
-            while start < len(self.text) and self.text[start].isspace():
-                start += 1
+        def before(stop: int) -> int:
+            start = stop
+            while start > 0 and not self.text[start - 1].isspace():
+                start -= 1
+            return start
+
+        def after(start: int) -> tuple[int, int]:
             end = start
+            while end < len(self.text) and self.text[end].isspace():
+                end += 1
+            start = end
             while end < len(self.text) and not self.text[end].isspace():
                 end += 1
             return start, end
 
-        if place > 0 and place < len(self.text) and not self.text[place].isspace():
-            # inside a word: walk back to where it began
-            start = place
-            while start > 0 and not self.text[start - 1].isspace():
-                start -= 1
+        if place == len(self.text):
+            if place > 0 and not self.text[place - 1].isspace():
+                return before(place), place
+            return place, place
+        if place > 0 and not self.text[place].isspace():
             end = place
             while end < len(self.text) and not self.text[end].isspace():
                 end += 1
-            return start, end
-        return word_at(place)
+            return before(place), end
+        return after(place)
 
     def select_word(self, index: int) -> None:
         """Double-click: the word under the place becomes the selection."""

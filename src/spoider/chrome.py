@@ -178,8 +178,10 @@ def entry(key: str, label: str, *, literal: bool = False, press: str = "") -> Te
     """
     chunk = Hint()
     # the cap is what a person reads; the key is what a press hands over, in the spelling a
-    # terminal uses: `?` is `question_mark`, `,` is `comma`
-    chunk.key = WANTED.get(press or key, press or key) if not literal else WANTED.get(press, press)
+    # terminal uses: `?` is `question_mark`, `,` is `comma`. A hand-written cap stands for the
+    # key it names, if it names one at all
+    pressed = press if literal else key
+    chunk.key = WANTED.get(pressed, pressed)
     chunk.append(f" {key if literal else key_cap(key)} ", style=CAP_STYLE)
     chunk.append(f"{label} ")
     return chunk

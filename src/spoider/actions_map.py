@@ -306,8 +306,8 @@ class MapActions:
         self.selected = order[target]
         # the run is the same store the mouse fills: shift+arrow replaces what was picked, rather
         # than growing a second selection beside it
-        self.picks = set(self.document.range_between(self.anchor, self.selected))
-        self.view.refresh_selection(was, self.picks)
+        self.hold_selection(self.document.range_between(self.anchor, self.selected))
+        self.view.refresh_selection(was, set(self.selected_ids))
     def action_select_all(self) -> None:
         """^A — the whole text while a cell is being typed into, every sibling on
         the map (which is what a run is: siblings, never cousins)."""
@@ -323,8 +323,8 @@ class MapActions:
         was = set(self.selected_ids)
         self.anchor = order[0]
         self.selected = order[-1]
-        self.picks = set(order)
-        self.view.refresh_selection(was, self.picks)
+        self.hold_selection(order)
+        self.view.refresh_selection(was, set(self.selected_ids))
     def leave_sub_state(self) -> bool:
         """Leave the innermost sub-state the pane is in, and say whether there was one.
 
@@ -368,7 +368,7 @@ class MapActions:
         else:
             self._mark_dirty()
         self.anchor = None
-        self.picks = set(movable)
+        self.hold_selection(movable)
         self.selected = movable[0]
         self.view.refresh_map()
 

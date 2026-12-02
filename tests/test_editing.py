@@ -280,3 +280,15 @@ def test_reflow_collapses_the_tabs_it_is_given():
 
 def test_reflow_of_an_empty_line_is_an_empty_line():
     assert reflow("", 20) == ""
+
+
+def test_double_clicking_past_the_last_letter_selects_that_word():
+    """The end of the text is the end of its last word, not a place with nothing under it."""
+    buffer = at("one two three", 13)
+
+    buffer.select_word(13)
+    assert buffer.selected_text() == "three"
+
+    buffer = at("one two ", 8)  # a space at the end has no word after it
+    buffer.select_word(8)
+    assert buffer.selected_text() == ""

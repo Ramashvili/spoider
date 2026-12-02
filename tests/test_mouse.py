@@ -1506,3 +1506,19 @@ async def test_a_setting_turned_round_between_presses_is_the_one_that_counts(app
         assert view._pan_x == 0, "a moving press pulls on its timer, it does not drag the picture"
 
         view.on_mouse_up(a_release(view, point[0] + 12, point[1], button=2))
+
+
+async def test_a_single_dragged_cell_is_not_a_multi_selection(app: SpoiderApp):
+    """A set of one is the cursor: it draws, counts and reads as one cell, not as a set."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, first, _second, other = a_branch(app)
+        view = app.query_one(MindMapView)
+        await view.on_mouse_down(a_press(view, *view.point_of(first.id)))
+        view.on_mouse_move(a_move(view, *view.point_of(other.id)))
+        view.on_mouse_up(a_release(view, *view.point_of(other.id)))
+        await pilot.pause()
+
+        assert app.mm.parent(first.id).id == other.id, "the cell moved"
+        assert app.picks == set(), "and it is the cursor, not a set of one"
+        assert app.pick_stat() == ""
+        assert app.place == "main pane"

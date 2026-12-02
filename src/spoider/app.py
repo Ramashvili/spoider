@@ -1027,11 +1027,12 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         return "1 cell" if cells == 1 else f"{cells} cells"
 
     def pick_stat(self) -> str:
-        """How many cells are picked by hand, or nothing when the selection is one cell."""
-        picked = len(self.picks)
-        if not picked:
-            return ""
-        return "1 picked" if picked == 1 else f"{picked} picked"
+        """How many cells are picked by hand, or nothing when the selection is one cell.
+
+        The set is either empty or a real one — `hold_selection` keeps it so — which is why there
+        is no count of one to print.
+        """
+        return f"{len(self.picks)} picked" if self.picks else ""
 
     def find_stat(self) -> str:
         """How many cells a search found, or nothing when no search is running."""
@@ -1245,7 +1246,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
             chosen.add(node_id)
             self.selected = node_id
         self.anchor = None
-        self.picks = chosen if len(chosen) > 1 else set()
+        self.hold_selection(chosen)
         self.view.refresh_selection(was, set(self.selected_ids))
 
     def _push_undo(self, cells: tuple[CellSteps, ...] = ()) -> None:
@@ -1401,6 +1402,16 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         self._set_terminal_title()
         self._refresh_chrome()
         return True
+
+    def hold_selection(self, chosen: Iterable[str]) -> None:
+        """Keep a set of cells as the selection, one cell being no set at all.
+
+        `picks` is either empty or holds more than one cell: a set of one draws, counts and is
+        acted on exactly as the cursor alone is, so it is stored as the cursor alone. Every path
+        that fills the selection comes through here, so nothing can leave a set of one behind.
+        """
+        picked = set(chosen)
+        self.picks = picked if len(picked) > 1 else set()
 
     def _settle_picks(self) -> None:
         """Forget picks whose cells are no longer in the document.
