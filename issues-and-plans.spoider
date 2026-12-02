@@ -11,8 +11,8 @@
     "❌",
     "💤"
   ],
-  "justify": 40,
-  "cursor": "a72f659b6e4e",
+  "justify": 50,
+  "cursor": "08048bdbb41d",
   "root": {
     "id": "08048bdbb41d",
     "text": "spoider development",
@@ -20,18 +20,63 @@
     "mark": null,
     "children": [
       {
+        "id": "e58cc8120b6d",
+        "text": "fix bugs",
+        "collapsed": false,
+        "mark": null,
+        "children": [
+          {
+            "id": "9cb7f1f3de7a",
+            "text": "when wide glyphs are covered by another item\n(cross, widget, off the edge), the rest of the\nlayout does not account for their width. Some line\nbecome off by that width difference.",
+            "collapsed": false,
+            "mark": null,
+            "children": []
+          },
+          {
+            "id": "a72f659b6e4e",
+            "text": "app opened from desktop launcher\nautomatically saves files directly to home\nfolder without saying it",
+            "collapsed": false,
+            "mark": "❓",
+            "children": [
+              {
+                "id": "3118ae02735e",
+                "text": "some minimal file manager-like function for\nthose who launch it as an app from desktop\nlauncher",
+                "collapsed": false,
+                "mark": "❓",
+                "children": []
+              },
+              {
+                "id": "9b55dd70956b",
+                "text": "or just have the full path prefilled in save prompt",
+                "collapsed": false,
+                "mark": "❓",
+                "children": []
+              },
+              {
+                "id": "f3b3a36e2071",
+                "text": "or make it spawn systems file browser",
+                "collapsed": false,
+                "mark": "❌",
+                "children": [
+                  {
+                    "id": "ca51c2a0419a",
+                    "text": "does not fit a TUI app",
+                    "collapsed": false,
+                    "mark": null,
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
         "id": "f5103208ce96",
         "text": "add features",
         "collapsed": false,
         "mark": null,
         "children": [
-          {
-            "id": "0d9f355649a8",
-            "text": "bring back mouse support",
-            "collapsed": false,
-            "mark": null,
-            "children": []
-          },
           {
             "id": "8cd6f26420fe",
             "text": "implement export options into UI",
@@ -63,7 +108,7 @@
           },
           {
             "id": "7b2d92fa3776",
-            "text": "ability to have links in cells",
+            "text": "ability to have links in cell",
             "collapsed": true,
             "mark": null,
             "children": [
@@ -106,10 +151,17 @@
             ]
           },
           {
-            "id": "28bd4c40fe32",
-            "text": "allow to pipe svgs into other linux commands",
+            "id": "3f7692c35d74",
+            "text": "make a way to import from other common mindmap formats",
             "collapsed": false,
             "mark": null,
+            "children": []
+          },
+          {
+            "id": "28bd4c40fe32",
+            "text": "allow to pipe svgs into other linux commands",
+            "collapsed": true,
+            "mark": "❓",
             "children": [
               {
                 "id": "b783a340ede7",
@@ -117,86 +169,49 @@
                 "collapsed": false,
                 "mark": null,
                 "children": []
+              },
+              {
+                "id": "38ac35f5bfe4",
+                "text": "now it is mandatory to give a --output",
+                "collapsed": false,
+                "mark": null,
+                "children": []
               }
             ]
           },
           {
-            "id": "46c37f6d66f2",
-            "text": "allow to export svg with transparent background",
-            "collapsed": false,
-            "mark": null,
-            "children": []
-          },
-          {
-            "id": "3f7692c35d74",
-            "text": "make a way to import from other common mindmap formats",
-            "collapsed": false,
-            "mark": null,
-            "children": []
-          }
-        ]
-      },
-      {
-        "id": "e58cc8120b6d",
-        "text": "fix bugs",
-        "collapsed": false,
-        "mark": null,
-        "children": [
-          {
-            "id": "a72f659b6e4e",
-            "text": "app opened from desktop launcher\nautomatically saves files directly to home\nfolder without saying it",
+            "id": "433a126d2f9b",
+            "text": "a different cell content types",
             "collapsed": true,
             "mark": "❓",
             "children": [
               {
-                "id": "3118ae02735e",
-                "text": "some minimal file manager-like function for\nthose who launch it as an app from desktop\nlauncher",
+                "id": "c81a18efb944",
+                "text": "text (like now)",
                 "collapsed": false,
-                "mark": "❌",
+                "mark": null,
                 "children": []
               },
               {
-                "id": "f3b3a36e2071",
-                "text": "or make it spawn systems file browser",
+                "id": "0e8c49d8e08e",
+                "text": "table",
                 "collapsed": false,
-                "mark": "❌",
-                "children": []
+                "mark": null,
+                "children": [
+                  {
+                    "id": "ca867a2683d7",
+                    "text": "similar to spreadsheet tables but simple",
+                    "collapsed": false,
+                    "mark": null,
+                    "children": []
+                  }
+                ]
               },
               {
-                "id": "9b55dd70956b",
-                "text": "or just have the full path prefilled in save prompt",
+                "id": "aabe5cd12b8c",
+                "text": "mermaid graphs",
                 "collapsed": false,
                 "mark": "❓",
-                "children": []
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "id": "12a106e7c43e",
-        "text": "README",
-        "collapsed": false,
-        "mark": null,
-        "children": [
-          {
-            "id": "7a902a791464",
-            "text": "Recomendation: specifying font embeds it in svg.\nElse there is a risk that it will not be\ndrawn nicely",
-            "collapsed": true,
-            "mark": null,
-            "children": [
-              {
-                "id": "89b4a6169833",
-                "text": "maybe make it so that user must specify font?\nbecause not specifying makes it look ugly",
-                "collapsed": false,
-                "mark": null,
-                "children": []
-              },
-              {
-                "id": "1f8cb08b8ade",
-                "text": "in README and as a Warning when font not specified with a command",
-                "collapsed": false,
-                "mark": null,
                 "children": []
               }
             ]
@@ -211,6 +226,13 @@
         "children": []
       },
       {
+        "id": "12a106e7c43e",
+        "text": "README",
+        "collapsed": false,
+        "mark": null,
+        "children": []
+      },
+      {
         "id": "720dbd712035",
         "text": "security",
         "collapsed": false,
@@ -218,9 +240,9 @@
         "children": [
           {
             "id": "4d87f98a1997",
-            "text": "do one more audit after everything is finished",
+            "text": "do a brief audit and sanity checks after major changes",
             "collapsed": false,
-            "mark": "💤",
+            "mark": "📌",
             "children": []
           }
         ]
@@ -1419,10 +1441,26 @@
         },
         {
           "id": "e35b8fcad6fc",
-          "text": "fixed by type setting each character to\nexact location at the cost of larger\nfile size - about 1.5x",
+          "text": "fixed by type setting each character to\nexact location at the cost of larger\nfile size - about 1.55x",
           "collapsed": false,
           "mark": null,
-          "children": []
+          "children": [
+            {
+              "id": "c586260e6b35",
+              "text": "otherwise check that coresponds to the\ntable in README. Check for general\nconsistency across our documents and\nplaces in the app.",
+              "collapsed": false,
+              "mark": null,
+              "children": [
+                {
+                  "id": "4b74ddd8335e",
+                  "text": "the README can have some groups of\nactions abstracted, such as\n`Shift+arrows` to sellect multiple cells",
+                  "collapsed": false,
+                  "mark": null,
+                  "children": []
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -1510,21 +1548,151 @@
           "collapsed": false,
           "mark": null,
           "children": []
+        }
+      ]
+    },
+    {
+      "id": "7a902a791464",
+      "text": "Recomendation: specifying font embeds it in svg.\nElse there is a risk that it will not be\ndrawn nicely",
+      "collapsed": true,
+      "mark": "❌",
+      "children": [
+        {
+          "id": "89b4a6169833",
+          "text": "maybe make it so that user must specify font?\nbecause not specifying makes it look ugly",
+          "collapsed": false,
+          "mark": "❌",
+          "children": []
         },
         {
-          "id": "c586260e6b35",
-          "text": "otherwise check that coresponds to the\ntable in README. Check for general\nconsistency across our documents and\nplaces in the app.",
+          "id": "1f8cb08b8ade",
+          "text": "in README and as a Warning when font not specified with a command",
+          "collapsed": false,
+          "mark": "❌",
+          "children": []
+        },
+        {
+          "id": "1c4793cd8abd",
+          "text": "we now ship a DejaVu-mono with the app.\nMissing --font will select DejaVu as default",
+          "collapsed": false,
+          "mark": "✅",
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "46c37f6d66f2",
+      "text": "allow to export svg with transparent background",
+      "collapsed": false,
+      "mark": "❌",
+      "children": [
+        {
+          "id": "5e2e1dfe0641",
+          "text": "bloat. Rare usecase can go delete\nbackground manually",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "0d9f355649a8",
+      "text": "bring back mouse support",
+      "collapsed": false,
+      "mark": "✅",
+      "children": [
+        {
+          "id": "e5ba338f8b9b",
+          "text": "autoscroll",
           "collapsed": false,
           "mark": null,
           "children": [
             {
-              "id": "4b74ddd8335e",
-              "text": "the README can have some groups of\nactions abstracted, such as\n`Shift+arrows` to sellect multiple cells",
+              "id": "3f809bc80330",
+              "text": "true/false",
               "collapsed": false,
               "mark": null,
               "children": []
             }
           ]
+        },
+        {
+          "id": "14d0d0ccfa4d",
+          "text": "panning",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        },
+        {
+          "id": "adf044225b90",
+          "text": "selecting",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        },
+        {
+          "id": "f9295de36e87",
+          "text": "double clilck",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        },
+        {
+          "id": "548c5cc8757c",
+          "text": "text select",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        },
+        {
+          "id": "131abd24c67c",
+          "text": "dragging",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        },
+        {
+          "id": "808c368a896f",
+          "text": "tabs",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        },
+        {
+          "id": "3b76904c9acd",
+          "text": "scrollbar",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        },
+        {
+          "id": "064d43984717",
+          "text": "buttons",
+          "collapsed": false,
+          "mark": null,
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "7ce42765d038",
+      "text": "make info widget take into account new items and\nmake it show sub-states (find, multi-select)",
+      "collapsed": false,
+      "mark": "✅",
+      "children": []
+    },
+    {
+      "id": "a907d6b19e95",
+      "text": "make better gray cross when scrolling with middle mouse",
+      "collapsed": false,
+      "mark": "✅",
+      "children": [
+        {
+          "id": "f829a2cc2435",
+          "text": "make middle character full gray",
+          "collapsed": false,
+          "mark": null,
+          "children": []
         }
       ]
     }
