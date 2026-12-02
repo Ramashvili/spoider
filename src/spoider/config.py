@@ -59,8 +59,8 @@ class Config:
     #: pane. True makes the press a pull instead — the browser's gesture: the picture moves away
     #: from where the button went down, faster the further the pointer is pulled.
     middle_button_autoscroll: bool = False
-    #: What the pull's own speed curve is multiplied by: 1 is the built-in pace, 0 stops the
-    #: picture moving at all, and 10 is ten times as fast.
+    #: What the pull's own speed curve is multiplied by: 1 is the built-in pace, and the file may
+    #: ask for anything from 0.1 to 10 — a value outside that is brought to the edge.
     autoscroll_speed_multiplier: float = 1.0
     #: The spoider version that wrote this file, so a later one can tell whether the
     #: settings in it still mean what they meant. Empty in a file written by hand.
@@ -182,7 +182,7 @@ def parse(text: str, known: Collection[str] | None = None) -> Config:
             config.middle_button_autoscroll = value.lower() in TRUE_WORDS
         elif name == "autoscroll_speed_multiplier":
             try:
-                config.autoscroll_speed_multiplier = max(0.0, min(float(value), 10.0))
+                config.autoscroll_speed_multiplier = max(0.1, min(float(value), 10.0))
             except ValueError:
                 pass
         elif name == "marks_default":
@@ -505,8 +505,7 @@ def render_config(
         "# moves smoothly under it in a direction of the pointer.",
         "# If 'false', middle mouse button grabs the view",
         f"{INDENT}middle_button_autoscroll = {yes(config.middle_button_autoscroll)}",
-        "# what the pull's speed is multiplied by: 1.00 is the built-in pace, 0.00 holds the",
-        "# picture still, 10.00 is ten times as fast",
+        "# from 0.1 to 10: how much faster than the built-in pace the pull runs; anything else is capped",
         f"{INDENT}autoscroll_speed_multiplier = {config.autoscroll_speed_multiplier:.2f}",
         "",
         *banner("# Appearance"),

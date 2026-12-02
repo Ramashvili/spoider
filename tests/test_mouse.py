@@ -972,12 +972,15 @@ async def test_the_speed_is_a_fifth_of_the_distance_squared_plus_a_step(app: Spo
         assert view._pull(40) == round(view.AUTOSCROLL_SPEED_CEILING * per_tick), (
             "forty is the ceiling"
         )
-        assert view._pull(60) == view._pull(40), "which is a ceiling, not a slope"
+        assert view._pull(60) == view._pull(40), "a ceiling, not a slope"
+        across = view.AUTOSCROLL_SPEED_CEILING * view.AUTOSCROLL_WIDE_FACTOR
+        assert view._pull(40, across=True) > view._pull(40), "which is twice as far across"
+        assert view._pull(80, across=True) == round(across * per_tick), "and doubles the ceiling"
         assert view._pull(-10) == -view._pull(10), "a pull the other way is the same speed"
 
         app.config.autoscroll_speed_multiplier = 2.5
         assert view._pull(10) == round(21.8 * 2.5 * per_tick), "the reader's pace is applied"
-        assert view._pull(40) == round(view.AUTOSCROLL_SPEED_CEILING * 2.5 * per_tick), (
+        assert view._pull(80, across=True) == round(across * 2.5 * per_tick), (
             "to the ceiling as much as to the rest"
         )
 
@@ -1086,9 +1089,9 @@ async def test_the_power_is_worked_out_once_while_the_hand_is_still(app: Spoider
         asked: list[int] = []
         was = MindMapView._pull
 
-        def counted(self, away: int) -> int:
+        def counted(self, away: int, *, across: bool = False) -> int:
             asked.append(away)
-            return was(self, away)
+            return was(self, away, across=across)
 
         MindMapView._pull = counted  # type: ignore[method-assign]
         try:
@@ -1150,7 +1153,7 @@ async def test_the_pull_measures_the_pointer_where_it_is_reported(app: SpoiderAp
         view._scroll_step()
 
         assert view.hold.speed_for == (45, 0), "forty-five cells across, none down"
-        assert view._pan_x == -(view._pull(45) // 1000)
+        assert view._pan_x == -(view._pull(45, across=True) // 1000)
 
         # and straight down, still inside the picture: ten rows, not eight or twelve
         view._stop_scrolling()
