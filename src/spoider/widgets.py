@@ -1229,6 +1229,8 @@ class MindMapView(Widget, can_focus=True):
     def on_mouse_up(self, event: events.MouseUp) -> None:
         """The end of a drag: the selection goes under the cell it was let go on."""
         if event.button == 2:
+            # the middle button lets go of the picture, whichever way it was holding it
+            self.hold.grabbed = False
             self._stop_scrolling()
             return
         if self.pane_at(int(event.x)) != self.hold.pane:
@@ -1354,6 +1356,7 @@ class MindMapView(Widget, can_focus=True):
         a pull, a drag and a bar being scrubbed can never be down at once.
         """
         self.hold.scrubbing = False
+        self.hold.grabbed = False
         self._stop_scrolling()
         if self.spoider.mode not in ("keys", "edit"):
             return
@@ -1409,11 +1412,14 @@ class MindMapView(Widget, can_focus=True):
         event.stop()
         self.hold.pane = self.pane_at(int(event.x))
         self.hold.moved_to = (int(event.x), int(event.y))
-        if self.spoider.config.middle_button_autoscroll:
+        # one or the other, and the other one is cleared: a press that found the setting turned
+        # round must not carry the gesture the last press was
+        self.hold.grabbed = not self.spoider.config.middle_button_autoscroll
+        if self.hold.grabbed:
+            self.hold.scroll_from = None
+        else:
             self.hold.scroll_from = (self.region.x + int(event.x), self.region.y + int(event.y))
             self.refresh()  # the marker stands where the button went down
-        else:
-            self.hold.grabbed = True
 
     def _left_press(self, event: events.MouseDown) -> None:
         """Left: the bar, then a cell to go to, to pick, or to open.

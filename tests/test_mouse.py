@@ -1479,3 +1479,30 @@ async def test_a_cell_opened_in_the_stack_does_not_light_the_map_count(app: Spoi
         await pilot.pause()
         assert app.editing and app.stack_open
         assert not app.in_main_pane, "editing in the stack is still the stack"
+
+
+async def test_a_setting_turned_round_between_presses_is_the_one_that_counts(app: SpoiderApp):
+    """The gesture belongs to the press, not to the session: no leftover grab after a pull."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, first, _second, _other = a_branch(app)
+        view = app.query_one(MindMapView)
+        point = view.point_of(first.id)
+        assert point is not None
+
+        # a grab, let go of
+        await view.on_mouse_down(middle_press_at(view, *point))
+        assert view.hold.grabbed
+        view.on_mouse_up(a_release(view, *point, button=2))
+        assert not view.hold.grabbed, "letting go ends the grab"
+
+        # the setting is turned round, as a reload from the file would
+        app.config.middle_button_autoscroll = True
+        await view.on_mouse_down(middle_press_at(view, *point))
+        assert not view.hold.grabbed, "the press is a pull now"
+        assert view.hold.scroll_from is not None, "with its marker"
+
+        view.on_mouse_move(a_move(view, point[0] + 12, point[1], button=2))
+        await pilot.pause()
+        assert view._pan_x == 0, "a moving press pulls on its timer, it does not drag the picture"
+
+        view.on_mouse_up(a_release(view, point[0] + 12, point[1], button=2))
