@@ -223,13 +223,16 @@ def build_grid(
     taken: Collection[str] = (),
     lock_visible: bool = True,
     drop: str | None = None,
+    drop_side: str | None = None,
 ) -> Grid:
     """`selected` is one id or a whole run of them; `lead` is the one the cursor
     is on. One selected cell is its own cursor, so a single selection needs no lead.
 
     `drop` is the cell a drag would land on. It is not part of `selected`: it wears the
     terminal's own foreground instead, frame and text, so a destination reads as somewhere the
-    cells are going rather than as one more cell going with them."""
+    cells are going rather than as one more cell going with them. `drop_side` is the wall of that
+    cell its connector comes through, which is drawn in full blocks with an arrow in the middle of
+    it — the wall itself saying which way the branch arrives."""
     chosen = {selected} if isinstance(selected, str) else set(selected)
     if lead is None and len(chosen) == 1:
         lead = next(iter(chosen))
@@ -281,6 +284,14 @@ def build_grid(
     # separate line from the parent down to each child in turn costs n(n+1)/2 cells
     # for n children — a 4 000-sibling map spent four seconds rebuilding the grid on
     # every cursor move. The spine covers the same rows, once.
+    # The destination's connector wall: blocks, and an arrow where the connector arrives. Held
+    # until after the links are drawn, because a link is drawn into that same wall and would paint
+    # over the arrow it is supposed to point at.
+    wall: list[tuple[int, int, str]] = []
+    if drop is not None and drop_side is not None and layout.walls:
+        landed = layout.box(drop)
+        if landed is not None:
+            wall = _drop_wall(landed, drop_side)
     spines: dict[tuple[str, int], tuple[int, int]] = {}
     for box in layout.boxes.values():
         if box.node.collapsed:
@@ -308,7 +319,34 @@ def build_grid(
                 grid, box, child_box, walls=layout.walls, spines=spines, bands=layout.bands
             )
     _draw_spines(grid, spines)
-    return grid.finalize()
+    grid.finalize()  # the edges become glyphs here, and would paint over the wall if it came first
+    for x, y, char in wall:
+        grid.put(x, y, char, node_style(None, False))
+    return grid
+
+
+#: What each wall of a cell stands in for: the side a connector arrives from, and the arrow that
+#: says so. A parent above arrives through the top, one to the left through the left.
+DROP_ARROWS = {"top": "^", "bottom": "v", "left": "<", "right": ">"}
+
+
+def _drop_wall(box: Placed, side: str) -> list[tuple[int, int, str]]:
+    """The cells of a box's wall, as full blocks, with the arrow of its side in the middle.
+
+    A wall is a line of one character where a thin border was, so the cell reads as a solid white
+    block on the side the branch comes from; the middle of it carries the arrow, which is the one
+    place the direction is said.
+    """
+    arrow = DROP_ARROWS[side]
+    if side in ("left", "right"):
+        x = box.x if side == "left" else box.right
+        rows = list(range(box.y, box.bottom + 1))
+        middle = rows[box.h // 2]
+        return [(x, y, arrow if y == middle else "█") for y in rows]
+    y = box.y if side == "top" else box.bottom
+    columns = list(range(box.x, box.right + 1))
+    middle = columns[box.w // 2]
+    return [(x, y, arrow if x == middle else "█") for x in columns]
 
 
 #: Pictures are cached per block of the map rather than per camera position. A caret moving

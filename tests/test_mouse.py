@@ -1622,3 +1622,35 @@ async def test_the_cell_a_drag_would_land_on_goes_white(app: SpoiderApp):
             f"the cell being carried keeps its block: {carried}"
         )
         assert other.id not in view._chosen(), "and the destination is not part of the set"
+
+
+def test_each_wall_says_which_way_its_branch_arrives():
+    from spoider.render import DROP_ARROWS
+
+    assert DROP_ARROWS == {"top": "^", "bottom": "v", "left": "<", "right": ">"}
+
+
+async def test_the_destination_wall_is_blocks_with_an_arrow_in_the_middle(app: SpoiderApp):
+    """The wall the branch arrives through turns solid, and its middle says which wall it is."""
+    async with app.run_test(size=(70, 20)) as pilot:
+        _branch, first, _second, other = a_branch(app)
+        view = app.query_one(MindMapView)
+        await view.on_mouse_down(a_press(view, *view.point_of(first.id)))
+        view.on_mouse_move(a_move(view, *view.point_of(other.id)))
+        await pilot.pause()
+        assert view.hold.drop == other.id
+
+        view._settle()
+        box = view.layout_.box(other.id)
+        assert box is not None
+        side = view.drop_side(view.layout_)
+        assert side == "right", "in this shape the parent stands to the right of its child"
+
+        cells = view.screen_cells()
+        column = box.right - view._offset_x
+        rows = [box.y + index - view._offset_y for index in range(box.h)]
+        wall = [cells[row][column] for row in rows]
+
+        assert wall[box.h // 2][0] == ">", f"the middle says which wall: {wall}"
+        assert wall[0][0] == "█" and wall[-1][0] == "█", f"and the ends are blocks: {wall}"
+        assert {style for _char, style in wall} == {""}, "all of it white"

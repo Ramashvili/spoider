@@ -389,7 +389,11 @@ setting that only took effect after a restart looked broken, and this was the on
 
 A drag lights the cell it would land on, and lights it differently from the cells it is carrying:
 the carried cells wear the reverse block, the destination wears the terminal's own foreground with no
-colour and no reverse (`build_grid(drop=...)`). One means "this is coming with me", the other means
+colour and no reverse (`build_grid(drop=...)`). The wall its connector arrives through is drawn in
+full blocks with an arrow in the middle of it, and that side is read from where the parent's box
+stands rather than from the name of the shape, so every shape answers correctly. Those cells are
+written after `Grid.finalize()`, because finalize turns the box's edges into glyphs and would paint
+over them. One means "this is coming with me", the other means
 "this is where it goes", and a reader who cannot tell them apart is being shown one highlight twice.
 
 A press belongs to the picture it went down in: the map, or the stack's column beside it. That is

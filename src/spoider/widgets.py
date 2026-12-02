@@ -615,6 +615,29 @@ class MindMapView(Widget, can_focus=True):
         self._panel_page = 0
         self._panel_top = 2
 
+    def drop_side(self, layout: Layout) -> str | None:
+        """The wall of the cell a drag would land on that its connector comes through.
+
+        Taken from where the parent's box stands rather than from the name of the shape, so a map
+        in any of the shapes answers correctly: a parent above the cell makes the connector arrive
+        through the top, one to the left through the left, and the root has no connector at all.
+        """
+        node_id = self.hold.drop
+        if node_id is None or not layout.walls:
+            return None
+        box = layout.box(node_id)
+        parent = self.spoider.document.parent(node_id) if node_id else None
+        above = layout.box(parent.id) if parent is not None else None
+        if box is None or above is None:
+            return None
+        if above.x + above.w <= box.x:
+            return "left"
+        if above.y + above.h <= box.y:
+            return "top"
+        if box.x + box.w <= above.x:
+            return "right"
+        return "bottom"
+
     def _chosen(self) -> tuple[str, ...]:
         """What wears the reverse: one thing at a time, and nothing while a bar has the keys.
 
@@ -718,6 +741,7 @@ class MindMapView(Widget, can_focus=True):
             taken=self.spoider.locked_cells,
             lock_visible=self.spoider.lock_visible,
             drop=self.hold.drop,
+            drop_side=self.drop_side(self.layout_),
         )
         if panel is not None:
             grid = self._with_stack(grid, panel, width, height)
@@ -907,6 +931,7 @@ class MindMapView(Widget, can_focus=True):
             taken=self.spoider.locked_cells,
             lock_visible=self.spoider.lock_visible,
             drop=self.hold.drop,
+            drop_side=self.drop_side(panel),
         )
         # the column's own edges: the stack is drawn inside its half of the screen and nowhere
         # else, so a picture pushed sideways is cut at the wall rather than written over the map
