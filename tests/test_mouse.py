@@ -585,6 +585,7 @@ async def test_a_middle_press_on_a_cell_moves_the_picture_and_leaves_the_cell_al
     from textual.geometry import Offset
 
     async with app.run_test(size=(100, 30)) as pilot:
+        app.config.middle_button_autoscroll = True
         _branch, first, _second, _other = a_branch(app)
         view = app.query_one(MindMapView)
         cursor = app.selected
@@ -803,6 +804,7 @@ async def test_a_held_middle_press_pulls_the_picture_away_from_it(app: SpoiderAp
     from textual.geometry import Offset
 
     async with app.run_test(size=(100, 30)) as pilot:
+        app.config.middle_button_autoscroll = True
         _branch, _first, _second, _other = a_branch(app)
         view = app.query_one(MindMapView)
 
@@ -1120,6 +1122,7 @@ async def test_the_pull_measures_the_pointer_where_it_is_reported(app: SpoiderAp
     from textual.geometry import Offset
 
     async with app.run_test(size=(100, 30)) as pilot:
+        app.config.middle_button_autoscroll = True
         a_branch(app)
         await pilot.pause()
         view = app.query_one(MindMapView)
@@ -1145,6 +1148,7 @@ async def test_a_middle_press_that_does_not_move_scrolls_nothing(app: SpoiderApp
     from textual.geometry import Offset
 
     async with app.run_test(size=(100, 30)) as pilot:
+        app.config.middle_button_autoscroll = True
         a_branch(app)
         await pilot.pause()
         view = app.query_one(MindMapView)
@@ -1163,6 +1167,7 @@ async def test_a_middle_press_that_does_not_move_scrolls_nothing(app: SpoiderApp
 async def test_a_held_middle_press_leaves_a_mark_where_it_started(app: SpoiderApp):
     """A ring of arrows, inverted, at the point the pull is measured from."""
     async with app.run_test(size=(100, 30)) as pilot:
+        app.config.middle_button_autoscroll = True
         a_branch(app)
         await pilot.pause()
         view = app.query_one(MindMapView)
@@ -1171,7 +1176,7 @@ async def test_a_held_middle_press_leaves_a_mark_where_it_started(app: SpoiderAp
 
         rows = view.render().plain.split("\n")
         assert rows[7][12] == "^", f"no ^ above the place: {rows[7]!r}"
-        assert rows[8][11] == "<" and rows[8][13] == ">", f"no < > beside it: {rows[8]!r}"
+        assert rows[8][11:14] == "<█>", f"no block between the arms: {rows[8]!r}"
         assert rows[9][12] == "v", f"no v below it: {rows[9]!r}"
 
         view.on_mouse_up(
@@ -1238,6 +1243,7 @@ async def test_a_pull_started_in_the_stack_stops_at_the_wall(app: SpoiderApp):
     from textual.geometry import Offset
 
     async with app.run_test(size=(100, 30)) as pilot:
+        app.config.middle_button_autoscroll = True
         a_branch(app)
         a_tall_stack(app)
         await pilot.pause()

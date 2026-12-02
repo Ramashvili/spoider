@@ -55,10 +55,10 @@ class Config:
     #: A wheel notch that reads further down on most terminals reads further up on a few, and a
     #: reader whose terminal is one of the few has no other way to say so.
     invert_mouse_scroll: bool = False
-    #: A middle press pulls the picture for as long as it is held, faster the further the pointer
-    #: is pulled — the browser's gesture. False makes it a grab instead: the picture follows the
-    #: hand, one cell per cell, anywhere in the pane.
-    middle_button_autoscroll: bool = True
+    #: A middle press grabs the picture and it follows the hand, one cell per cell, anywhere in the
+    #: pane. True makes the press a pull instead — the browser's gesture: the picture moves away
+    #: from where the button went down, faster the further the pointer is pulled.
+    middle_button_autoscroll: bool = False
     #: The spoider version that wrote this file, so a later one can tell whether the
     #: settings in it still mean what they meant. Empty in a file written by hand.
     created_by: str = ""
@@ -494,9 +494,9 @@ def render_config(
         "# true or false: turn the wheel the other way round. Most terminals scroll down when the",
         "# wheel goes down; a few come out backwards, and this is the switch that puts them right",
         f"{INDENT}invert_mouse_scroll = {yes(config.invert_mouse_scroll)}",
-        "# true or false: hold the middle button down and the picture is pulled, faster the",
-        "# further the pointer is away from where the button went down. False makes it a grab:",
-        "# the picture then follows the pointer, one cell per cell, anywhere in the pane",
+        "# true or false: hold the middle button down and the picture is grabbed: it follows the",
+        "# pointer, one cell per cell, anywhere in the pane. True turns the press into a pull that",
+        "# moves the picture away from where the button went down, faster the further it is pulled",
         f"{INDENT}middle_button_autoscroll = {yes(config.middle_button_autoscroll)}",
         "",
         *banner("# Appearance"),

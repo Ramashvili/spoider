@@ -665,11 +665,14 @@ class MindMapView(Widget, can_focus=True):
                 cells[at] = (glyph, caret_style(style, caret[2]))
         return cells
 
-    #: The held-scroll marker: a ring of arrows round the point the middle button went down on,
-    #: drawn the way a browser draws it, so the reader can see where the pull is measured from.
-    MARKER = (" ^ ", "< >", " v ")
-    #: Inverted grey: the block is the colour, the arrows are the ground showing through.
+    #: The held-scroll marker: a cross round the point the middle button went down on, drawn the
+    #: way a browser draws it, so the reader can see where the pull is measured from. The centre is
+    #: a solid block and the arms are the ground reversed, which is what makes the eye land on it.
+    MARKER = (" ^ ", "<█>", " v ")
     MARKER_STYLE = "reverse bright_black"
+    #: The centre, which is a block rather than a hole: grey on its own, no reverse over it.
+    MARKER_MIDDLE = "█"
+    MARKER_MIDDLE_STYLE = "bright_black"
 
     def _with_marker(self, y: int, columns: list[int], cells: list[tuple[str, str]]) -> list[tuple[str, str]]:
         """The row with the held-scroll marker on it, when the marker is on this row.
@@ -694,7 +697,8 @@ class MindMapView(Widget, can_focus=True):
             at = x - 1 + index + first
             here = bisect_left(columns, at)
             if here < len(columns) and columns[here] == at:
-                shown[here] = (char, self.MARKER_STYLE)
+                style = self.MARKER_MIDDLE_STYLE if char == self.MARKER_MIDDLE else self.MARKER_STYLE
+                shown[here] = (char, style)
         return shown
 
     def _rows_frame(self) -> list[tuple[list[int], list[tuple[str, str]]]]:

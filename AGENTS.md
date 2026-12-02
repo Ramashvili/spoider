@@ -377,9 +377,10 @@ The pointer is followed unless the settings file says `mouse_enabled = false`, a
 way into the same pair: a press moves the cursor, Ctrl+press fills the picks, a second press opens
 the cell, a right press marks. The left button carries cells and nothing else — a drag that starts
 on empty ground does nothing, because a picture is not something you drag with the hand that
-selects. The middle button is the picture's: with `middle_button_autoscroll` on it leaves a marker
-and pulls the view at `0.2 * distance ** 2` cells a second, up to a ceiling, and with it off the
-press is a grab and the picture follows the pointer one cell for one.
+selects. The middle button is the picture's: it grabs, and the picture follows the pointer one cell for one,
+anywhere in the pane. `middle_button_autoscroll` turns the press into a pull instead — a marker at
+the point it went down on, and the view moving away from it at `0.2 * distance ** 2` cells a second
+up to a ceiling. A grab is the default because it is the one that needs no explaining.
 
 A press belongs to the picture it went down in: the map, or the stack's column beside it. That is
 `hold.pane`, and a pointer that has wandered into the other picture has left the thing it pressed
