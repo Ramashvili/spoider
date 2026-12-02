@@ -1694,3 +1694,50 @@ async def test_the_pull_says_its_speed_in_cells_a_second(app: SpoiderApp):
 
         app.config.autoscroll_speed_multiplier = 0.5
         assert view.autoscroll_speed(10) == pytest.approx(10.9), "the reader's pace, half of it"
+
+
+async def test_a_destination_that_would_refuse_is_not_lit(app: SpoiderApp):
+    """A drop that will be refused is not promised: the cell it refuses stays as it was."""
+    async with app.run_test(size=(90, 26)) as pilot:
+        outer = app.mm.add_child(app.mm.root.id, "outer")
+        inner = app.mm.add_child(outer.id, "inner")
+        beside = app.mm.add_child(app.mm.root.id, "beside")
+        app.view.refresh_map()
+        app.select(outer.id)
+        await pilot.pause()
+        view = app.query_one(MindMapView)
+
+        await view.on_mouse_down(a_press(view, *view.point_of(outer.id)))
+        view.on_mouse_move(a_move(view, *view.point_of(inner.id)))
+        await pilot.pause()
+        assert view.hold.drop is None, "a cell cannot go inside its own branch"
+
+        view.on_mouse_move(a_move(view, *view.point_of(beside.id)))
+        await pilot.pause()
+        assert view.hold.drop == beside.id, "a cell it can go under is lit"
+
+
+async def test_a_reload_redraws_the_picture(app: SpoiderApp):
+    """A setting the picture reads — a tab stop, say — is one the picture is given back."""
+    async with app.run_test(size=(90, 26)) as pilot:
+        node = app.mm.add_child(app.mm.root.id, "a\tb c")
+        app.view.refresh_map()
+        app.select(node.id)
+        await pilot.pause()
+
+        def drawn() -> str:
+            point = app.view.point_of(node.id)
+            assert point is not None
+            return "".join(ch for ch, _ in app.view.screen_cells()[point[1]]).rstrip()
+
+        before = drawn()
+        app._save_config()
+        text = app.config_path.read_text()
+        line = next(row for row in text.splitlines() if row.strip().startswith("tab_width"))
+        width = int(line.split("=")[1])
+        app.config_path.write_text(
+            text.replace(line, f"    tab_width = {4 if width == 12 else 12}", 1)
+        )
+        app._reload_config()
+        await pilot.pause()
+        assert drawn() != before, "the map is drawn again with the new tab stop"

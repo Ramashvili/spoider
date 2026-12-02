@@ -1008,7 +1008,11 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         chord, so the memory of what was already reported is cleared with each read.
         """
         self.config = load_config(self.config_path, self._binding_ids())
-        set_tab_width(self.config.tab_width)  # a new tab stop redraws the map
+        set_tab_width(self.config.tab_width)
+        # A tab stop is read while the text is measured, so the rows drawn with the old one are
+        # wrong now. The arrangement is asked for again for the same reason everywhere else: any
+        # setting the picture reads is a setting the picture has to be given back.
+        self.view.refresh_map()
         self._apply_keymap()  # new chords at once
         self._apply_mouse()  # the terminal hears about it too, not just the app
         complained = self._report_clashes()

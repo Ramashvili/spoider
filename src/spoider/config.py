@@ -182,7 +182,9 @@ def parse(text: str, known: Collection[str] | None = None) -> Config:
             config.middle_button_autoscroll = value.lower() in TRUE_WORDS
         elif name == "autoscroll_speed_multiplier":
             try:
-                config.autoscroll_speed_multiplier = max(0.1, min(float(value), 10.0))
+                # two places, because that is how the file writes it back: a value the writer
+                # would round is a value the file would not keep
+                config.autoscroll_speed_multiplier = round(max(0.1, min(float(value), 10.0)), 2)
             except ValueError:
                 pass
         elif name == "marks_default":

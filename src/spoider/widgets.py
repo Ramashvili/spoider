@@ -1135,8 +1135,20 @@ class MindMapView(Widget, can_focus=True):
         if pressed is None:
             return  # a press that started on empty ground has nothing to carry
         over = self.cell_anywhere(int(event.x), int(event.y))
-        self.hold.drop = over if over is not None and over != pressed else None
+        self.hold.drop = over if over is not None and self._would_land(over, pressed) else None
         self.refresh()
+
+    def _would_land(self, over: str, pressed: str) -> bool:
+        """Whether letting go over this cell would put anything under it.
+
+        A cell onto itself, or onto something inside its own branch, is refused when the button
+        comes up; lighting it white while the button is still down would promise a drop that is not
+        going to happen. A set with one cell that cannot go still moves the rest, so a partial drop
+        lights the cell: the question is whether anything lands, not whether everything does.
+        """
+        if over == pressed:
+            return False
+        return bool(self.spoider.document.movable_under(self.spoider.selected_ids, over))
 
     def _count_click(self) -> int:
         """How many presses in a row this is: one, two for a word, three for all of it."""
