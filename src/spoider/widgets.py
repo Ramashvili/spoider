@@ -1156,23 +1156,28 @@ class MindMapView(Widget, can_focus=True):
                 1 / self.AUTOSCROLL_TICKS, self._scroll_step, pause=False
             )
 
+    def autoscroll_speed(self, distance: int, *, across: bool = False) -> float:
+        """Cells a second the pull runs at, for a pointer `distance` cells from where it started.
+
+        The curve is `CONSTANT * distance ** 2 + OFFSET`, no faster than the ceiling — twice that
+        across, where a cell is a narrower thing and the same speed reads as slower — and the whole
+        of it is the reader's `autoscroll_speed_multiplier`. One place knows what a speed is, and
+        `_pull` is only about turning it into ticks.
+        """
+        ceiling = self.AUTOSCROLL_SPEED_CEILING * (self.AUTOSCROLL_WIDE_FACTOR if across else 1)
+        curve = self.AUTOSCROLL_SPEED_CONSTANT * distance * distance + self.AUTOSCROLL_SPEED_OFFSET
+        return min(ceiling, curve) * self.spoider.config.autoscroll_speed_multiplier
+
     def _pull(self, away: int, *, across: bool = False) -> int:
         """How far one tick pulls, in thousandths of a cell, for a pointer `away` cells off.
 
-        The speed is `AUTOSCROLL_SPEED_CONSTANT * distance ** 2 + AUTOSCROLL_SPEED_OFFSET` cells a
-        second, no faster than `AUTOSCROLL_SPEED_CEILING` — twice that across, where a cell is a
-        narrower thing — and the whole of it is scaled by the reader's
-        `autoscroll_speed_multiplier`. Each axis is counted on its own, so a pull that is mostly
-        sideways moves the picture mostly sideways.
+        The sign of the distance is the direction: a pointer above or to the left pulls the picture
+        the other way, at the same speed.
         """
         if not away:
             return 0
-        ceiling = self.AUTOSCROLL_SPEED_CEILING * (self.AUTOSCROLL_WIDE_FACTOR if across else 1)
-        speed = min(
-            ceiling, self.AUTOSCROLL_SPEED_CONSTANT * away * away + self.AUTOSCROLL_SPEED_OFFSET
-        )
-        speed *= self.spoider.config.autoscroll_speed_multiplier
-        return round(copysign(speed, away) * 1000 / self.AUTOSCROLL_TICKS)
+        per_tick = self.autoscroll_speed(abs(away), across=across) * 1000 / self.AUTOSCROLL_TICKS
+        return round(copysign(per_tick, away))
 
     #: Which picture a column of the screen belongs to: the stack's own column, or the map.
     def pane_at(self, x: int) -> str:

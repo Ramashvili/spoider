@@ -1680,3 +1680,17 @@ async def test_the_destination_wall_is_blocks_with_an_arrow_in_the_middle(app: S
         assert {style for index, (_char, style) in enumerate(wall) if index != box.h // 2} == {
             ""
         }, "the rest of the wall is white, not reversed"
+
+
+async def test_the_pull_says_its_speed_in_cells_a_second(app: SpoiderApp):
+    """The units of the curve, before any ticks or signs are put on them."""
+    async with app.run_test(size=(80, 24)):
+        view = app.query_one(MindMapView)
+
+        assert view.autoscroll_speed(0) == pytest.approx(1.8), "the offset, where a thin pull starts"
+        assert view.autoscroll_speed(10) == pytest.approx(21.8)
+        assert view.autoscroll_speed(80) == pytest.approx(240), "capped down"
+        assert view.autoscroll_speed(80, across=True) == pytest.approx(480), "twice that across"
+
+        app.config.autoscroll_speed_multiplier = 0.5
+        assert view.autoscroll_speed(10) == pytest.approx(10.9), "the reader's pace, half of it"
