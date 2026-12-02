@@ -1593,3 +1593,32 @@ async def test_the_mouse_setting_reaches_the_terminal_on_a_reload(app: SpoiderAp
             assert app.MOUSE_ON in written, "and told again to report"
         finally:
             driver.write = was  # type: ignore[method-assign]
+
+
+async def test_the_cell_a_drag_would_land_on_goes_white(app: SpoiderApp):
+    """The destination is lit in the terminal's own foreground, not reversed like a carried cell."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, first, _second, other = a_branch(app)
+        view = app.query_one(MindMapView)
+        await view.on_mouse_down(a_press(view, *view.point_of(first.id)))
+        view.on_mouse_move(a_move(view, *view.point_of(other.id)))
+        await pilot.pause()
+        assert view.hold.drop == other.id
+
+        view._settle()
+        board = view.screen_cells()
+
+        def styles_of(node_id: str) -> set[str]:
+            box = view.layout_.box(node_id)
+            assert box is not None
+            x, y = box.x - view._offset_x, box.y - view._offset_y
+            return {board[y][x][1], board[y + 1][x][1], board[y + 1][x + 1][1]}
+
+        landed = styles_of(other.id)
+        assert landed == {""}, f"the destination is plain, not coloured: {landed}"
+
+        carried = styles_of(first.id)
+        assert any("reverse" in style for style in carried), (
+            f"the cell being carried keeps its block: {carried}"
+        )
+        assert other.id not in view._chosen(), "and the destination is not part of the set"

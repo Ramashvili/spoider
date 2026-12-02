@@ -618,17 +618,11 @@ class MindMapView(Widget, can_focus=True):
     def _chosen(self) -> tuple[str, ...]:
         """What wears the reverse: one thing at a time, and nothing while a bar has the keys.
 
-        A drag adds the cell it is over: the reader is carrying the selection and wants to know
-        what it is about to land on, which is the one thing the map cannot show without lighting
-        the place up.
+        The cell a drag is over is not here: it is a destination rather than a member of the set,
+        and `build_grid` lights it in the terminal's own foreground so the two read differently.
         """
         elsewhere = self.spoider.stack_open or self.spoider.mode not in ("keys", "edit")
-        if elsewhere:
-            return ()
-        chosen = tuple(self.spoider.selected_ids)
-        if self.hold.drop is not None and self.hold.drop not in chosen:
-            return (*chosen, self.hold.drop)
-        return chosen
+        return () if elsewhere else tuple(self.spoider.selected_ids)
 
     def screen_cells(self) -> list[list[tuple[str, str]]]:
         """Every row of the window as it is drawn: what the tests read, and what the eye sees."""
@@ -723,6 +717,7 @@ class MindMapView(Widget, can_focus=True):
             window=cache_window(self._offset_x, self._offset_y, self._field, height),
             taken=self.spoider.locked_cells,
             lock_visible=self.spoider.lock_visible,
+            drop=self.hold.drop,
         )
         if panel is not None:
             grid = self._with_stack(grid, panel, width, height)
@@ -911,6 +906,7 @@ class MindMapView(Widget, can_focus=True):
             window=cache_window(shift, 1 - top, inner + 1, height - 2),
             taken=self.spoider.locked_cells,
             lock_visible=self.spoider.lock_visible,
+            drop=self.hold.drop,
         )
         # the column's own edges: the stack is drawn inside its half of the screen and nowhere
         # else, so a picture pushed sideways is cut at the wall rather than written over the map

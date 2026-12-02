@@ -387,6 +387,11 @@ startup and has no way to change its mind: `_apply_mouse` writes the reporting s
 every reload, and keeps the driver's own flag in step so its shutdown undoes the right thing. A
 setting that only took effect after a restart looked broken, and this was the one that did.
 
+A drag lights the cell it would land on, and lights it differently from the cells it is carrying:
+the carried cells wear the reverse block, the destination wears the terminal's own foreground with no
+colour and no reverse (`build_grid(drop=...)`). One means "this is coming with me", the other means
+"this is where it goes", and a reader who cannot tell them apart is being shown one highlight twice.
+
 A press belongs to the picture it went down in: the map, or the stack's column beside it. That is
 `hold.pane`, and a pointer that has wandered into the other picture has left the thing it pressed
 on, so `pointer_in_pane` is asked by every held gesture and a drag that reaches the wall lets go

@@ -222,9 +222,14 @@ def build_grid(
     window: tuple[int, int, int, int] | None = None,
     taken: Collection[str] = (),
     lock_visible: bool = True,
+    drop: str | None = None,
 ) -> Grid:
     """`selected` is one id or a whole run of them; `lead` is the one the cursor
-    is on. One selected cell is its own cursor, so a single selection needs no lead."""
+    is on. One selected cell is its own cursor, so a single selection needs no lead.
+
+    `drop` is the cell a drag would land on. It is not part of `selected`: it wears the
+    terminal's own foreground instead, frame and text, so a destination reads as somewhere the
+    cells are going rather than as one more cell going with them."""
     chosen = {selected} if isinstance(selected, str) else set(selected)
     if lead is None and len(chosen) == 1:
         lead = next(iter(chosen))
@@ -264,6 +269,11 @@ def build_grid(
         inside = node_style(
             colour, chosen_here if not layout.walls else chosen_here and not lead_here
         )
+        if box.node.id == drop:
+            # the cell the press would land on: the terminal's default foreground, walls and text,
+            # with no reverse and no depth colour — a lit destination, not a member of the set
+            frame = node_style(None, False)
+            inside = frame
         _draw_box(
             grid, box, frame, inside, query, walls=layout.walls, taken=taken, lock=lock_visible
         )
