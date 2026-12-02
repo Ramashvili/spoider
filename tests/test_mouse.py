@@ -242,16 +242,16 @@ def a_press(view: MindMapView, x: int, y: int, **held) -> events.MouseDown:
     )
 
 
-def a_move(view: MindMapView, x: int, y: int, **held) -> events.MouseMove:
+def a_move(view: MindMapView, x: int, y: int, button: int = 1, **held) -> events.MouseMove:
     return events.MouseMove(
-        widget=view, x=x, y=y, delta_x=0, delta_y=0, button=1,
+        widget=view, x=x, y=y, delta_x=0, delta_y=0, button=button,
         shift=False, meta=False, ctrl=False, **held,
     )
 
 
-def a_release(view: MindMapView, x: int, y: int, **held) -> events.MouseUp:
+def a_release(view: MindMapView, x: int, y: int, button: int = 1, **held) -> events.MouseUp:
     return events.MouseUp(
-        widget=view, x=x, y=y, delta_x=0, delta_y=0, button=1,
+        widget=view, x=x, y=y, delta_x=0, delta_y=0, button=button,
         shift=False, meta=False, ctrl=False, **held,
     )
 
@@ -272,9 +272,10 @@ async def test_a_drag_from_a_cell_carries_the_selection_to_where_it_lands(app: S
         assert app.mm.parent(first.id).id == other.id
 
 
-async def test_a_drag_from_empty_ground_moves_the_picture_and_carries_nothing(app: SpoiderApp):
+async def test_a_drag_from_empty_ground_does_nothing(app: SpoiderApp):
+    """The left button carries cells: with no cell under it a drag has nothing to do."""
     async with app.run_test(size=(100, 30)) as pilot:
-        _branch, first, _second, other = a_branch(app)
+        _branch, first, _second, _other = a_branch(app)
         view = app.query_one(MindMapView)
         before = app.mm.parent(first.id).id
 
@@ -283,9 +284,8 @@ async def test_a_drag_from_empty_ground_moves_the_picture_and_carries_nothing(ap
         view.on_mouse_up(a_release(view, 0, 6))
         await pilot.pause()
 
-        assert view._pan_y == 6, "the picture followed the hand"
+        assert view._pan_x == 0 and view._pan_y == 0, "the picture stayed where it was"
         assert app.mm.parent(first.id).id == before, "and nothing was carried"
-        assert other.id != app.selected
 
 
 async def test_a_press_that_does_not_travel_is_still_a_click(app: SpoiderApp):
@@ -331,17 +331,18 @@ async def test_a_drag_carries_every_cell_picked_by_hand(app: SpoiderApp):
         assert [child.id for child in app.mm.find(other.id).children] == [first.id, second.id]
 
 
-async def test_the_picture_follows_the_hand_in_both_axes(app: SpoiderApp):
-    """A drag of six cells to the right and three down leaves the cell six right and three down."""
+async def test_a_grab_moves_the_picture_with_the_hand_in_both_axes(app: SpoiderApp):
+    """With autoscroll off the middle button holds the picture: six cells right is six right."""
     async with app.run_test(size=(60, 20)) as pilot:
         _branch, first, _second, _other = a_branch(app)
+        app.config.middle_button_autoscroll = False
         view = app.query_one(MindMapView)
         before = view.point_of(first.id)
         assert before is not None
 
-        await view.on_mouse_down(a_press(view, 0, 0))
-        view.on_mouse_move(a_move(view, 6, 3))
-        view.on_mouse_up(a_release(view, 6, 3))
+        await view.on_mouse_down(middle_press_at(view, 10, 6))
+        view.on_mouse_move(a_move(view, 16, 9, button=2))
+        view.on_mouse_up(a_release(view, 16, 9, button=2))
         await pilot.pause()
 
         after = view.point_of(first.id)
@@ -540,19 +541,20 @@ async def test_the_stack_stops_at_its_own_two_ends(app: SpoiderApp):
         assert view._panel_origin(panel, *view.size)[1] == 2, "and no higher than its first"
 
 
-async def test_a_drag_from_the_stack_ground_moves_the_stack(app: SpoiderApp):
+async def test_a_grab_on_the_stack_moves_the_stack(app: SpoiderApp):
     async with app.run_test(size=(100, 30)) as pilot:
         a_branch(app)
         a_tall_stack(app)
+        app.config.middle_button_autoscroll = False
         await pilot.pause()
         view = app.query_one(MindMapView)
         panel = app.stack_layout()
         assert panel is not None
         top_before = view._panel_origin(panel, *view.size)[1]
 
-        await view.on_mouse_down(a_press(view, 95, 25))
-        view.on_mouse_move(a_move(view, 95, 21))
-        view.on_mouse_up(a_release(view, 95, 21))
+        await view.on_mouse_down(middle_press_at(view, 95, 25))
+        view.on_mouse_move(a_move(view, 95, 21, button=2))
+        view.on_mouse_up(a_release(view, 95, 21, button=2))
         await pilot.pause()
 
         assert view._panel_origin(panel, *view.size)[1] == top_before - 4, (
@@ -597,8 +599,9 @@ async def test_a_middle_press_on_a_cell_moves_the_picture_and_leaves_the_cell_al
         assert app.selected == cursor, "and the cursor did not go there"
         assert view.hold.scroll_from is not None, "but the picture is ready to be pulled"
 
-        app.mouse_position = Offset(view.region.x + point[0], view.region.y + point[1] + 10)
-        view._scroll_step()
+        app.mouse_position = Offset(view.region.x + point[0], view.region.y + point[1] + 12)
+        for _ in range(3):  # twelve cells off is under thirty a second: a cell takes a few ticks
+            view._scroll_step()
         assert view._pan_y < 0, "and it is pulled"
 
         view.on_mouse_up(
@@ -947,18 +950,21 @@ async def test_the_scrollbar_can_be_grabbed_and_dragged(app: SpoiderApp):
         assert not view.hold.scrubbing, "and the bar let go when the button did"
 
 
-async def test_the_speed_is_the_distance_to_its_power(app: SpoiderApp):
-    """Ten cells off is twenty-two a second, and each axis is counted on its own."""
+async def test_the_speed_is_a_fifth_of_the_distance_squared(app: SpoiderApp):
+    """Ten cells off is twenty a second, thirty-five is the ceiling, and each axis is its own."""
     from textual.geometry import Offset
 
     async with app.run_test(size=(100, 30)) as _pilot:
         a_branch(app)
         view = app.query_one(MindMapView)
-        assert view.SCROLL_POWER == pytest.approx(1.55)
+        per_tick = 1000 / view.SCROLL_TICKS
+
         assert view._pull(0) == 0, "a pointer back on the press point stops"
-        assert view._pull(10) == round(10**view.SCROLL_POWER * 1000 / view.SCROLL_TICKS)
-        assert view._pull(20) / view._pull(10) == pytest.approx(2**view.SCROLL_POWER, rel=0.01)
-        assert view._pull(-10) == -view._pull(10), "and a pull the other way is the same speed"
+        assert view._pull(1) == round(0.2 * per_tick), "a cell off creeps at a fifth a second"
+        assert view._pull(10) == round(0.2 * 100 * per_tick), "ten cells off is twenty a second"
+        assert view._pull(40) == round(view.SCROLL_CEILING * per_tick), "forty is the ceiling"
+        assert view._pull(60) == view._pull(40), "which is a ceiling, not a slope"
+        assert view._pull(-10) == -view._pull(10), "a pull the other way is the same speed"
 
         view.hold.scroll_from = (10, 10)
         view._pan_x = view._pan_y = 0
@@ -1357,3 +1363,47 @@ async def test_the_info_says_where_autosave_comes_from(app: SpoiderApp):
         assert list(rows).index("hot_reload") == list(rows).index("autosave") + 1, (
             "the setting that forces it sits under the one it forces"
         )
+
+
+async def test_a_grab_works_over_a_cell_too(app: SpoiderApp):
+    """With autoscroll off the press is a grab wherever it lands, and it marks nothing."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, first, _second, _other = a_branch(app)
+        app.config.middle_button_autoscroll = False
+        view = app.query_one(MindMapView)
+        cursor = app.selected
+        point = view.point_of(first.id)
+        assert point is not None
+
+        await view.on_mouse_down(middle_press_at(view, *point))
+        view.on_mouse_move(a_move(view, point[0] + 4, point[1], button=2))
+        view.on_mouse_up(a_release(view, point[0] + 4, point[1], button=2))
+        await pilot.pause()
+
+        assert view._pan_x == 4, "the picture came with the hand"
+        assert not first.mark and app.selected == cursor, "and the cell was left alone"
+
+
+async def test_a_drag_inside_an_open_cell_selects_what_it_crosses(app: SpoiderApp):
+    """A cell is a text field while it is open: a drag in it selects, as shift+arrow does."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        _branch, first, _second, _other = a_branch(app)
+        first.text = "hello wide world"
+        view = await open_cell(app, first.id, pilot)
+        view._settle()
+        start = text_place(view, first, 0, 0)
+        end = text_place(view, first, 0, 5)
+
+        await view.on_mouse_down(a_press(view, *start))
+        view.on_mouse_move(a_move(view, *end))
+        await pilot.pause()
+        assert app._buffer.selected_text() == "hello", "the run from the press to the pointer"
+
+        further = text_place(view, first, 0, 10)
+        view.on_mouse_move(a_move(view, *further))
+        await pilot.pause()
+        assert app._buffer.selected_text() == "hello wide", "and it grows as the hand goes on"
+
+        view.on_mouse_up(a_release(view, *further))
+        await pilot.pause()
+        assert view.hold.text_from is None

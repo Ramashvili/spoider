@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from bisect import bisect_left
 from dataclasses import dataclass
+from math import copysign
 from typing import TYPE_CHECKING, cast
 
 from rich.cells import cell_len
@@ -280,6 +281,11 @@ class Hold:
     scrubbing: bool = False
     #: A middle press, in the screen's own coordinates, and the timer that reads the pointer.
     scroll_from: tuple[int, int] | None = None
+    #: True while the middle button is holding the picture rather than pulling it.
+    grabbed: bool = False
+    #: Where a drag inside an open cell started, as an index into its text: the anchor of a
+    #: selection made with the pointer, the way shift+arrow makes one with the keys.
+    text_from: int | None = None
     timer: Timer | None = None
     #: thousandths of a cell the pull has moved and not yet spent, kept between ticks
     leftover_x: int = 0
@@ -290,7 +296,12 @@ class Hold:
 
     def held(self) -> bool:
         """True while something is down: a press, a pull, or the bar."""
-        return self.press is not None or self.scroll_from is not None or self.scrubbing
+        return (
+            self.press is not None
+            or self.scroll_from is not None
+            or self.scrubbing
+            or self.grabbed
+        )
 
 
 class MindMapView(Widget, can_focus=True):
@@ -1008,11 +1019,11 @@ class MindMapView(Widget, can_focus=True):
     #: How many rows one notch of the wheel moves the picture.
     WHEEL_STEP = 3
 
-    #: How many ticks a second a held middle button pulls at, and the power the distance from the
-    #: press point is raised to: a pointer ten cells off moves the picture ten to the 1.25 cells a
-    #: second, and the two axes are counted apart.
+    #: How many ticks a second a held middle button pulls at, how fast the pull gathers with
+    #: distance, and the speed it never passes, in cells a second.
     SCROLL_TICKS = 30
-    SCROLL_POWER = 1.55
+    SCROLL_ACCELERATION = 0.2
+    SCROLL_CEILING = 240
 
     def on_mouse_scroll_down(self, event: events.MouseScrollDown) -> None:
         """A notch down reads further down, so the picture goes up under the window.
@@ -1062,7 +1073,24 @@ class MindMapView(Widget, can_focus=True):
         if self.hold.scrubbing:
             self.scrollbar_to(int(event.y))
             return
+        if self.hold.text_from is not None and event.button == 1:
+            # a drag inside an open cell selects what it crosses, anchored where it started
+            index = self.text_point(int(event.x), int(event.y))
+            if index is not None:
+                self.spoider.select_range(self.hold.text_from, index)
+            return
         if event.button == 2:
+            if self.hold.grabbed:
+                # a grab: the picture follows the hand, one cell for every cell it travelled
+                last_x, last_y = self.hold.moved_to
+                self.hold.moved_to = (int(event.x), int(event.y))
+                # the picture follows the hand the same way in either pane; the page's own shift
+                # is what the panel's pan moves, and `pan_panel_by` knows which way that runs
+                if self.hold.pane == "stack":
+                    self.pan_panel_by(int(event.y) - last_y, int(event.x) - last_x)
+                else:
+                    self.pan_by(int(event.x) - last_x, int(event.y) - last_y)
+                return
             # a held middle button: the pull begins when the hand moves, so a click that only
             # presses and releases scrolls nothing at all
             if self.hold.scroll_from is not None and self.hold.timer is None:
@@ -1071,21 +1099,16 @@ class MindMapView(Widget, can_focus=True):
         if self.hold.press is None or event.button != 1:
             return
         x0, y0, pressed = self.hold.press
-        press_x = x0
         if not self.hold.dragged:
             if abs(event.x - x0) + abs(event.y - y0) < self.DRAG_THRESHOLD:
                 return
             self.hold.dragged = True
         event.stop()
         if pressed is None:
-            last_x, last_y = self.hold.moved_to
-            self.scroll_picture(
-                int(event.x - last_x), int(event.y - last_y), press_x
-            )
-        else:
-            over = self.cell_anywhere(int(event.x), int(event.y))
-            self.hold.drop = over if over is not None and over != pressed else None
-            self.refresh()
+            return  # a press that started on empty ground has nothing to carry
+        over = self.cell_anywhere(int(event.x), int(event.y))
+        self.hold.drop = over if over is not None and over != pressed else None
+        self.refresh()
         self.hold.moved_to = (int(event.x), int(event.y))
 
     def _count_click(self) -> int:
@@ -1109,14 +1132,15 @@ class MindMapView(Widget, can_focus=True):
     def _pull(self, away: int) -> int:
         """How far one tick pulls, in thousandths of a cell, for a pointer `away` cells off.
 
-        The speed is the distance raised to `SCROLL_POWER`, in cells a second, and each axis is
-        counted on its own: a pull that is mostly sideways moves the picture mostly sideways, and
-        a pointer back on the press point stops entirely.
+        The speed is `0.2 * distance ** 2` cells a second, no faster than `SCROLL_CEILING`: a
+        pointer a cell off creeps at a fifth of a cell a second, ten cells off walks at twenty,
+        and past thirty-five it runs and runs no faster. Each axis is counted on its own, so a
+        pull that is mostly sideways moves the picture mostly sideways.
         """
         if not away:
             return 0
-        size = round(abs(away) ** self.SCROLL_POWER * 1000 / self.SCROLL_TICKS)
-        return size if away > 0 else -size
+        speed = min(self.SCROLL_CEILING, self.SCROLL_ACCELERATION * away * away)
+        return round(copysign(speed, away) * 1000 / self.SCROLL_TICKS)
 
     #: Which picture a column of the screen belongs to: the stack's own column, or the map.
     def pane_at(self, x: int) -> str:
@@ -1209,6 +1233,7 @@ class MindMapView(Widget, can_focus=True):
         press, self.hold.press = self.hold.press, None
         dragged, self.hold.dragged = self.hold.dragged, False
         self.hold.drop = None
+        self.hold.text_from = None
         if press is None or event.button != 1:
             return
         event.stop()
@@ -1348,6 +1373,7 @@ class MindMapView(Widget, can_focus=True):
         if index is None:
             self.spoider.leave_cell()  # a press outside the cell is the reader leaving it
             return
+        self.hold.text_from = index  # a drag from here selects what it crosses
         self.spoider.caret_to(index, clicks=self._count_click())
 
     async def _right_press(self, event: events.MouseDown) -> None:
@@ -1364,18 +1390,23 @@ class MindMapView(Widget, can_focus=True):
         await self.spoider.run_action("mark")
 
     def _middle_press(self, event: events.MouseDown) -> None:
-        """Middle: a place to hold the picture still, anywhere in it.
+        """Middle: the picture, either held still to pull or taken by the hand.
 
-        The button does nothing to a cell, so it may as well work over one: a reader who wants the
-        picture moved does not have to find empty ground first. The point is kept in the screen's
-        own coordinates, which is the space the pointer is reported in — a press measured in the
-        picture's coordinates and a pointer measured on the screen are two places, two rows apart
-        on a screen with a bar on top.
+        The button does nothing to a cell, so it works over one as well as over empty ground. With
+        autoscroll the press leaves a marker and the picture is pulled away from it while the
+        button is down; without it the press is a grab, and the picture follows the pointer one
+        cell for one. The point is kept in the screen's own coordinates, which is the space the
+        pointer is reported in — a press measured in the picture's coordinates and a pointer
+        measured on the screen are two places, two rows apart on a screen with a bar on top.
         """
         event.stop()
         self.hold.pane = self.pane_at(int(event.x))
-        self.hold.scroll_from = (self.region.x + int(event.x), self.region.y + int(event.y))
-        self.refresh()  # the marker stands where the button went down
+        self.hold.moved_to = (int(event.x), int(event.y))
+        if self.spoider.config.middle_button_autoscroll:
+            self.hold.scroll_from = (self.region.x + int(event.x), self.region.y + int(event.y))
+            self.refresh()  # the marker stands where the button went down
+        else:
+            self.hold.grabbed = True
 
     def _left_press(self, event: events.MouseDown) -> None:
         """Left: the bar, then a cell to go to, to pick, or to open.

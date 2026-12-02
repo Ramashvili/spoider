@@ -55,6 +55,10 @@ class Config:
     #: A wheel notch that reads further down on most terminals reads further up on a few, and a
     #: reader whose terminal is one of the few has no other way to say so.
     invert_mouse_scroll: bool = False
+    #: A middle press pulls the picture for as long as it is held, faster the further the pointer
+    #: is pulled — the browser's gesture. False makes it a grab instead: the picture follows the
+    #: hand, one cell per cell, anywhere in the pane.
+    middle_button_autoscroll: bool = True
     #: The spoider version that wrote this file, so a later one can tell whether the
     #: settings in it still mean what they meant. Empty in a file written by hand.
     created_by: str = ""
@@ -171,6 +175,8 @@ def parse(text: str, known: Collection[str] | None = None) -> Config:
             config.mouse_enabled = value.lower() in TRUE_WORDS
         elif name == "invert_mouse_scroll":
             config.invert_mouse_scroll = value.lower() in TRUE_WORDS
+        elif name == "middle_button_autoscroll":
+            config.middle_button_autoscroll = value.lower() in TRUE_WORDS
         elif name == "marks_default":
             marks = marks_of(value.split())
             if marks:
@@ -488,6 +494,10 @@ def render_config(
         "# true or false: turn the wheel the other way round. Most terminals scroll down when the",
         "# wheel goes down; a few come out backwards, and this is the switch that puts them right",
         f"{INDENT}invert_mouse_scroll = {yes(config.invert_mouse_scroll)}",
+        "# true or false: hold the middle button down and the picture is pulled, faster the",
+        "# further the pointer is away from where the button went down. False makes it a grab:",
+        "# the picture then follows the pointer, one cell per cell, anywhere in the pane",
+        f"{INDENT}middle_button_autoscroll = {yes(config.middle_button_autoscroll)}",
         "",
         *banner("# Appearance"),
         "# true or false: hide the bar of keys along the bottom",
