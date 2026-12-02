@@ -964,14 +964,26 @@ async def test_the_speed_is_a_fifth_of_the_distance_squared_plus_a_step(app: Spo
     async with app.run_test(size=(100, 30)) as _pilot:
         a_branch(app)
         view = app.query_one(MindMapView)
-        per_tick = 1000 / view.SCROLL_TICKS
+        per_tick = 1000 / view.AUTOSCROLL_TICKS
 
         assert view._pull(0) == 0, "a pointer back on the press point stops"
         assert view._pull(1) == round(2.0 * per_tick), "a cell off creeps at two a second"
         assert view._pull(10) == round(21.8 * per_tick), "ten cells off is twenty-two a second"
-        assert view._pull(40) == round(view.SCROLL_CEILING * per_tick), "forty is the ceiling"
+        assert view._pull(40) == round(view.AUTOSCROLL_SPEED_CEILING * per_tick), (
+            "forty is the ceiling"
+        )
         assert view._pull(60) == view._pull(40), "which is a ceiling, not a slope"
         assert view._pull(-10) == -view._pull(10), "a pull the other way is the same speed"
+
+        app.config.autoscroll_speed_multiplier = 2.5
+        assert view._pull(10) == round(21.8 * 2.5 * per_tick), "the reader's pace is applied"
+        assert view._pull(40) == round(view.AUTOSCROLL_SPEED_CEILING * 2.5 * per_tick), (
+            "to the ceiling as much as to the rest"
+        )
+
+        app.config.autoscroll_speed_multiplier = 0.0
+        assert view._pull(10) == 0, "and nothing at all is a pace too"
+        app.config.autoscroll_speed_multiplier = 1.0  # back to the built-in pace for the rest
 
         view.hold.scroll_from = (10, 10)
         view._pan_x = view._pan_y = 0

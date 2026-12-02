@@ -59,6 +59,9 @@ class Config:
     #: pane. True makes the press a pull instead — the browser's gesture: the picture moves away
     #: from where the button went down, faster the further the pointer is pulled.
     middle_button_autoscroll: bool = False
+    #: What the pull's own speed curve is multiplied by: 1 is the built-in pace, 0 stops the
+    #: picture moving at all, and 10 is ten times as fast.
+    autoscroll_speed_multiplier: float = 1.0
     #: The spoider version that wrote this file, so a later one can tell whether the
     #: settings in it still mean what they meant. Empty in a file written by hand.
     created_by: str = ""
@@ -177,6 +180,11 @@ def parse(text: str, known: Collection[str] | None = None) -> Config:
             config.invert_mouse_scroll = value.lower() in TRUE_WORDS
         elif name == "middle_button_autoscroll":
             config.middle_button_autoscroll = value.lower() in TRUE_WORDS
+        elif name == "autoscroll_speed_multiplier":
+            try:
+                config.autoscroll_speed_multiplier = max(0.0, min(float(value), 10.0))
+            except ValueError:
+                pass
         elif name == "marks_default":
             marks = marks_of(value.split())
             if marks:
@@ -497,6 +505,9 @@ def render_config(
         "# moves smoothly under it in a direction of the pointer.",
         "# If 'false', middle mouse button grabs the view",
         f"{INDENT}middle_button_autoscroll = {yes(config.middle_button_autoscroll)}",
+        "# what the pull's speed is multiplied by: 1.00 is the built-in pace, 0.00 holds the",
+        "# picture still, 10.00 is ten times as fast",
+        f"{INDENT}autoscroll_speed_multiplier = {config.autoscroll_speed_multiplier:.2f}",
         "",
         *banner("# Appearance"),
         "# true or false: hide the bar of keys along the bottom",
