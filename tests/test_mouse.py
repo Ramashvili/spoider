@@ -1555,3 +1555,41 @@ async def test_the_text_of_an_open_cell_is_found_where_it_is_drawn(app: SpoiderA
         assert app.editing, "inside the cell, not outside it"
 
         app.mouse_position = Offset(view.region.x + point[0], view.region.y + point[1])
+
+
+async def test_the_mouse_setting_reaches_the_terminal_on_a_reload(app: SpoiderApp):
+    """`mouse_enabled` is the terminal's, and Textual reads it once: a reload must say it again."""
+    async with app.run_test(size=(100, 30)) as pilot:
+        written: list[str] = []
+        driver = app._driver
+        assert driver is not None
+        was = driver.write
+        driver.write = lambda data: (written.append(data), was(data))[1]  # type: ignore[method-assign]
+        try:
+            assert app._mouse_on is True, "on unless the file says otherwise"
+
+            app.config_path.write_text(
+                app.config_path.read_text(encoding="utf-8").replace(
+                    "    mouse_enabled = true", "    mouse_enabled = false"
+                ),
+                encoding="utf-8",
+            )
+            app._reload_config()
+            await pilot.pause()
+
+            assert app._mouse_on is False
+            assert app.MOUSE_OFF in written, "the terminal was told to stop reporting"
+
+            written.clear()
+            app.config_path.write_text(
+                app.config_path.read_text(encoding="utf-8").replace(
+                    "    mouse_enabled = false", "    mouse_enabled = true"
+                ),
+                encoding="utf-8",
+            )
+            app._reload_config()
+            await pilot.pause()
+            assert app._mouse_on is True
+            assert app.MOUSE_ON in written, "and told again to report"
+        finally:
+            driver.write = was  # type: ignore[method-assign]

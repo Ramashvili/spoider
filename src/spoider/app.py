@@ -383,6 +383,9 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         self.config_path = Path(config_path) if config_path is not None else default_config_path()
         self.migration = migration
         self.config: Config = load_config(self.config_path, self._binding_ids())
+        #: Whether the terminal is reporting the mouse, which is a setting of the terminal rather
+        #: than of the screen: Textual decides it once, when the app starts.
+        self._mouse_on = self.config.mouse_enabled
         set_tab_width(self.config.tab_width)
         self.theme = "textual-ansi"
         # No file named means a new buffer: spoider never guesses at one. The
@@ -970,6 +973,32 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         if self._reload_config():
             self.notify("config reloaded", timeout=NOTE)
 
+    #: What a terminal needs to be told to start and to stop reporting the mouse. Written here
+    #: rather than through the driver's own pair, which refuses to run when its flag already says
+    #: what it is being asked for — and a runtime change goes both ways.
+    MOUSE_ON = "\x1b[?1000h\x1b[?1003h\x1b[?1015h\x1b[?1006h"
+    MOUSE_OFF = "\x1b[?1006l\x1b[?1015l\x1b[?1003l\x1b[?1000l"
+
+    def _apply_mouse(self) -> None:
+        """Tell the terminal whether to report the mouse, as the settings now say.
+
+        `mouse_enabled` is a setting of the terminal rather than of the screen, so Textual takes it
+        once when the app starts and has no way to change its mind. A reader who edits the file and
+        comes back means it now: the sequences go out here, and the driver's own flag is kept in
+        step so its shutdown does not undo the wrong thing.
+        """
+        wanted = self.config.mouse_enabled
+        if wanted == self._mouse_on:
+            return
+        self._mouse_on = wanted
+        driver = self._driver
+        if driver is None:
+            return
+        if getattr(driver, "_mouse", None) is not None:
+            setattr(driver, "_mouse", wanted)  # the driver's own flag, kept in step with ours
+        driver.write(self.MOUSE_ON if wanted else self.MOUSE_OFF)
+        driver.flush()
+
     def _reload_config(self) -> bool:
         """Read the file again and put it into force, saying whether it asked for nothing
         it cannot have.
@@ -981,6 +1010,7 @@ class SpoiderApp(MapActions, StackActions, EditActions, App[None]):
         self.config = load_config(self.config_path, self._binding_ids())
         set_tab_width(self.config.tab_width)  # a new tab stop redraws the map
         self._apply_keymap()  # new chords at once
+        self._apply_mouse()  # the terminal hears about it too, not just the app
         complained = self._report_clashes()
         # hide_footer is a decision _sync_footer makes about the bar's box, so a reload
         # that skips it leaves the bar standing until the next mode change

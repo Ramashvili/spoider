@@ -382,6 +382,11 @@ anywhere in the pane. `middle_button_autoscroll` turns the press into a pull ins
 the point it went down on, and the view moving away from it at `0.2 * distance ** 2` cells a second
 up to a ceiling. A grab is the default because it is the one that needs no explaining.
 
+`mouse_enabled` is a setting of the terminal rather than of the screen, so Textual takes it once at
+startup and has no way to change its mind: `_apply_mouse` writes the reporting sequences itself on
+every reload, and keeps the driver's own flag in step so its shutdown undoes the right thing. A
+setting that only took effect after a restart looked broken, and this was the one that did.
+
 A press belongs to the picture it went down in: the map, or the stack's column beside it. That is
 `hold.pane`, and a pointer that has wandered into the other picture has left the thing it pressed
 on, so `pointer_in_pane` is asked by every held gesture and a drag that reaches the wall lets go
