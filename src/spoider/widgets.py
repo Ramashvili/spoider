@@ -1027,9 +1027,10 @@ class MindMapView(Widget, can_focus=True):
     WHEEL_STEP = 3
 
     #: How many ticks a second a held middle button pulls at, how fast the pull gathers with
-    #: distance, and the speed it never passes, in cells a second.
+    #: distance, the speed it starts from, and the speed it never passes, in cells a second.
     SCROLL_TICKS = 30
     SCROLL_ACCELERATION = 0.2
+    SCROLL_STEP = 1.8
     SCROLL_CEILING = 240
 
     def on_mouse_scroll_down(self, event: events.MouseScrollDown) -> None:
@@ -1139,14 +1140,17 @@ class MindMapView(Widget, can_focus=True):
     def _pull(self, away: int) -> int:
         """How far one tick pulls, in thousandths of a cell, for a pointer `away` cells off.
 
-        The speed is `0.2 * distance ** 2` cells a second, no faster than `SCROLL_CEILING`: a
-        pointer a cell off creeps at a fifth of a cell a second, ten cells off walks at twenty,
-        and past thirty-five it runs and runs no faster. Each axis is counted on its own, so a
-        pull that is mostly sideways moves the picture mostly sideways.
+        The speed is `0.2 * distance ** 2 + 1.8` cells a second, no faster than `SCROLL_CEILING`:
+        the square is what a hand reaches for, and the constant is what keeps the first cells from
+        standing still — a pointer one cell off already creeps at two cells a second, ten cells off
+        walks at twenty-two, and past thirty-five it runs and runs no faster. Each axis is counted
+        on its own, so a pull that is mostly sideways moves the picture mostly sideways.
         """
         if not away:
             return 0
-        speed = min(self.SCROLL_CEILING, self.SCROLL_ACCELERATION * away * away)
+        speed = min(
+            self.SCROLL_CEILING, self.SCROLL_ACCELERATION * away * away + self.SCROLL_STEP
+        )
         return round(copysign(speed, away) * 1000 / self.SCROLL_TICKS)
 
     #: Which picture a column of the screen belongs to: the stack's own column, or the map.

@@ -952,8 +952,8 @@ async def test_the_scrollbar_can_be_grabbed_and_dragged(app: SpoiderApp):
         assert not view.hold.scrubbing, "and the bar let go when the button did"
 
 
-async def test_the_speed_is_a_fifth_of_the_distance_squared(app: SpoiderApp):
-    """Ten cells off is twenty a second, thirty-five is the ceiling, and each axis is its own."""
+async def test_the_speed_is_a_fifth_of_the_distance_squared_plus_a_step(app: SpoiderApp):
+    """Ten cells off is twenty-two a second, thirty-five is the ceiling, and each axis is its own."""
     from textual.geometry import Offset
 
     async with app.run_test(size=(100, 30)) as _pilot:
@@ -962,8 +962,8 @@ async def test_the_speed_is_a_fifth_of_the_distance_squared(app: SpoiderApp):
         per_tick = 1000 / view.SCROLL_TICKS
 
         assert view._pull(0) == 0, "a pointer back on the press point stops"
-        assert view._pull(1) == round(0.2 * per_tick), "a cell off creeps at a fifth a second"
-        assert view._pull(10) == round(0.2 * 100 * per_tick), "ten cells off is twenty a second"
+        assert view._pull(1) == round(2.0 * per_tick), "a cell off creeps at two a second"
+        assert view._pull(10) == round(21.8 * per_tick), "ten cells off is twenty-two a second"
         assert view._pull(40) == round(view.SCROLL_CEILING * per_tick), "forty is the ceiling"
         assert view._pull(60) == view._pull(40), "which is a ceiling, not a slope"
         assert view._pull(-10) == -view._pull(10), "a pull the other way is the same speed"
