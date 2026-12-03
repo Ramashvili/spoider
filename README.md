@@ -3,7 +3,7 @@
 A mind map editor for the terminal.
 
 It is a Python TUI built on [Textual](https://textual.textualize.io/), and it is vibecoded.
-We are aiming for a perfectly functioning, minimalistic editor. The best of its kind.
+I am aiming for a perfectly functioning, minimalistic editor. The best of its kind.
 
 Distinct features of spoider, as compared to other mind mapping editors:
 
