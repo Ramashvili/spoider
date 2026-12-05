@@ -19,16 +19,14 @@ Distinct features of spoider, as compared to other mind mapping editors:
 
 ![a two-minute tour of spoider](media/spoider-tour.webp)
 
-A two-minute tour of spoider.
-
 ## Get spoider
 
-Three ways to have it, from the one that installs a command to the one that is a single file.
+Three ways to obtain the program:
 
-### Install with uv
+### Option 1: Install with uv
 
 spoider needs [uv](https://docs.astral.sh/uv/), which also brings a matching Python. Install
-it from your package manager where it is packaged:
+it from your system's package manager:
 
 ```bash
 sudo pacman -S uv     # for Arch
@@ -65,7 +63,7 @@ The arrangement is freedesktop's, so it works on Linux and on the BSDs that pack
 shared-mime-info. Where that tool is absent, macOS and Windows among them, the first launch
 leaves the question unasked and the flag says what is missing instead of writing files nothing reads.
 
-### Try without installing with uvx
+### Option 2: Try without installing with uvx
 
 ```bash
 uvx --from git+https://github.com/Ramashvili/spoider spoider --demo
@@ -73,10 +71,9 @@ uvx --from git+https://github.com/Ramashvili/spoider spoider --demo
 
 `--demo` opens the built-in manual as a mind map you can explore and edit.
 
-### From a single file
+### Option 3: Download release
 
-Every release carries one file you can run without installing anything. It needs Python 3.11 or newer on
-your path, and it works offline once it is on your disk.
+Every release carries one file you can run without installing anything. It only needs Python 3.11 or newer.
 
 #### 1. Download release
 
@@ -119,7 +116,7 @@ python3 spoider-0.7.1-pyc.pyz
 #### 4. (optional) Run it with `--install-desktop` flag
 
 To have `.spoider` files open by clicking in your file browser, the file first has to be reachable as a
-command named `spoider`; the flag then registers the MIME type, the launcher that starts it, and the
+command named `spoider`; the `--install-desktop` flag then registers the MIME type, the launcher that starts it, and the
 icon they wear.
 
 ```bash
@@ -346,7 +343,3 @@ See [AGENTS.md](AGENTS.md) for the codebase layout and design notes.
 
 - [h-m-m](https://github.com/nadrad/h-m-m): a keyboard-first mind map that lives in the terminal.
 - [Minder](https://github.com/phase1geo/Minder): a small, quiet mind-mapping app for the desktop.
-
-## Oi, You Got A Loicense For That, Mate?
-
-MIT, see [LICENSE](LICENSE).
