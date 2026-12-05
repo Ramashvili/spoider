@@ -18,7 +18,7 @@ Distinct features of spoider, as compared to other mind mapping editors:
 
 ![a mind map in spoider](media/spoider.png)
 
-https://github.com/user-attachments/assets/a7252521-8837-4ac1-9f52-0b44ba86c570
+https://github.com/user-attachments/assets/32caf3ff-0d9e-4107-a37f-c7e7e4574277
 
 A two-minute tour of spoider.
 
