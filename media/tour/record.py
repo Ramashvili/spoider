@@ -54,6 +54,8 @@ ESC = "\x1b"
 SHIFT_DOWN = "\x1b[1;2B"
 ALT_UP, ALT_DOWN = "\x1b[1;3A", "\x1b[1;3B"
 HOME_KEY = "\x1b[1~"  # xterm spelling: `\x1b[H` is split as esc + `[H` by some parsers
+#: shift+enter, in the spelling Textual reads without negotiation: a new line inside a cell.
+SHIFT_ENTER = b"\x1b[13;2u"
 
 
 def ctrl(code: int) -> bytes:
@@ -89,7 +91,12 @@ LONG = (
 
 
 def scene() -> list[Step]:
-    """(pause, bytes, chord). Every scene starts on the root."""
+    """(pause, bytes, chord). Every scene starts on the root.
+
+    The map this leaves behind is `tour-content.spoider` beside this file: the same cells, marks,
+    order, shape and spacing. Change one and the other is wrong, and `check_scene.py` is what says
+    so before a take is spent.
+    """
     plan: list[Step] = []
 
     def wait(seconds: float) -> None:
@@ -98,45 +105,60 @@ def scene() -> list[Step]:
     def key(seconds: float, payload: bytes, chord: str) -> None:
         plan.append((seconds, payload, chord))
 
-    def say(text: str) -> None:
+    def typed(text: str) -> None:
         wait(0.35)
         for ch in text:
             plan.append((FAST, ch.encode(), ""))
+
+    def say(text: str) -> None:
+        """A whole cell, finished with return."""
+        typed(text)
         key(0.25, ENTER.encode(), "⏎")
 
     def cell(text: str, opens: str, chord: str, *, lead: float = 0.5) -> None:
         key(lead, opens.encode(), chord)
         say(text)
-        wait(0.6)
+        wait(0.5)
+
+    def cell_lines(parts: list[str], opens: str, chord: str) -> None:
+        """One cell whose text carries a line break, made with shift+return inside it."""
+        key(0.5, opens.encode(), chord)
+        wait(0.3)
+        for index, part in enumerate(parts):
+            if index:
+                key(0.35, SHIFT_ENTER, "⇧⏎")
+            for ch in part:
+                plan.append((FAST, ch.encode(), ""))
+        key(0.25, ENTER.encode(), "⏎")
+        wait(0.5)
+
+    def mark(times: int) -> None:
+        """`w` that many times: the mark list is cycled, so the glyph is a count."""
+        for _ in range(times):
+            key(0.45, b"w", "w")
+            wait(0.35)
 
     def up(levels: int) -> None:
-        """Climb exactly this many levels; in the branch shape LEFT is always the parent.
+        """Climb exactly this many levels: in this shape left is always the parent.
 
-        Half a second a press: at 0.3 s the program is still redrawing and an arrow is
-        dropped, which moves every anchor after it by one cell without saying so.
+        Half a second a press: at 0.3 s the program is still redrawing and an arrow is dropped,
+        which moves every anchor after it by one cell without saying so.
         """
         for _ in range(levels):
             key(0.5, LEFT.encode(), "←")
         wait(0.4)
 
     def root() -> None:
-        """The main cell of the tree, whatever shape the map is drawn in."""
         key(0.35, HOME_KEY.encode(), "Home")
         wait(0.35)
 
-    def sibling(steps: int) -> None:
-        for _ in range(steps):
-            key(0.5, DOWN.encode(), "↓")
-
     wait(0.6)  # the first seconds are brisk: the map is worth more than a held title
 
-    # Three presses to the branch shape, measured: LEFT always climbs there and RIGHT
-    # always goes in, so every anchor below is a climb or a sibling, never a guess.
-    for index in range(3):
-        key(0.45, CTRL_L, "^L")
-        wait(0.35 if index < 2 else 0.6)
+    # One press of ^L from the empty map's spider lands on the branch shape, which is the shape
+    # the whole tour is drawn in: children stand to the right, so right is in and left is out.
+    key(0.45, CTRL_L, "^L")
+    wait(0.7)
 
-    # The root's name, typed the way a name is typed.
     key(0.45, b"e", "e")
     wait(0.35)
     key(0.1, CTRL_A, "^A")
@@ -144,73 +166,59 @@ def scene() -> list[Step]:
     say("spoider")
     wait(0.8)
 
-    # -- four levels deep, in the manual's own words -----------------------------------
+    # -- a mind map in a terminal, and what that means ----------------------------------
     cell("a mind map in a terminal", TAB, "⇥")
-    cell("the map is a JSON file", TAB, "⇥")
-    cell("read it", TAB, "⇥")
-    cell("diff it", TAB, "⇥")
-    cell("keep it in git", ENTER, "⏎")
-    wait(0.7)
+    cell("efficient keyboard navigation", TAB, "⇥")
+    cell("hierarchical structure", ENTER, "⏎")
+    cell_lines(["every colour is inherited", "from your terminal"], ENTER, "⏎")
+    wait(0.6)
 
-    # -- marks on the two cells at the bottom, straight after they are made ------------
-    for _ in range(3):
-        key(0.5, b"w", "w")
-        wait(0.55)
-    wait(0.9)
-    key(0.5, UP.encode(), "↑")
-    key(0.5, b"w", "w")
-    wait(1.2)
-
-    # -- fold the branch that has children, then open it again -------------------------
-    for _ in range(2):
-        key(0.5, LEFT.encode(), "←")  # diff it > read it > the map is a JSON file
-    wait(0.4)
+    # -- fold the branch that has children, and open it again ---------------------------
+    up(1)
     key(0.6, b"t", "t")
-    wait(1.6)
-    key(0.6, b"t", "t")
-    wait(0.9)
-
-    # -- the second branch, and the third ---------------------------------------------
-    key(0.5, LEFT.encode(), "←")  # back to a mind map in a terminal
-    wait(0.4)
-    cell("every colour is your terminal's", TAB, "⇥")  # a child of it, not a new branch
-    key(0.5, LEFT.encode(), "←")
-    wait(0.4)
-    cell("making cells", ENTER, "⏎")
-    wait(0.5)
-
-    # -- reordering, where the branch stands ------------------------------------------
-    key(0.55, ALT_UP.encode(), "M-↑")
-    wait(1.1)
-    key(0.55, ALT_DOWN.encode(), "M-↓")
-    wait(1.0)
-    key(0.55, ALT_UP.encode(), "M-↑")
     wait(1.5)
+    key(0.6, b"t", "t")
+    wait(0.8)
 
+    # -- making cells: the three keys, a cell with a line in it, a mark -----------------
+    key(0.5, ENTER.encode(), "⏎")
+    say("making cells")
+    wait(0.5)
     cell("tab makes a child", TAB, "⇥")
     cell("return makes a sibling", ENTER, "⏎")
-    cell("shift+return starts a line", TAB, "⇥")
-    for _ in range(2):
-        key(0.5, LEFT.encode(), "←")  # shift+return > return makes a sibling > making cells
+    cell("shift+return inside a cell starts a new line", TAB, "⇥")
+    up(1)
+    key(0.5, ENTER.encode(), "⏎")
+    say("mark cell with an emoji")
     wait(0.4)
+    mark(5)  # star, bulb, question, warning, tick: the fifth is the one this cell wears
+    key(0.5, ENTER.encode(), "⏎")
+    say("^J will justify (wrap) the text")
+    wait(0.5)
 
-    cell("the cut stack", ENTER, "⏎")
+    # -- the cut stack, its four cells, and the mark it wears ---------------------------
+    up(1)
+    key(0.5, ENTER.encode(), "⏎")
+    say("the cut stack")
+    wait(0.4)
+    mark(2)
     cell("^K cuts a branch onto the stack", TAB, "⇥")
-    cell("^U pastes the newest cut", TAB, "⇥")
+    cell("^U pastes the newest cut", ENTER, "⏎")
+    cell("the stack can hold all cuts and they save into the file", ENTER, "⏎")
+    cell("last in, first out", ENTER, "⏎")
 
-    # -- the long note: typed whole, justified, folded on the stack, pasted back -------
-    for _ in range(2):
-        key(0.5, LEFT.encode(), "←")  # up to the cut stack
-    wait(0.4)
+    # -- the long note: typed whole, justified at 42, marked, then broken off -----------
+    up(1)
     key(0.5, TAB.encode(), "⇥")
     say(LONG)
-    wait(1.0)
+    wait(0.9)
     key(0.7, CTRL_J, "^J")
     wait(1.1)
-    for ch in "34":
+    for ch in "42":
         plan.append((0.18, ch.encode(), ""))
     key(0.35, ENTER.encode(), "⏎")
-    wait(3.2)
+    wait(2.6)
+    mark(6)
 
     key(0.7, CTRL_K, "^K")
     wait(1.4)
@@ -224,7 +232,29 @@ def scene() -> list[Step]:
     wait(1.2)
     root()
     key(0.7, CTRL_U, "^U")
-    wait(3.0)
+    wait(2.6)
+
+    # -- reordering, where the branch stands: up and back, so the order it ends in holds --
+    up(2)
+    key(0.55, ALT_UP.encode(), "M-↑")
+    wait(1.2)
+    key(0.55, ALT_DOWN.encode(), "M-↓")
+    wait(1.1)
+
+    # -- a run picked by hand, and the info that names it ------------------------------
+    up(1)
+    key(0.5, RIGHT.encode(), "→")
+    wait(0.4)
+    for _ in range(2):
+        key(0.55, SHIFT_DOWN.encode(), "⇧↓")
+        wait(0.5)
+    wait(0.5)
+    key(0.6, b",", ",")
+    wait(3.0)  # place, cursor, edited, autosave, hot reload, justify
+    key(0.7, ESC.encode(), "esc")  # the picks go first
+    wait(0.9)
+    key(0.6, b",", ",")
+    wait(0.6)
 
     # -- every shape, once, late so a dropped press cannot move an anchor: six presses are a
     # full turn, so the picture after this block is the one it was before --------------
@@ -242,17 +272,19 @@ def scene() -> list[Step]:
     wait(1.0)
     key(0.65, b"-", "-")
     wait(3.4)  # -4: four steps tighter than the default, where the gaps are narrowest
-    for _ in range(3):
+    # back to -2 and not -1: the pane leaves 41 rows for the picture, -1 is 44 tall and would
+    # end the take on a clipped cell, and -2 is 33 with the whole map inside the frame
+    for _ in range(2):
         key(0.22, b"=", "=")
     wait(1.8)
 
-    # -- the colouring, both ways ------------------------------------------------------
+    # -- the colouring, both ways -------------------------------------------------------
     key(0.7, b"c", "c")
     wait(2.4)
     key(0.7, b"c", "c")
     wait(1.2)
 
-    # -- help, then save and hold ------------------------------------------------------
+    # -- help, then save and hold -------------------------------------------------------
     key(0.8, b"?", "?")
     wait(3.4)
     key(0.7, ESC.encode(), "esc")
@@ -264,7 +296,6 @@ def scene() -> list[Step]:
     # kills the program after the recorder has stopped.
     wait(0.8)
     return plan
-
 
 def run(args: list[str]) -> subprocess.CompletedProcess:
     return subprocess.run(args, capture_output=True, text=True)

@@ -13,8 +13,7 @@ build/
 .*.locks/
 # the map this project plans itself with: a document, kept with the code it is about
 !issues-and-plans.spoider
-# takes are delivered as an attachment, not committed
+# the take ships as an animated WebP in media/, which is committed; other video forms are not
 *.mp4
-# same: a video belongs in the release or the attachment
 *.gif
 

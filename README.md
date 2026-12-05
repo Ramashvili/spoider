@@ -2,7 +2,6 @@
 
 A mind map editor for the terminal.
 
-It is a Python TUI built on [Textual](https://textual.textualize.io/), and it is vibecoded.
 I am aiming for a perfectly functioning, minimalistic editor. The best of its kind.
 
 Distinct features of spoider, as compared to other mind mapping editors:
@@ -18,7 +17,7 @@ Distinct features of spoider, as compared to other mind mapping editors:
 
 ![a mind map in spoider](media/spoider.png)
 
-https://github.com/user-attachments/assets/32caf3ff-0d9e-4107-a37f-c7e7e4574277
+![a two-minute tour of spoider](media/spoider-tour.webp)
 
 A two-minute tour of spoider.
 
