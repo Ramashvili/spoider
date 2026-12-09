@@ -7,6 +7,39 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 /// A key event as the name the tables use: `left`, `ctrl+k`, `W`.
+/// What a key types when shift is held, on the layout every terminal in the wild assumes for
+/// punctuation. A layout that puts something else there types that something else, and the chord it
+/// reports is the one the tables answer.
+fn shifted(ch: char) -> Option<char> {
+    const PAIRS: &[(char, char)] = &[
+        ('`', '~'),
+        ('1', '!'),
+        ('2', '@'),
+        ('3', '#'),
+        ('4', '$'),
+        ('5', '%'),
+        ('6', '^'),
+        ('7', '&'),
+        ('8', '*'),
+        ('9', '('),
+        ('0', ')'),
+        ('-', '_'),
+        ('=', '+'),
+        ('[', '{'),
+        (']', '}'),
+        ('\\', '|'),
+        (';', ':'),
+        ('\'', '"'),
+        (',', '<'),
+        ('.', '>'),
+        ('/', '?'),
+    ];
+    PAIRS
+        .iter()
+        .find(|(plain, _)| *plain == ch)
+        .map(|(_, glyph)| *glyph)
+}
+
 pub fn chord_of(key: KeyEvent) -> String {
     let mut modifiers: Vec<&str> = Vec::new();
     if key.modifiers.contains(KeyModifiers::ALT) {
@@ -23,9 +56,15 @@ pub fn chord_of(key: KeyEvent) -> String {
     let name = match key.code {
         KeyCode::Char(' ') => "space".to_owned(),
         KeyCode::Char(ch) => {
-            // shift with a letter is the capital as far as a terminal is concerned
-            if key.modifiers.contains(KeyModifiers::SHIFT) && ch.is_alphabetic() {
-                ch.to_uppercase().to_string()
+            // shift with a letter is the capital as far as a terminal is concerned, and shift with
+            // punctuation is the glyph the reader sees: a terminal that reports the two apart says
+            // `shift+/` for the key that types `?`, which is the key the tables name
+            if key.modifiers.contains(KeyModifiers::SHIFT) {
+                if ch.is_alphabetic() {
+                    ch.to_uppercase().to_string()
+                } else {
+                    shifted(ch).map_or_else(|| ch.to_string(), |glyph| glyph.to_string())
+                }
             } else {
                 ch.to_string()
             }

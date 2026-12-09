@@ -64,6 +64,8 @@ fn standalone(session: &Session, width: i32, height: i32) -> io::Result<String> 
 
 fn run(mut shell: Shell) -> io::Result<()> {
     let settings = config::load();
+    shell.autosave = settings.autosave;
+    shell.justify_width = settings.justify_width;
     let mut out = io::stdout();
     terminal::enable_raw_mode()?;
     execute!(out, terminal::EnterAlternateScreen, cursor::Hide)?;
@@ -86,6 +88,39 @@ fn run(mut shell: Shell) -> io::Result<()> {
     execute!(out, cursor::Show, terminal::LeaveAlternateScreen)?;
     terminal::disable_raw_mode()?;
     result
+}
+
+/// Hand the terminal to the editor on the config file, and write the defaults first if there is no
+/// file yet: a file that does not exist is not a thing an editor opens.
+fn edit_config(settings: &config::Settings) -> io::Result<()> {
+    let Some(path) = config::config_path() else {
+        return Ok(());
+    };
+    if !path.exists() {
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(
+            &path,
+            "# spoider's settings: key = value, one per line\nautosave = false\n",
+        )?;
+    }
+    let editor = std::env::var("VISUAL")
+        .or_else(|_| std::env::var("EDITOR"))
+        .unwrap_or_else(|_| "vi".to_owned());
+    let _ = settings;
+    terminal::disable_raw_mode()?;
+    execute!(io::stdout(), terminal::LeaveAlternateScreen)?;
+    let status = std::process::Command::new(&editor).arg(&path).status();
+    execute!(io::stdout(), terminal::EnterAlternateScreen, cursor::Hide)?;
+    terminal::enable_raw_mode()?;
+    match status {
+        Ok(_) => Ok(()),
+        Err(error) => {
+            eprintln!("spoider: could not start {editor}: {error}");
+            Ok(())
+        }
+    }
 }
 
 fn loop_there(
@@ -113,6 +148,12 @@ fn loop_there(
                 };
                 match shell.press(&chord, character) {
                     Outcome::Quit => return Ok(()),
+                    Outcome::Config => {
+                        // the settings are the config file, and the settings are edited where the
+                        // reader edits files: the terminal is handed over and taken back
+                        edit_config(settings)?;
+                        dirty = true;
+                    }
                     Outcome::Redraw => {
                         // autosave writes straight after the key that changed the map: a reader who
                         // turned it on asked not to think about saving any more

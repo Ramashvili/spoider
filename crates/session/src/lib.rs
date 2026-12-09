@@ -12,6 +12,7 @@ pub mod keys;
 pub mod nav;
 pub mod panel;
 pub mod place;
+pub mod properties;
 pub mod selection;
 pub mod session;
 pub mod tree;

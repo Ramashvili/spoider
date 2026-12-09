@@ -13,12 +13,24 @@ use std::path::PathBuf;
 const TRUE_WORDS: [&str; 4] = ["1", "true", "yes", "on"];
 
 /// What the settings say, as far as this shell is concerned.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Settings {
     /// Write the map back to its file after every change.
     pub autosave: bool,
     /// Where the settings were read from, for a page that has to name the file.
     pub path: Option<PathBuf>,
+    /// What `^J` offers before the map has a width of its own.
+    pub justify_width: u32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            autosave: false,
+            path: None,
+            justify_width: 40,
+        }
+    }
 }
 
 /// The file the settings live in, if the reader has one.
@@ -56,6 +68,10 @@ pub fn load() -> Settings {
         let value = value.trim();
         if name == "autosave" {
             settings.autosave = truthy(value);
+        } else if name == "justify_width_default" {
+            if let Ok(width) = value.parse::<u32>() {
+                settings.justify_width = width.clamp(10, 400);
+            }
         }
     }
     settings

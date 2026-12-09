@@ -21,8 +21,9 @@ pub struct Session {
     pub places: Place,
     /// The cell being typed into, when one is.
     pub editing: Option<Editing>,
-    /// Whether this build has something on the text clipboard.
-    pub text_copied: bool,
+    /// The text clipboard: what `^K` cut, `M-6` copied, and `^U` will paste. Shared by the map and
+    /// a cell being typed into, because it is one clipboard.
+    pub text_clip: String,
     /// The cut stack as a pane, when the panel is open.
     pub panel: Option<Panel>,
     /// What a find is looking for, and which cells it found, in the order the map draws them.
@@ -57,13 +58,37 @@ impl Session {
             selection,
             places: Place::default(),
             editing: None,
-            text_copied: false,
+            text_clip: String::new(),
             panel: None,
             query: String::new(),
             find_mode: false,
             matches: Vec::new(),
             dirty: false,
             history: History::new(),
+        }
+    }
+
+    /// The document the keys are in, with the index built from it and the cursor on it.
+    fn parts(&mut self) -> Live<'_> {
+        match self.panel.as_mut() {
+            Some(panel) => Live {
+                document: &mut panel.document,
+                tree: &mut panel.tree,
+                selection: &mut panel.selection,
+            },
+            None => Live {
+                document: &mut self.document,
+                tree: &mut self.tree,
+                selection: &mut self.selection,
+            },
+        }
+    }
+
+    /// A cell was made or removed in the panel: the stack has to hear about it now, because it is
+    /// part of the document and the next paste takes the newest entry off it.
+    fn settle(&mut self) {
+        if self.panel.is_some() {
+            self.commit_panel();
         }
     }
 
@@ -105,23 +130,32 @@ impl Session {
     /// key that made one and left it closed would be a key that did nothing visible.
     pub fn add_child(&mut self) -> String {
         self.record();
-        let id = self
-            .document
-            .add_child(&self.selection.selected.clone(), "");
-        self.rebuild();
-        self.selection.select(&id);
+        let id = {
+            let live = self.parts();
+            let parent = live.selection.selected.clone();
+            let id = live.document.add_child(&parent, "");
+            *live.tree = Tree::build(live.document);
+            live.selection.select(&id);
+            id
+        };
+        self.settle();
         id
     }
 
     /// Make a cell after the selected one, among its siblings.
     pub fn add_sibling(&mut self) -> Option<String> {
-        let selected = self.selection.selected.clone();
-        // the map's root has no siblings, and asking the document to make one answers None
-        self.tree.parent_of(&selected)?;
+        let selected = self.parts().selection.selected.clone();
+        // the root has no siblings, and asking the document to make one answers None
+        self.parts().tree.parent_of(&selected)?;
         self.record();
-        let id = self.document.add_sibling(&selected, "")?;
-        self.rebuild();
-        self.selection.select(&id);
+        let id = {
+            let live = self.parts();
+            let id = live.document.add_sibling(&selected, "")?;
+            *live.tree = Tree::build(live.document);
+            live.selection.select(&id);
+            id
+        };
+        self.settle();
         Some(id)
     }
 
@@ -421,53 +455,387 @@ impl Session {
         }
     }
 
-    /// An arrow, a deletion or a cut while the panel has the keys.
+    /// A key the panel answers itself, while it has the keys.
     ///
-    /// The panel is the stack, so these are stack edits: a cell deleted here is gone from the stack,
-    /// and a cell cut here goes back on top of it. Every one of them is a step of the map's history,
-    /// because the stack is part of the document.
+    /// The panel is the stack, so these are stack edits and stack walking: a cell deleted here is
+    /// gone from the stack, a cell cut here goes back on top of it, and every one of them is a step
+    /// of the map's history, because the stack is part of the document. A key that is not answered
+    /// here is not the panel's: it falls through to the ordinary action, which acts on the document
+    /// that has the keys.
     pub fn panel_action(&mut self, action: &str) -> bool {
+        if self.panel.is_none() {
+            return false;
+        }
+        match action {
+            "go_left" => self.panel_go(-1, 0),
+            "go_right" => self.panel_go(1, 0),
+            "go_up" => self.panel_go(0, -1),
+            "go_down" => self.panel_go(0, 1),
+            "go_home" => self.panel_to_entry(),
+            "go_end" => self.panel_select_end(),
+            "top_sibling" => self.panel_sibling_edge(false),
+            "bottom_sibling" => self.panel_sibling_edge(true),
+            "extend_prev" => self.panel_extend(0, -1),
+            "extend_next" => self.panel_extend(0, 1),
+            "mark" => self.panel_mark(),
+            "fold" => self.panel_fold(),
+            "cut" => self.stack_take(false),
+            "delete" => self.stack_take(true),
+            "paste" => self.stack_paste(),
+            "move_up" => self.panel_reorder(-1),
+            "move_down" => self.panel_reorder(1),
+            "edit" => self.begin_edit(),
+            "undo" => self.panel_history(true),
+            "redo" => self.panel_history(false),
+            _ => false,
+        }
+    }
+
+    /// An arrow in the panel, by the map's own rule.
+    ///
+    /// The entries are the children of the panel's invisible root, so they are siblings to one
+    /// another: up and down walk them, right goes into an entry's children and left comes back out.
+    /// What the shape cannot answer, the panel's own arrangement answers, exactly as the map's canvas
+    /// does — so a leaf is not a dead end and the arrows cross between entries.
+    fn panel_go(&mut self, dx: i32, dy: i32) -> bool {
+        let Some(panel) = self.panel.as_ref() else {
+            return false;
+        };
+        let here = panel.selection.selected.clone();
+        let mut target = if dy < 0 {
+            crate::nav::to_sibling(&panel.tree, &here, -1)
+        } else if dy > 0 {
+            crate::nav::to_sibling(&panel.tree, &here, 1)
+        } else if dx > 0 {
+            crate::nav::to_child(&panel.tree, &here)
+        } else {
+            crate::nav::to_parent(&panel.tree, &here)
+        };
+        // a folded entry opens before the cursor walks in, as on the map
+        let lead = panel.document.find(&here);
+        let into_a_child = lead.is_some_and(|lead| {
+            lead.collapsed && lead.children.iter().any(|child| child.id == target)
+        });
+        if into_a_child {
+            self.record();
+            if let Some(panel) = self.panel.as_mut() {
+                panel.document.set_folded(&here, false);
+            }
+            self.commit_panel();
+            return true;
+        }
+        if target == crate::panel::ROOT {
+            target = here.clone(); // the invisible root is not a cell to stand on
+        }
+        if target != here && crate::nav::is_direct_relative(&panel.tree, &here, &target) {
+            return self.panel_select(&target);
+        }
+        let layout = panel.layout();
+        let reached = crate::canvas::nearest(&layout, &here, dx, dy);
+        match reached {
+            Some(id) => self.panel_select(&id),
+            None => false,
+        }
+    }
+
+    fn panel_select(&mut self, id: &str) -> bool {
         let Some(panel) = self.panel.as_mut() else {
             return false;
         };
-        let moved = match action {
-            "go_left" => panel_nav(panel, -1, 0),
-            "go_right" => panel_nav(panel, 1, 0),
-            "go_up" => panel_nav(panel, 0, -1),
-            "go_down" => panel_nav(panel, 0, 1),
-            "delete" => {
-                let id = panel.selection.selected.clone();
-                match panel.document.delete(&id) {
-                    Some((_, successor)) => {
-                        panel.selection.selected = successor;
-                        true
-                    }
-                    None => false,
-                }
-            }
-            "cut" => {
-                // a cell cut inside the panel leaves it and goes back on the stack as its own entry
-                let id = panel.selection.selected.clone();
-                if panel.tree.parent_of(&id).is_none() {
-                    false
-                } else {
-                    let Some(node) = panel.document.find(&id) else {
-                        return false;
-                    };
-                    let entry = node.clone();
-                    panel.document.delete(&id).is_some() && {
-                        panel.document.root.children.insert(0, entry);
-                        true
-                    }
-                }
-            }
-            _ => false,
-        };
-        if moved {
-            self.record();
-            self.commit_panel();
+        if id == crate::panel::ROOT || id == panel.selection.selected {
+            return false;
         }
-        moved
+        panel.selection.select(id);
+        true
+    }
+
+    /// `home` in the panel: the main cell of the entry the cursor is in.
+    fn panel_to_entry(&mut self) -> bool {
+        let Some(panel) = self.panel.as_ref() else {
+            return false;
+        };
+        let here = panel.selection.selected.clone();
+        let mut at = here.clone();
+        while panel
+            .tree
+            .parent_of(&at)
+            .is_some_and(|parent| parent != crate::panel::ROOT)
+        {
+            at = panel.tree.parent_of(&at).unwrap_or(&at).to_owned();
+        }
+        self.panel_select(&at)
+    }
+
+    fn panel_select_end(&mut self) -> bool {
+        let Some(panel) = self.panel.as_ref() else {
+            return false;
+        };
+        let here = panel.selection.selected.clone();
+        let mut at = here.clone();
+        while let Some(child) = panel.tree.children_of(&at).first() {
+            at = child.clone();
+        }
+        self.panel_select(&at)
+    }
+
+    fn panel_sibling_edge(&mut self, last: bool) -> bool {
+        let Some(panel) = self.panel.as_ref() else {
+            return false;
+        };
+        let here = panel.selection.selected.clone();
+        let parent = panel
+            .tree
+            .parent_of(&here)
+            .map_or_else(|| crate::panel::ROOT.to_owned(), str::to_owned);
+        let siblings = panel.tree.children_of(&parent);
+        let target = if last {
+            siblings.last()
+        } else {
+            siblings.first()
+        };
+        match target.cloned() {
+            Some(id) => self.panel_select(&id),
+            None => false,
+        }
+    }
+
+    /// A shifted arrow in the panel: the entries are a row, so up and down grow a run along it.
+    fn panel_extend(&mut self, dx: i32, dy: i32) -> bool {
+        let Some(panel) = self.panel.as_ref() else {
+            return false;
+        };
+        let here = panel.selection.selected.clone();
+        let target = if dy < 0 {
+            crate::nav::to_sibling(&panel.tree, &here, -1)
+        } else {
+            crate::nav::to_sibling(&panel.tree, &here, 1)
+        };
+        if target == here {
+            return false;
+        }
+        if let Some(panel) = self.panel.as_mut() {
+            if panel.selection.anchor.is_none() {
+                panel.selection.anchor = Some(here.clone());
+            }
+            panel.selection.selected = target.clone();
+            let run = panel.selection.run(&panel.tree);
+            panel.selection.hold(run);
+        }
+        let _ = dx;
+        true
+    }
+
+    fn panel_mark(&mut self) -> bool {
+        let Some(panel) = self.panel.as_ref() else {
+            return false;
+        };
+        let here = panel.selection.selected.clone();
+        let ids = panel.selection.chosen(&panel.tree);
+        let Some(first) = ids.first().cloned() else {
+            return false;
+        };
+        let marks = self.document.marks.clone();
+        self.record();
+        let Some(panel) = self.panel.as_mut() else {
+            return false;
+        };
+        let current = panel
+            .document
+            .find(&first)
+            .map(|node| node.mark.clone())
+            .unwrap_or_default();
+        let mark = next_mark(&marks, &current);
+        for id in &ids {
+            if let Some(node) = find_mut(&mut panel.document.root, id) {
+                node.mark.clone_from(&mark);
+            }
+        }
+        let _ = here;
+        self.commit_panel();
+        true
+    }
+
+    fn panel_fold(&mut self) -> bool {
+        let Some(panel) = self.panel.as_ref() else {
+            return false;
+        };
+        let here = panel.selection.selected.clone();
+        let ids = panel.selection.chosen(&panel.tree);
+        let Some(lead) = panel.document.find(&here) else {
+            return false;
+        };
+        let folded = !lead.collapsed;
+        let targets: Vec<String> = ids
+            .iter()
+            .filter(|id| {
+                panel
+                    .document
+                    .find(id)
+                    .is_some_and(|node| !node.children.is_empty())
+            })
+            .cloned()
+            .collect();
+        if targets.is_empty() {
+            return false;
+        }
+        self.record();
+        if let Some(panel) = self.panel.as_mut() {
+            for id in &targets {
+                panel.document.set_folded(id, folded);
+            }
+        }
+        self.commit_panel();
+        true
+    }
+
+    /// Move a cell among its siblings inside the panel. At the top level that is the stack's own
+    /// order, so `alt+↑` puts an entry nearer the top.
+    fn panel_reorder(&mut self, delta: i32) -> bool {
+        let Some(panel) = self.panel.as_ref() else {
+            return false;
+        };
+        let here = panel.selection.selected.clone();
+        let Some(parent) = panel.tree.parent_of(&here).map(str::to_owned) else {
+            return false;
+        };
+        self.record();
+        let Some(panel) = self.panel.as_mut() else {
+            return false;
+        };
+        if !panel.document.move_sibling(&here, delta) {
+            return false;
+        }
+        let _ = parent;
+        self.commit_panel();
+        true
+    }
+
+    /// Take cells off the stack: throw them away, or cut them again onto its top.
+    fn stack_take(&mut self, discard: bool) -> bool {
+        let Some(panel) = self.panel.as_ref() else {
+            return false;
+        };
+        let ids = panel.selection.chosen(&panel.tree);
+        let Some(first) = ids.first().cloned() else {
+            return false;
+        };
+        let Some(parent) = panel.tree.parent_of(&first).map(str::to_owned) else {
+            return false;
+        };
+        // where the cursor will stand, worked out while the cells are still there
+        let place = panel
+            .tree
+            .children_of(&parent)
+            .iter()
+            .position(|child| *child == first)
+            .unwrap_or(0);
+        self.record();
+        let mut taken: Vec<spoider_core::Node> = Vec::new();
+        if let Some(panel) = self.panel.as_mut() {
+            for id in &ids {
+                if let Some((removed, _)) = panel.document.delete(id) {
+                    taken.push(removed);
+                }
+            }
+        }
+        if taken.is_empty() {
+            return false;
+        }
+        if !discard {
+            // the panel reads newest first, so the top of the stack is its index 0
+            if let Some(panel) = self.panel.as_mut() {
+                for cell in taken.iter().rev() {
+                    panel.document.root.children.insert(0, cell.clone());
+                }
+            }
+        }
+        self.commit_panel();
+        let Some(panel) = self.panel.as_ref() else {
+            return true;
+        };
+        let standing = if discard {
+            let siblings = panel.tree.children_of(&parent);
+            if let Some(child) = siblings.get(place) {
+                child.clone()
+            } else if place > 0 {
+                siblings[place - 1].clone()
+            } else if parent != crate::panel::ROOT {
+                parent.clone()
+            } else {
+                match panel.tree.children_of(crate::panel::ROOT).first() {
+                    Some(child) => child.clone(),
+                    None => return true,
+                }
+            }
+        } else {
+            first
+        };
+        if self.document.cut.is_empty() {
+            self.close_stack();
+            return true;
+        }
+        if let Some(panel) = self.panel.as_mut() {
+            panel.selection.anchor = None;
+            panel.selection.hold(std::iter::empty());
+            panel.selection.select(&standing);
+        }
+        true
+    }
+
+    /// `^U` inside the panel: hang the newest cut under the selected cell.
+    ///
+    /// This rearranges the stack without touching the map — the top comes off the stack and becomes
+    /// a child of whatever is selected in the panel. A cell cannot be pasted into itself or into one
+    /// of its own children, so that case does nothing at all.
+    fn stack_paste(&mut self) -> bool {
+        let Some(top) = self.document.cut.last().cloned() else {
+            return false;
+        };
+        let Some(panel) = self.panel.as_ref() else {
+            return false;
+        };
+        let target = panel.selection.selected.clone();
+        if top.walk().iter().any(|node| node.id == target) {
+            return false; // into itself, or into something it already contains
+        }
+        self.record();
+        let Some(cell) = self.document.pop_cut() else {
+            return false;
+        };
+        let Some(panel) = self.panel.as_mut() else {
+            return false;
+        };
+        // the entry leaves the panel's top level as it leaves the stack, because the stack and the
+        // panel's children are the same list read two ways
+        panel.document.delete(&cell.id);
+        if panel.document.paste(&target, &cell).is_none() {
+            self.document.push_cut(vec![cell]);
+            let _ = self.history.undo(&self.document);
+            return false;
+        }
+        self.commit_panel();
+        true
+    }
+
+    /// Undo or redo in the panel: the document is replaced whole, so the panel's cursor is worked
+    /// out again, and a panel showing nothing closes.
+    fn panel_history(&mut self, backwards: bool) -> bool {
+        let moved = if backwards { self.undo() } else { self.redo() };
+        if !moved {
+            return false;
+        }
+        if self.document.cut.is_empty() {
+            self.close_stack();
+            return true;
+        }
+        if let Some(panel) = self.panel.as_mut() {
+            let entries: Vec<spoider_core::Node> =
+                self.document.cut.iter().rev().cloned().collect();
+            panel.document.root.children = entries;
+            panel.tree = crate::tree::Tree::build(&panel.document);
+            panel.selection.settle(&panel.tree);
+        }
+        true
     }
 
     /// Cycle the selected cells' marks: none, then each of the map's, then none again.
@@ -485,14 +853,7 @@ impl Session {
             .find(&first)
             .map(|node| node.mark.clone())
             .unwrap_or_default();
-        let next = if current.is_empty() {
-            marks.first().cloned().unwrap_or_default()
-        } else {
-            match marks.iter().position(|mark| *mark == current) {
-                Some(index) if index + 1 < marks.len() => marks[index + 1].clone(),
-                _ => String::new(),
-            }
-        };
+        let next = next_mark(marks, &current);
         self.record();
         for id in &ids {
             if let Some(node) = find_mut(&mut self.document.root, id) {
@@ -751,6 +1112,14 @@ impl Session {
 
     /// Open a cell that was just made, so that leaving it empty takes it away again.
     pub fn begin_edit_fresh(&mut self, id: &str) -> bool {
+        // a cell just made is in whichever document has the keys, which is where it was made
+        if let Some(panel) = self.panel.as_ref() {
+            if let Some(node) = panel.document.find(id) {
+                let text = node.text.clone();
+                self.editing = Some(Editing::new(id, &text, true, crate::editing::Target::Panel));
+                return true;
+            }
+        }
         let Some(node) = self.document.find(id) else {
             return false;
         };
@@ -845,21 +1214,41 @@ impl Session {
                 buffer.redo();
             }
             "select_all" => buffer.select_all(),
-            "justify" => {
-                let width = self.document.justify.unwrap_or(0) as usize;
-                if width > 0 {
-                    let filled = spoider_core::wrap::reflow(&buffer.text(), width);
-                    buffer.select_all();
-                    buffer.insert(&filled);
+            "copy" => {
+                // with nothing selected the whole cell goes, which is what a box this size wants
+                let text = if buffer.selected_text().is_empty() {
+                    buffer.text()
+                } else {
+                    buffer.selected_text()
+                };
+                if !text.is_empty() {
+                    self.text_clip = text;
                 }
             }
-            "copy" => {
-                self.text_copied = true;
-                let text = self
-                    .editing
-                    .as_ref()
-                    .map(|editing| editing.buffer.selected_text());
-                let _ = text;
+            "cut" => {
+                let text = if buffer.selected_text().is_empty() {
+                    buffer.text()
+                } else {
+                    buffer.selected_text()
+                };
+                if !text.is_empty() {
+                    self.text_clip = text;
+                    if buffer.selection().is_none() {
+                        buffer.select_all();
+                    }
+                    buffer.insert("");
+                }
+            }
+            "paste" => {
+                if !self.text_clip.is_empty() {
+                    let cleaned = spoider_core::text::clean_text(&self.text_clip);
+                    buffer.insert(&cleaned);
+                }
+            }
+            "justify" => {
+                // the prompt asks for the width; this is what a width given without one means
+                let width = self.document.justify.unwrap_or(40);
+                self.justify(i64::from(width));
             }
             "finish_cell" => {
                 let typed = editing.typed();
@@ -872,6 +1261,52 @@ impl Session {
                 return true;
             }
             _ => {}
+        }
+        true
+    }
+
+    /// The selected cell's words on the clipboard, for a paste into a cell.
+    pub fn copy_cell_text(&mut self) -> bool {
+        let Some(node) = self.document.find(&self.selection.selected) else {
+            return false;
+        };
+        if node.text.trim().is_empty() {
+            return false;
+        }
+        self.text_clip = node.text.clone();
+        true
+    }
+
+    /// Reflow a cell's text to `width` columns, the way `^J` asks.
+    ///
+    /// The width is part of the map, not the config: a file opened elsewhere wraps the same way. A
+    /// cell being typed into is reflowed in its buffer, so the box follows the words as they are, and
+    /// the document only hears about it when the visit ends.
+    pub fn justify(&mut self, width: i64) -> bool {
+        let width = width.clamp(10, 400) as usize;
+        let mut moved = false;
+        if self.document.justify != Some(u32::try_from(width).unwrap_or(40)) {
+            self.document.justify = Some(u32::try_from(width).unwrap_or(40));
+            self.dirty = true;
+            moved = true;
+        }
+        if let Some(editing) = self.editing.as_mut() {
+            let filled = spoider_core::wrap::reflow(&editing.buffer.text(), width);
+            editing.buffer.select_all();
+            editing.buffer.insert(&filled);
+            return true;
+        }
+        let id = self.selection.selected.clone();
+        let Some(node) = self.document.find(&id) else {
+            return moved;
+        };
+        let filled = spoider_core::wrap::reflow(&node.text, width);
+        if filled == node.text {
+            return moved;
+        }
+        self.record();
+        if let Some(node) = find_mut(&mut self.document.root, &id) {
+            node.text = filled;
         }
         true
     }
@@ -1476,25 +1911,20 @@ mod edit_tests {
 }
 
 /// Move the panel's cursor by an arrow, in the panel's own picture.
-fn panel_nav(panel: &mut Panel, dx: i32, dy: i32) -> bool {
-    let here = panel.selection.selected.clone();
-    let target = if dy < 0 {
-        crate::nav::to_sibling(&panel.tree, &here, -1)
-    } else if dy > 0 {
-        crate::nav::to_sibling(&panel.tree, &here, 1)
-    } else if dx > 0 {
-        crate::nav::to_child(&panel.tree, &here)
-    } else {
-        let parent = crate::nav::to_parent(&panel.tree, &here);
-        if parent == crate::panel::ROOT {
-            here.clone()
-        } else {
-            parent
-        }
-    };
-    if target == here {
-        return false;
+/// The document the keys are in, in the three pieces every action works on.
+struct Live<'a> {
+    document: &'a mut Document,
+    tree: &'a mut Tree,
+    selection: &'a mut Selection,
+}
+
+/// What the mark cycle shows next: none, then each mark in turn, then none again.
+fn next_mark(marks: &[String], current: &str) -> String {
+    if current.is_empty() {
+        return marks.first().cloned().unwrap_or_default();
     }
-    panel.selection.select(&target);
-    true
+    match marks.iter().position(|mark| mark == current) {
+        Some(index) if index + 1 < marks.len() => marks[index + 1].clone(),
+        _ => String::new(),
+    }
 }

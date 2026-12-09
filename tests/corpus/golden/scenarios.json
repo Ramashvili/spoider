@@ -32001,5 +32001,8454 @@
     "colours": "family"
    }
   ]
+ },
+ "a run is cut and pasted under another branch, then undone and redone": {
+  "fixture": "spacing-default",
+  "keys": [
+   "right",
+   "shift+down",
+   "ctrl+k",
+   "up",
+   "up",
+   "ctrl+u",
+   "ctrl+z",
+   "ctrl+z",
+   "ctrl+y",
+   "ctrl+y",
+   "escape"
+  ],
+  "states": [
+   {
+    "focus": "",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "1",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "2",
+    "picks": [
+     "1",
+     "2"
+    ],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "the cut stack",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "making cells",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "tab makes a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "return makes a sibling",
+        "mark": "💡",
+        "collapsed": false,
+        "children": [
+         {
+          "text": "shift+return starts a line",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       },
+       {
+        "text": "^J justifies the text",
+        "mark": "✅",
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "0.0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "the cut stack",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "making cells",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "tab makes a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "return makes a sibling",
+        "mark": "💡",
+        "collapsed": false,
+        "children": [
+         {
+          "text": "shift+return starts a line",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       },
+       {
+        "text": "^J justifies the text",
+        "mark": "✅",
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "0.0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "the cut stack",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "making cells",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "tab makes a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "return makes a sibling",
+        "mark": "💡",
+        "collapsed": false,
+        "children": [
+         {
+          "text": "shift+return starts a line",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       },
+       {
+        "text": "^J justifies the text",
+        "mark": "✅",
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "0.0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "making cells",
+           "mark": null,
+           "collapsed": false,
+           "children": [
+            {
+             "text": "tab makes a child",
+             "mark": null,
+             "collapsed": false,
+             "children": []
+            },
+            {
+             "text": "return makes a sibling",
+             "mark": "💡",
+             "collapsed": false,
+             "children": [
+              {
+               "text": "shift+return starts a line",
+               "mark": null,
+               "collapsed": false,
+               "children": []
+              }
+             ]
+            },
+            {
+             "text": "^J justifies the text",
+             "mark": "✅",
+             "collapsed": false,
+             "children": []
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "making cells",
+           "mark": null,
+           "collapsed": false,
+           "children": [
+            {
+             "text": "tab makes a child",
+             "mark": null,
+             "collapsed": false,
+             "children": []
+            },
+            {
+             "text": "return makes a sibling",
+             "mark": "💡",
+             "collapsed": false,
+             "children": [
+              {
+               "text": "shift+return starts a line",
+               "mark": null,
+               "collapsed": false,
+               "children": []
+              }
+             ]
+            },
+            {
+             "text": "^J justifies the text",
+             "mark": "✅",
+             "collapsed": false,
+             "children": []
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "the cut stack",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     }
+    ],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "0.0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "the cut stack",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "making cells",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "tab makes a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "return makes a sibling",
+        "mark": "💡",
+        "collapsed": false,
+        "children": [
+         {
+          "text": "shift+return starts a line",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       },
+       {
+        "text": "^J justifies the text",
+        "mark": "✅",
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "1",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "1",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "1",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "1",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   }
+  ]
+ },
+ "a panel entry is renamed, marked, folded, moved and given a child": {
+  "fixture": "stack",
+  "keys": [
+   "p",
+   "e",
+   " renamed",
+   "enter",
+   "ctrl+w",
+   "ctrl+o",
+   "alt+up",
+   "alt+down",
+   "tab",
+   "leaf one",
+   "enter",
+   "p",
+   "ctrl+u"
+  ],
+  "states": [
+   {
+    "focus": "",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "the newest cut",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "nested",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "deeper",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "the newest cut",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "nested",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "deeper",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "a single cut cell",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      },
+      {
+       "text": "a cut branch",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "with a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "and another",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "the newest cut",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "nested",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "deeper",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "spider",
+    "colours": "family"
+   },
+   {
+    "focus": "0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "the newest cut",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "nested",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "deeper",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "a single cut cell",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      },
+      {
+       "text": "a cut branch",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "with a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "and another",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "the newest cut",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "nested",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "deeper",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "spider",
+    "colours": "family"
+   },
+   {
+    "focus": "0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "the newest cut",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "nested",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "deeper",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "a single cut cell",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      },
+      {
+       "text": "a cut branch",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "with a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "and another",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "the newest cut",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "nested",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "deeper",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "spider",
+    "colours": "family"
+   },
+   {
+    "focus": "0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "the newest cut",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "nested",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "deeper",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "a single cut cell",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      },
+      {
+       "text": "a cut branch",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "with a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "and another",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "the newest cut",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "nested",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "deeper",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "spider",
+    "colours": "family"
+   },
+   {
+    "focus": "0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "the newest cut",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "nested",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "deeper",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "a single cut cell",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      },
+      {
+       "text": "a cut branch",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "with a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "and another",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "the newest cut",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "nested",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "deeper",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "spider",
+    "colours": "family"
+   },
+   {
+    "focus": "0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "the newest cut",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "nested",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "deeper",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "a single cut cell",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      },
+      {
+       "text": "a cut branch",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "with a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "and another",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "the newest cut",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "nested",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "deeper",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "spider",
+    "colours": "family"
+   },
+   {
+    "focus": "0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "the newest cut",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "nested",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "deeper",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "a single cut cell",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      },
+      {
+       "text": "a cut branch",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "with a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "and another",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "the newest cut",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "nested",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "deeper",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "spider",
+    "colours": "family"
+   },
+   {
+    "focus": "0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "the newest cut",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "nested",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "deeper",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "a single cut cell",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      },
+      {
+       "text": "a cut branch",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "with a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "and another",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "the newest cut",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "nested",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "deeper",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "spider",
+    "colours": "family"
+   },
+   {
+    "focus": "0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "the newest cut",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "nested",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "deeper",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "a single cut cell",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      },
+      {
+       "text": "a cut branch",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "with a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "and another",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "the newest cut",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "nested",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "deeper",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "spider",
+    "colours": "family"
+   },
+   {
+    "focus": "0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "the newest cut",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "nested",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "deeper",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "a single cut cell",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      },
+      {
+       "text": "a cut branch",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "with a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "and another",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "the newest cut",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "nested",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "deeper",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "spider",
+    "colours": "family"
+   },
+   {
+    "focus": "0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "the newest cut",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "nested",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "deeper",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "a single cut cell",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      },
+      {
+       "text": "a cut branch",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "with a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "and another",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "the newest cut",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "nested",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "deeper",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "spider",
+    "colours": "family"
+   },
+   {
+    "focus": "",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "the newest cut",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "nested",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "deeper",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      },
+      {
+       "text": "the newest cut",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "nested",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "deeper",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      },
+      {
+       "text": "the newest cut",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "nested",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "deeper",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     }
+    ],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   }
+  ]
+ },
+ "a cut is rearranged inside the panel and deleted from it": {
+  "fixture": "stack",
+  "keys": [
+   "p",
+   "down",
+   "ctrl+u",
+   "down",
+   "ctrl+k",
+   "up",
+   "ctrl+d",
+   "p",
+   "ctrl+z",
+   "p"
+  ],
+  "states": [
+   {
+    "focus": "",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "the newest cut",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "nested",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "deeper",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "the newest cut",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "nested",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "deeper",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "a single cut cell",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      },
+      {
+       "text": "a cut branch",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "with a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "and another",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "the newest cut",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "nested",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "deeper",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "spider",
+    "colours": "family"
+   },
+   {
+    "focus": "1",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "the newest cut",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "nested",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "deeper",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "a single cut cell",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      },
+      {
+       "text": "a cut branch",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "with a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "and another",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": []
+     },
+     {
+      "text": "the newest cut",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "nested",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "deeper",
+          "mark": null,
+          "collapsed": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "spider",
+    "colours": "family"
+   },
+   {
+    "focus": "0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a single cut cell",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "the newest cut",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "nested",
+           "mark": null,
+           "collapsed": false,
+           "children": [
+            {
+             "text": "deeper",
+             "mark": null,
+             "collapsed": false,
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "a cut branch",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "with a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "and another",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "the newest cut",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "nested",
+          "mark": null,
+          "collapsed": false,
+          "children": [
+           {
+            "text": "deeper",
+            "mark": null,
+            "collapsed": false,
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "spider",
+    "colours": "family"
+   },
+   {
+    "focus": "1",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a single cut cell",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "the newest cut",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "nested",
+           "mark": null,
+           "collapsed": false,
+           "children": [
+            {
+             "text": "deeper",
+             "mark": null,
+             "collapsed": false,
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "text": "a cut branch",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "with a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "and another",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "the newest cut",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "nested",
+          "mark": null,
+          "collapsed": false,
+          "children": [
+           {
+            "text": "deeper",
+            "mark": null,
+            "collapsed": false,
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "spider",
+    "colours": "family"
+   },
+   {
+    "focus": "0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a cut branch",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "with a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "and another",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "a single cut cell",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "the newest cut",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "nested",
+           "mark": null,
+           "collapsed": false,
+           "children": [
+            {
+             "text": "deeper",
+             "mark": null,
+             "collapsed": false,
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "the newest cut",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "nested",
+          "mark": null,
+          "collapsed": false,
+          "children": [
+           {
+            "text": "deeper",
+            "mark": null,
+            "collapsed": false,
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "spider",
+    "colours": "family"
+   },
+   {
+    "focus": "0.0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a cut branch",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "with a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "and another",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "a single cut cell",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "the newest cut",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "nested",
+           "mark": null,
+           "collapsed": false,
+           "children": [
+            {
+             "text": "deeper",
+             "mark": null,
+             "collapsed": false,
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "the newest cut",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "nested",
+          "mark": null,
+          "collapsed": false,
+          "children": [
+           {
+            "text": "deeper",
+            "mark": null,
+            "collapsed": false,
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "spider",
+    "colours": "family"
+   },
+   {
+    "focus": "0.0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a cut branch",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "and another",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "a single cut cell",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "the newest cut",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "nested",
+           "mark": null,
+           "collapsed": false,
+           "children": [
+            {
+             "text": "deeper",
+             "mark": null,
+             "collapsed": false,
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "the newest cut",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "nested",
+          "mark": null,
+          "collapsed": false,
+          "children": [
+           {
+            "text": "deeper",
+            "mark": null,
+            "collapsed": false,
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "spider",
+    "colours": "family"
+   },
+   {
+    "focus": "",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "the newest cut",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "nested",
+          "mark": null,
+          "collapsed": false,
+          "children": [
+           {
+            "text": "deeper",
+            "mark": null,
+            "collapsed": false,
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "the newest cut",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "nested",
+          "mark": null,
+          "collapsed": false,
+          "children": [
+           {
+            "text": "deeper",
+            "mark": null,
+            "collapsed": false,
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "0",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a cut branch",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "with a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "and another",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "a single cut cell",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "the newest cut",
+         "mark": null,
+         "collapsed": false,
+         "children": [
+          {
+           "text": "nested",
+           "mark": null,
+           "collapsed": false,
+           "children": [
+            {
+             "text": "deeper",
+             "mark": null,
+             "collapsed": false,
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [
+     {
+      "text": "a single cut cell",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "the newest cut",
+        "mark": null,
+        "collapsed": false,
+        "children": [
+         {
+          "text": "nested",
+          "mark": null,
+          "collapsed": false,
+          "children": [
+           {
+            "text": "deeper",
+            "mark": null,
+            "collapsed": false,
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "text": "a cut branch",
+      "mark": null,
+      "collapsed": false,
+      "children": [
+       {
+        "text": "with a child",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       },
+       {
+        "text": "and another",
+        "mark": null,
+        "collapsed": false,
+        "children": []
+       }
+      ]
+     }
+    ],
+    "spacing": 0,
+    "layout": "spider",
+    "colours": "family"
+   }
+  ]
+ },
+ "three cells are typed one after another, then taken back one at a time": {
+  "fixture": "spacing-default",
+  "keys": [
+   "right",
+   "tab",
+   "one",
+   "enter",
+   "two",
+   "enter",
+   "three",
+   "escape",
+   "ctrl+z",
+   "ctrl+z",
+   "ctrl+z",
+   "ctrl+y",
+   "ctrl+z"
+  ],
+  "states": [
+   {
+    "focus": "",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "1",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "1.3",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "1.3",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "1.2",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "1.2",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "1.3",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "1.3",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "1.2",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "1.2",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "1.2",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "1.2",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "1.2",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   },
+   {
+    "focus": "1.2",
+    "picks": [],
+    "find": false,
+    "query": "",
+    "doc": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "map": {
+     "text": "spoider",
+     "mark": null,
+     "collapsed": false,
+     "children": [
+      {
+       "text": "a mind map in a terminal",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "efficient keyboard navigation",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "hierarchical structure",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "every colour is inherited",
+         "mark": null,
+         "collapsed": true,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "making cells",
+       "mark": null,
+       "collapsed": false,
+       "children": [
+        {
+         "text": "tab makes a child",
+         "mark": null,
+         "collapsed": false,
+         "children": []
+        },
+        {
+         "text": "return makes a sibling",
+         "mark": "💡",
+         "collapsed": false,
+         "children": [
+          {
+           "text": "shift+return starts a line",
+           "mark": null,
+           "collapsed": false,
+           "children": []
+          }
+         ]
+        },
+        {
+         "text": "^J justifies the text",
+         "mark": "✅",
+         "collapsed": false,
+         "children": []
+        }
+       ]
+      },
+      {
+       "text": "the cut stack",
+       "mark": null,
+       "collapsed": false,
+       "children": []
+      }
+     ]
+    },
+    "stack": [],
+    "spacing": 0,
+    "layout": "branch",
+    "colours": "family"
+   }
+  ]
  }
 }

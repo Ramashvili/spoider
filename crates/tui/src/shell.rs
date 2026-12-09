@@ -4,7 +4,7 @@
 //! replayed with no terminal in the tree — which is what makes the shell comparable with the program
 //! it replaces.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use spoider_session::Session;
 use spoider_session::keys;
@@ -17,6 +17,8 @@ pub enum Outcome {
     Redraw,
     Quit,
     Nothing,
+    /// Hand the terminal to the editor on the config file, then reload it.
+    Config,
 }
 
 /// A page over the map: help, the file's properties, the settings.
@@ -58,84 +60,6 @@ impl Page {
             lines,
         }
     }
-
-    /// What the map is, where the cursor is, and what is picked.
-    #[must_use]
-    pub fn properties(session: &Session, path: &Path) -> Self {
-        let node = session.document.find(&session.selection.selected);
-        let line = node.map_or(0, |node| node.text.matches('\n').count());
-        let shape = format!("{:?}", session.document.layout).to_lowercase();
-        let colours = match session.document.colours {
-            spoider_core::Colours::Depth => "depth",
-            spoider_core::Colours::Family => "family",
-        };
-        let lines = vec![
-            ("file".to_owned(), path.to_string_lossy().into_owned()),
-            ("cells".to_owned(), worded(session.document.count(), "cell")),
-            ("cursor".to_owned(), session.selection.selected.clone()),
-            ("line".to_owned(), format!("{}", line + 1)),
-            ("place".to_owned(), session.places.words(&session.selection)),
-            (
-                "picked".to_owned(),
-                if session.selection.is_set() {
-                    worded(session.selection.picks.len(), "cell")
-                } else {
-                    "-".to_owned()
-                },
-            ),
-            ("spacing".to_owned(), session.document.spacing.to_string()),
-            ("shape".to_owned(), shape),
-            ("colours".to_owned(), colours.to_owned()),
-            (
-                "marks".to_owned(),
-                worded(session.document.marks.len(), "mark"),
-            ),
-            ("stack".to_owned(), worded(session.stack_depth(), "cut")),
-            (
-                "matches".to_owned(),
-                if session.query.is_empty() {
-                    "-".to_owned()
-                } else {
-                    format!("{} for {:?}", session.matches.len(), session.query)
-                },
-            ),
-            (
-                "saved".to_owned(),
-                if session.dirty { "no" } else { "yes" }.to_owned(),
-            ),
-            (String::new(), String::new()),
-            ("any key".to_owned(), "closes this page".to_owned()),
-        ];
-        Self {
-            title: "properties".to_owned(),
-            lines,
-        }
-    }
-
-    /// The settings that change the drawing, with the key that changes each.
-    #[must_use]
-    pub fn settings(session: &Session) -> Self {
-        let shape = format!("{:?}", session.document.layout).to_lowercase();
-        let colours = match session.document.colours {
-            spoider_core::Colours::Depth => "by depth",
-            spoider_core::Colours::Family => "by family",
-        };
-        let lines = vec![
-            (
-                "=  -".to_owned(),
-                format!("spacing  ({})", session.document.spacing),
-            ),
-            ("^L".to_owned(), format!("shape  ({shape})")),
-            ("c".to_owned(), format!("colours  ({colours})")),
-            ("^W".to_owned(), "the marks a cell may wear".to_owned()),
-            (String::new(), String::new()),
-            ("any key".to_owned(), "closes this page".to_owned()),
-        ];
-        Self {
-            title: "settings".to_owned(),
-            lines,
-        }
-    }
 }
 
 /// A one-line prompt: a question on the bottom bar, with the answer typed into it.
@@ -143,6 +67,8 @@ pub struct Prompt {
     pub kind: PromptKind,
     pub label: String,
     pub text: String,
+    /// True when the answer offered is already chosen, so the first key typed replaces it.
+    pub preselect: bool,
 }
 
 #[derive(PartialEq, Eq, Clone, Copy)]
@@ -151,6 +77,7 @@ pub enum PromptKind {
     Write,
     Marks,
     Quit,
+    Justify,
 }
 
 impl Prompt {
@@ -160,6 +87,7 @@ impl Prompt {
             kind,
             label: label.to_owned(),
             text: text.to_owned(),
+            preselect: false,
         }
     }
 }
@@ -170,6 +98,14 @@ pub struct Shell {
     pub path: PathBuf,
     pub prompt: Option<Prompt>,
     pub page: Option<Page>,
+    /// True while the file's properties are drawn over the top-left of the map.
+    pub show_properties: bool,
+    /// The width `^J` offers before the map has one of its own.
+    pub justify_width: u32,
+    /// Whether the settings asked for autosave: the properties box says so.
+    pub autosave: bool,
+    /// Where the help page is scrolled to, in rows from its top.
+    pub page_top: usize,
 }
 
 impl Shell {
@@ -180,6 +116,10 @@ impl Shell {
             path,
             prompt: None,
             page: None,
+            show_properties: false,
+            page_top: 0,
+            justify_width: 40,
+            autosave: false,
         }
     }
 
@@ -188,8 +128,20 @@ impl Shell {
     /// `character` is the character the key types, when it types one.
     pub fn press(&mut self, chord: &str, character: Option<char>) -> Outcome {
         if self.page.is_some() {
-            // any key closes a page: a reader who opened it to look should never be stuck in it
-            self.page = None;
+            // the page scrolls like a pager; any other key closes it, so a reader who opened it to
+            // look is never stuck in it
+            match chord {
+                "pagedown" | "ctrl+f" => self.page_top += 8,
+                "pageup" => self.page_top = self.page_top.saturating_sub(8),
+                "down" | "j" => self.page_top += 1,
+                "up" | "k" => self.page_top = self.page_top.saturating_sub(1),
+                "end" => self.page_top = usize::MAX,
+                "home" => self.page_top = 0,
+                _ => {
+                    self.page = None;
+                    self.page_top = 0;
+                }
+            }
             return Outcome::Redraw;
         }
         if self.prompt.is_some() {
@@ -218,6 +170,7 @@ impl Shell {
                 }
             }
             "backspace" => {
+                prompt.preselect = false;
                 prompt.text.pop();
                 self.look(&prompt);
                 self.prompt = Some(prompt);
@@ -233,6 +186,11 @@ impl Shell {
                     if prompt.kind == PromptKind::Quit && matches!(ch, 'y' | 'n' | 'Y' | 'N') {
                         prompt.text = ch.to_string();
                         return self.submit(&prompt);
+                    }
+                    // the value offered was drawn selected: typing replaces it
+                    if prompt.preselect {
+                        prompt.text.clear();
+                        prompt.preselect = false;
                     }
                     prompt.text.push(ch);
                     self.look(&prompt);
@@ -281,6 +239,15 @@ impl Shell {
                 self.session.document.marks = marks;
                 Outcome::Redraw
             }
+            PromptKind::Justify => {
+                let width = prompt
+                    .text
+                    .trim()
+                    .parse::<i64>()
+                    .unwrap_or(i64::from(self.justify_width));
+                self.session.justify(width);
+                Outcome::Redraw
+            }
             PromptKind::Quit => {
                 if prompt.text.trim().eq_ignore_ascii_case("y") && self.save().is_ok() {
                     self.session.mark_saved();
@@ -315,7 +282,9 @@ impl Shell {
                     }
                     return Outcome::Redraw;
                 }
-                Some(name @ ("go_left" | "go_right" | "go_up" | "go_down" | "delete" | "cut")) => {
+                Some(name) if PANEL_KEYS.contains(&name) => {
+                    // the panel answers these itself, and a key it answers counts as taken even
+                    // when it changed nothing; the rest fall through and act on the live document
                     let name = name.to_owned();
                     return if self.session.panel_action(&name) {
                         Outcome::Redraw
@@ -339,13 +308,10 @@ impl Shell {
                 true
             }
             Some("toggle_properties") => {
-                self.page = Some(Page::properties(&self.session, &self.path));
+                self.show_properties = !self.show_properties;
                 true
             }
-            Some("settings") => {
-                self.page = Some(Page::settings(&self.session));
-                true
-            }
+            Some("settings") => return Outcome::Config,
             Some("toggle_stack") => self.session.open_stack(),
             Some("search") => {
                 self.prompt = Some(Prompt::new(PromptKind::Search, "Search:", ""));
@@ -364,6 +330,19 @@ impl Shell {
                 self.prompt = Some(Prompt::new(PromptKind::Write, "Write to:", &here));
                 true
             }
+            Some("justify") => {
+                let width = self.session.document.justify.unwrap_or(self.justify_width);
+                self.prompt = Some(Prompt::new(
+                    PromptKind::Justify,
+                    "Justify to width:",
+                    &width.to_string(),
+                ));
+                self.prompt.as_mut().is_some_and(|prompt| {
+                    prompt.preselect = true;
+                    true
+                })
+            }
+            Some("copy") => self.session.copy_cell_text(),
             Some("go_left") => self.session.go(-1, 0),
             Some("go_right") => self.session.go(1, 0),
             Some("go_up") => self.session.go(0, -1),
@@ -535,7 +514,9 @@ impl Shell {
         let picture = i32::from(height.max(bars + 1) - bars);
         match self.page.as_ref() {
             Some(page) => {
-                let page_rows = chrome::page(width, picture, &page.title, &page.lines);
+                let top = self.page_top.min(page.lines.len().saturating_sub(1));
+                let shown: Vec<(String, String)> = page.lines[top..].to_vec();
+                let page_rows = chrome::page(width, picture, &page.title, &shown);
                 for (index, row) in page_rows.iter().enumerate() {
                     paint::paint_segments(out, row, 1 + u16::try_from(index).unwrap_or(0), width)?;
                 }
@@ -544,6 +525,14 @@ impl Shell {
                 }
             }
             None => self.picture(out, width, picture)?,
+        }
+        if self.show_properties && self.page.is_none() {
+            // the one thing in the program that floats: a panel that pushed the cells around would
+            // cost the space it exists to describe
+            let sections =
+                spoider_session::properties::sections(&self.session, &self.path, self.autosave);
+            let body = spoider_session::properties::lines(&sections);
+            paint::paint_box(out, &body, width, picture, "bright_black")?;
         }
         paint::paint_line(out, &self.top(width), 0, width, "")?;
         let first = height.saturating_sub(u16::try_from(rows.len()).unwrap_or(1));
@@ -620,6 +609,31 @@ impl Shell {
         )
     }
 }
+
+/// The keys the panel answers itself, exactly as the reference's stack handler does. Everything else
+/// means the same thing it means on the map, and acts on the document that has the keys.
+const PANEL_KEYS: &[&str] = &[
+    "go_left",
+    "go_right",
+    "go_up",
+    "go_down",
+    "go_home",
+    "go_end",
+    "top_sibling",
+    "bottom_sibling",
+    "extend_prev",
+    "extend_next",
+    "mark",
+    "fold",
+    "cut",
+    "paste",
+    "delete",
+    "move_up",
+    "move_down",
+    "edit",
+    "undo",
+    "redo",
+];
 
 /// `1 cell`, `2 cells`: a count that reads "1 cells" reads like a bug.
 #[must_use]

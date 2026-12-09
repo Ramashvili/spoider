@@ -60,6 +60,68 @@ SCRIPTS: list[tuple[str, str, list[str]]] = [
     ("colours follow the key", "spacing-default", ["c"]),
     ("undo takes back a delete", "spacing-default", ["right", "delete", "ctrl+z"]),
     ("paste parks a cut under another cell", "spacing-default", ["right", "ctrl+k", "down", "ctrl+u"]),
+    # The long ones: several kinds of change in one script, so every state after a key is a place the
+    # two programs have had to arrive at the same way, not just a single action in isolation.
+    (
+        "a run is cut and pasted under another branch, then undone and redone",
+        "spacing-default",
+        [
+            "right",
+            "shift+down",
+            "ctrl+k",
+            "up",
+            "up",
+            "ctrl+u",
+            "ctrl+z",
+            "ctrl+z",
+            "ctrl+y",
+            "ctrl+y",
+            "escape",
+        ],
+    ),
+    (
+        "a panel entry is renamed, marked, folded, moved and given a child",
+        "stack",
+        [
+            "p",
+            "e",
+            " renamed",
+            "enter",
+            "ctrl+w",
+            "ctrl+o",
+            "alt+up",
+            "alt+down",
+            "tab",
+            "leaf one",
+            "enter",
+            "p",
+            "ctrl+u",
+        ],
+    ),
+    (
+        "a cut is rearranged inside the panel and deleted from it",
+        "stack",
+        ["p", "down", "ctrl+u", "down", "ctrl+k", "up", "ctrl+d", "p", "ctrl+z", "p"],
+    ),
+    (
+        "three cells are typed one after another, then taken back one at a time",
+        "spacing-default",
+        [
+            "right",
+            "tab",
+            "one",
+            "enter",
+            "two",
+            "enter",
+            "three",
+            "escape",
+            "ctrl+z",
+            "ctrl+z",
+            "ctrl+z",
+            "ctrl+y",
+            "ctrl+z",
+        ],
+    ),
 ]
 
 

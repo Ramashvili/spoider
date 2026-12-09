@@ -162,6 +162,57 @@ pub fn paint_at(
     out.flush()
 }
 
+/// Paint titled lines as a box at the top-left of the picture, over whatever is there.
+///
+/// The one thing in the program that floats: a panel that pushed the cells around would cost the
+/// space it exists to describe. It is opaque, because text behind a wall of text is noise.
+pub fn paint_box(
+    out: &mut impl Write,
+    lines: &[String],
+    width: i32,
+    height: i32,
+    style: &str,
+) -> io::Result<()> {
+    if lines.is_empty() || width < 4 || height < 3 {
+        return Ok(());
+    }
+    let inside = lines
+        .iter()
+        .map(|line| i32::try_from(text_width(line)).unwrap_or(i32::MAX))
+        .max()
+        .unwrap_or(0)
+        + 2;
+    let across = inside.min(width - 1).max(2);
+    let mut rows: Vec<String> = Vec::new();
+    rows.push(format!(
+        "╭{}╮",
+        "─".repeat(usize::try_from(across - 2).unwrap_or(0))
+    ));
+    for line in lines {
+        if rows.len() + 2 > usize::try_from(height).unwrap_or(0) {
+            break;
+        }
+        let room = usize::try_from(across - 3).unwrap_or(0);
+        let shown: String = line.chars().take(room).collect();
+        let fill = room.saturating_sub(shown.chars().count());
+        rows.push(format!("│ {shown}{}│", " ".repeat(fill)));
+    }
+    rows.push(format!(
+        "╰{}╯",
+        "─".repeat(usize::try_from(across - 2).unwrap_or(0))
+    ));
+    for (index, row) in rows.iter().enumerate() {
+        paint_at(
+            out,
+            &[(row.clone(), style.to_owned())],
+            0,
+            u16::try_from(1 + index).unwrap_or(1),
+            across,
+        )?;
+    }
+    Ok(())
+}
+
 /// Paint a rectangle of the picture: `width` cells from `x0`, `height` rows from `top`.
 pub fn paint_region(
     out: &mut impl Write,
