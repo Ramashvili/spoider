@@ -156,6 +156,9 @@ pub struct Shell {
     /// How many things have been said: a key that only said something still changed the screen, and
     /// the loop redraws on that, because a notice nobody draws is a notice nobody reads.
     pub notice_seq: u64,
+    /// Whether autosave refused and the reader has to save by hand: the bar keeps `^S` while it
+    /// is true, because a reader who is told to save by hand then has to be able to see where.
+    pub needs_manual_save: bool,
     /// The bytes of the file as this shell last read or wrote them. The comparison before a write is
     /// exact rather than a hash: a map is small, and "the same bytes" needs no argument.
     pub seen: Option<Vec<u8>>,
@@ -186,6 +189,7 @@ impl Shell {
             page_top: 0,
             notice: None,
             notice_seq: 0,
+            needs_manual_save: false,
             seen,
             justify_width: 40,
             autosave: false,
@@ -220,6 +224,7 @@ impl Shell {
                 Severity::Error,
                 FAILURE,
             );
+            self.needs_manual_save = true;
             return false;
         }
         self.write_here()
@@ -774,76 +779,171 @@ impl Shell {
         let text = document.to_json();
         std::fs::write(&self.path, &text)?;
         self.seen = Some(text.into_bytes());
+        self.needs_manual_save = false;
         Ok(())
     }
 
     /// The keys that are live in the place the keys are, as one row or two.
+    /// The keys that are live, in the old program's order.
+    ///
+    /// The order is a decision, not the order the tables happen to be in: child and sibling first,
+    /// then leaving and writing, then the edits, then the layout keys a reader reaches for least.
+    /// It lives here because the bar is the one place a reader meets the whole keyboard at once,
+    /// and a key that moves around from one screen to the next has to be found twice.
     #[must_use]
     pub fn footer(&self, width: i32) -> Vec<chrome::Row> {
-        let mode = if self.session.editing.is_some() {
-            "input"
-        } else {
-            "command"
-        };
-        let chords = keys::action_chords(&[], mode);
-        let table = if mode == "input" {
-            keys::INPUT
-        } else {
-            keys::COMMAND
-        };
-        let mut hints: Vec<(String, String)> = Vec::new();
-        for binding in table {
+        let hints = self.hints();
+        let pinned = self.pinned();
+        // the bar keeps a column of air at each edge, as the reference does: the keys are packed
+        // from the left of the column after it, not from the edge of the screen
+        let rows = chrome::footer((width - 2).max(1), &hints, &pinned);
+        rows.into_iter()
+            .map(|row| {
+                let mut padded: chrome::Row = vec![(" ".to_owned(), String::new())];
+                padded.extend(row);
+                padded.push((" ".to_owned(), String::new()));
+                padded
+            })
+            .collect()
+    }
+
+    /// The hints for whatever has the keys right now.
+    fn hints(&self) -> Vec<(String, String)> {
+        if let Some(prompt) = self.prompt.as_ref() {
+            return prompt_hints(prompt.kind);
+        }
+        if self.page.is_some() {
+            return page_hints(self.page_top + 1 < self.page_rows());
+        }
+        if self.session.editing.is_some() {
+            return edit_hints();
+        }
+        if self.session.find_mode {
+            return find_hints();
+        }
+        self.command_hints()
+    }
+
+    /// The map's own bar: every key the tables mark as worth showing, ranked.
+    fn command_hints(&self) -> Vec<(String, String)> {
+        let panel = self.session.panel.is_some();
+        let mut listed: Vec<(usize, usize, String, String)> = Vec::new();
+        let mut order = 0;
+        for binding in keys::SHARED.iter().chain(keys::COMMAND.iter()) {
             if !binding.show {
                 continue;
             }
-            if let Some(first) = chords.get(binding.action).and_then(|listed| listed.first()) {
-                hints.push((first.clone(), binding.label.to_owned()));
+            // autosave writes for the reader until it cannot: a key that is not needed is a key
+            // that takes the place of one that is
+            if binding.action == "save" && self.autosave && !self.needs_manual_save {
+                continue;
             }
+            let Some(chord) = binding.key.split(',').next() else {
+                continue;
+            };
+            if chord.is_empty() {
+                continue;
+            }
+            let label = if panel && binding.action == "toggle_stack" {
+                "hide stack"
+            } else {
+                binding.label
+            };
+            let rank = BAR_ORDER
+                .iter()
+                .position(|known| *known == binding.id)
+                .unwrap_or(BAR_ORDER.len());
+            listed.push((rank, order, chrome::key_cap(chord), label.to_owned()));
+            order += 1;
         }
-        let pinned: Vec<(&str, &str)> = if self.session.dirty {
-            vec![("ctrl+s", "save")]
-        } else {
-            Vec::new()
-        };
-        chrome::footer(width, &hints, &pinned)
+        listed.sort_by_key(|(rank, order, _, _)| (*rank, *order));
+        listed
+            .into_iter()
+            .map(|(_, _, cap, label)| (cap, label))
+            .collect()
+    }
+
+    /// The two keys that are always in the corner: what the map is made of, and how to leave.
+    fn pinned(&self) -> Vec<(String, String)> {
+        if self.page.is_some() {
+            // a page answers every key: its own keys need the width more than three keys that
+            // already work from anywhere
+            return Vec::new();
+        }
+        PINNED
+            .iter()
+            .map(|(chord, label)| ((*chord).to_owned(), (*label).to_owned()))
+            .collect()
+    }
+
+    /// How many rows the map's own bar needs at this width, which is how tall the bar area is
+    /// whatever mode is showing in it.
+    fn map_bar_rows(&self, width: i32) -> usize {
+        let hints = self.command_hints();
+        let pinned = self.pinned();
+        chrome::footer((width - 2).max(1), &hints, &pinned).len()
+    }
+
+    /// How many rows the page holds, which is what tells the bar whether to name the page keys.
+    fn page_rows(&self) -> usize {
+        self.page.as_ref().map_or(0, |page| page.lines.len())
     }
 
     /// The line above the map: what this is, where it is, and how much of it there is.
     #[must_use]
-    pub fn top(&self, width: i32) -> String {
-        let mut counts = vec![worded(self.session.document.count(), "cell")];
-        if self.session.stack_depth() > 0 {
-            counts.push(worded(self.session.stack_depth(), "cut"));
-        }
+    pub fn top(&self, width: i32) -> chrome::Row {
+        // the cells while the map has the keys, the cuts while the panel does, the matches while
+        // the find does: the colour is the reader's answer to "where am I"
+        let panel = self.session.panel.is_some();
+        let mut counts: Vec<(String, bool)> =
+            vec![(worded(self.session.document.count(), "cell"), !panel)];
+        // always shown, zero included: a count that comes and goes is harder to read than one that
+        // sits at zero, and an empty stack is a fact about the document too
+        let cuts = worded(self.session.stack_depth(), "cut");
+        counts.push((format!("{cuts} in stack"), panel));
         if self.session.selection.is_set() {
-            counts.push(format!("{} picked", self.session.selection.picks.len()));
+            counts.push((
+                format!("{} picked", self.session.selection.picks.len()),
+                true,
+            ));
         }
         if !self.session.query.trim().is_empty() {
-            counts.push(worded_as(self.session.matches.len(), "match", "matches"));
+            counts.push((
+                worded_as(self.session.matches.len(), "match", "matches"),
+                self.session.find_mode,
+            ));
         }
         let where_ = if self.named() {
             self.path.to_string_lossy().into_owned()
         } else {
             "New Buffer".to_owned()
         };
-        chrome::top_bar(
-            width,
+        // the line keeps the same column of air at each edge as the keys below it, so the name and
+        // the counts line up with the bar rather than with the screen
+        let mut row = chrome::top_bar(
+            (width - 2).max(1),
             env!("CARGO_PKG_VERSION"),
             &where_,
             &counts,
             self.session.dirty,
-        )
+        );
+        row.insert(0, (" ".to_owned(), String::new()));
+        row
     }
 
     /// The picture, the panel beside it and the bars, at the size the terminal gave.
     pub fn frame(&self, out: &mut impl std::io::Write, size: (u16, u16)) -> std::io::Result<()> {
         let width = i32::from(size.0.max(1));
         let height = size.1.max(3);
-        let mut rows = self.footer(width);
-        if self.prompt.is_some() {
-            rows.pop();
-        }
-        let bars = u16::try_from(rows.len()).unwrap_or(1) + 1;
+        // a prompt sits on its own row above the keys, and the keys stay: a prompt that hid the bar
+        // would leave the reader without the key that gets them out of it
+        let rows = self.footer(width);
+        // The bar keeps the height the map's own keys need, whatever it is showing: a mode with one
+        // row of keys does not push the map down and up again every time it opens, and a bar that
+        // grew into the row above it would hide what was there.
+        let tall = rows.len().max(self.map_bar_rows(width)).max(1);
+        let asked = u16::from(self.prompt.is_some());
+        let bars = u16::try_from(tall).unwrap_or(1) + 1 + asked;
         let picture = i32::from(height.max(bars + 1) - bars);
         match self.page.as_ref() {
             Some(page) => {
@@ -867,10 +967,21 @@ impl Shell {
             let body = spoider_session::properties::lines(&sections);
             paint::paint_box(out, &body, width, picture, "bright_black")?;
         }
-        paint::paint_line(out, &self.top(width), 0, width, "")?;
-        let first = height.saturating_sub(u16::try_from(rows.len()).unwrap_or(1));
+        paint::paint_segments(out, &self.top(width), 0, width)?;
+        let first = height.saturating_sub(u16::try_from(tall).unwrap_or(1));
         for (index, row) in rows.iter().enumerate() {
             paint::paint_segments(out, row, first + u16::try_from(index).unwrap_or(0), width)?;
+        }
+        // a mode with fewer rows of keys leaves the rest of the bar's height empty, and empty means
+        // empty: the keys of the mode before it would otherwise sit there as if they still worked
+        for index in rows.len()..tall {
+            paint::paint_line(
+                out,
+                "",
+                first + u16::try_from(index).unwrap_or(0),
+                width,
+                "",
+            )?;
         }
         if let Some(notice) = self.notice.as_ref() {
             if self.prompt.is_none() {
@@ -899,7 +1010,8 @@ impl Shell {
                 row.push((prompt.text.clone(), String::new()));
                 row.push((" ".to_owned(), "reverse".to_owned()));
             }
-            paint::paint_segments(out, &row, height - 1, width)?;
+            let at = height.saturating_sub(u16::try_from(tall).unwrap_or(1) + 1);
+            paint::paint_segments(out, &row, at, width)?;
         }
         Ok(())
     }
@@ -1002,6 +1114,150 @@ pub fn worded_as(number: usize, one: &str, many: &str) -> String {
     }
 }
 
+/// The order the bar puts its hints in, most wanted first.
+///
+/// Child and sibling lead because a map is made of them; then leaving, saving and writing, because
+/// they are the way out and the way back; then the edits; then the layout keys, which are reached
+/// for least. A key missing from this list goes after the rest, in table order.
+const BAR_ORDER: [&str; 23] = [
+    "add_child",
+    "add_sibling",
+    "quit",
+    "save",
+    "write",
+    "undo",
+    "redo",
+    "copy",
+    "search",
+    "edit",
+    "mark",
+    "set_marks",
+    "justify",
+    "delete",
+    "cut",
+    "paste",
+    "toggle_stack",
+    "fold",
+    "select_all",
+    "layout",
+    "colours",
+    "spacing_more",
+    "spacing_less",
+];
+
+/// The keys in the bottom corner, whatever the bar says beside them: what the map is made of, what
+/// the program is set to, and how to read the keys it cannot fit. They never move, so a reader
+/// learns them once.
+const PINNED: [(&str, &str); 3] = [(",", "info"), (".", "config"), ("?", "help")];
+
+/// The bar while typing: every way out of the cell, and what the keys in it do.
+///
+/// All the chords of an action are shown, so a key that can be left two ways reads as both of them.
+/// A row whose actions all lost their chords is dropped: a label with no key in front of it reads
+/// as furniture.
+const EDIT_HINTS: [(&[&str], &str); 8] = [
+    (&["finish_cell"], "done"),
+    (&["insert_line_break"], "new line"),
+    (&["discard_cell"], "cancel"),
+    (&["cut"], "cut"),
+    (&["paste"], "paste"),
+    (&["justify"], "justify"),
+    (&["toggle_overwrite"], "overwrite"),
+    (&["caret_left", "caret_right"], "move"),
+];
+
+/// The keys of a prompt, worded the way that prompt asked its question.
+fn prompt_hints(kind: PromptKind) -> Vec<(String, String)> {
+    let entry = |cap: &str, label: &str| (cap.to_owned(), label.to_owned());
+    match kind {
+        PromptKind::Search => vec![
+            entry("⏎", "search"),
+            entry("esc/^C", "cancel"),
+            entry("↑↓", "earlier searches"),
+        ],
+        // a yes/no question is answered by the key itself, so the bar names the answers
+        PromptKind::Quit => vec![entry("y", "save"), entry("esc/n", "discard")],
+        PromptKind::Stale => vec![entry("y", "overwrite"), entry("esc/n", "cancel")],
+        PromptKind::Write | PromptKind::Marks | PromptKind::Justify => {
+            let verb = match kind {
+                PromptKind::Write => "write",
+                PromptKind::Marks => "set marks",
+                _ => "justify",
+            };
+            let mut hints = vec![entry("⏎", verb), entry("esc/^C", "cancel")];
+            // undo and redo come from the tables, which are the one place either chord is written:
+            // a chord that arrives empty is unbound, and an action with no key gets no cap
+            for action in ["undo", "redo"] {
+                let binding = keys::SHARED
+                    .iter()
+                    .chain(keys::COMMAND.iter())
+                    .find(|binding| binding.action == action);
+                if let Some(chord) = binding.and_then(|found| found.key.split(',').next()) {
+                    if !chord.is_empty() {
+                        hints.push((chrome::key_cap(chord), action.to_owned()));
+                    }
+                }
+            }
+            hints.push(entry("Sh-←→", "select"));
+            hints
+        }
+    }
+}
+
+/// The bar while a page has the keys: how to close it, and how to read the rest.
+///
+/// Any key closes it, so the closing word is always there; the scroll keys are named only when the
+/// page runs past the screen, since a page that fits needs no help being read.
+fn page_hints(long: bool) -> Vec<(String, String)> {
+    let mut hints = vec![("esc".to_owned(), "close".to_owned())];
+    if long {
+        hints.push(("pgup/pgdn".to_owned(), "scroll".to_owned()));
+    }
+    hints
+}
+
+/// The bar while a find is open: walk the matches, or leave and forget them.
+fn find_hints() -> Vec<(String, String)> {
+    let mut hints: Vec<(String, String)> = Vec::new();
+    for (action, label) in [("next_match", "next"), ("previous_match", "prev")] {
+        let binding = keys::SHARED
+            .iter()
+            .chain(keys::COMMAND.iter())
+            .find(|binding| binding.action == action);
+        if let Some(chord) = binding.and_then(|found| found.key.split(',').next()) {
+            if !chord.is_empty() {
+                hints.push((chrome::key_cap(chord), label.to_owned()));
+            }
+        }
+    }
+    hints.push(("esc".to_owned(), "done".to_owned()));
+    hints
+}
+
+/// The bar while a cell is being typed into, with every chord read from the input table.
+fn edit_hints() -> Vec<(String, String)> {
+    let mut hints: Vec<(String, String)> = Vec::new();
+    for (actions, label) in EDIT_HINTS {
+        let mut caps: Vec<String> = Vec::new();
+        for action in actions {
+            for binding in keys::INPUT.iter().chain(keys::SHARED.iter()) {
+                if binding.action != *action {
+                    continue;
+                }
+                for chord in binding.key.split(',') {
+                    if !chord.is_empty() {
+                        caps.push(chrome::key_cap(chord));
+                    }
+                }
+            }
+        }
+        if !caps.is_empty() {
+            hints.push((caps.join("/"), label.to_owned()));
+        }
+    }
+    hints
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1013,6 +1269,80 @@ mod tests {
             ..spoider_core::Node::default()
         });
         Shell::new_buffer(Session::new(document))
+    }
+
+    #[test]
+    fn the_bar_lists_the_map_keys_in_the_old_programs_order() {
+        let shell = shell();
+        let caps: Vec<String> = shell.hints().into_iter().map(|(cap, _)| cap).collect();
+        // the reference's own ranking: making cells first, then the way out, then the edits
+        assert_eq!(
+            caps,
+            vec![
+                "⇥", "⏎", "^X", "^S", "^O", "^Z", "^R", "M-6", "^F", "e", "w", "^W", "^J", "^D",
+                "^K", "^U", "p", "t", "^L", "c", "=", "-"
+            ],
+            "the bar's keys and their order are a decision, not the table's own order"
+        );
+    }
+
+    /// A shell whose map has a cut waiting, so the panel has something to open on.
+    fn with_a_cut() -> Shell {
+        let mut document = spoider_core::Document::empty(spoider_core::Node {
+            id: "root".to_owned(),
+            text: "a map".to_owned(),
+            ..spoider_core::Node::default()
+        });
+        document.cut.push(spoider_core::Node {
+            id: "cut1".to_owned(),
+            text: "parked".to_owned(),
+            ..spoider_core::Node::default()
+        });
+        Shell::new_buffer(Session::new(document))
+    }
+
+    #[test]
+    fn the_bar_renames_the_stack_key_while_the_panel_has_the_keys() {
+        let mut shell = with_a_cut();
+        shell.session.open_stack();
+        let labels: Vec<String> = shell.hints().into_iter().map(|(_, label)| label).collect();
+        assert!(
+            labels.iter().any(|label| label == "hide stack"),
+            "{labels:?}"
+        );
+        assert!(
+            shell
+                .footer(200)
+                .iter()
+                .any(|row| row.iter().any(|(text, _)| text.contains("hide stack"))),
+            "the panel's bar says what the key does now"
+        );
+    }
+
+    #[test]
+    fn a_count_wears_the_colour_of_the_place_that_has_the_keys() {
+        let mut shell = with_a_cut();
+        // a count is lit while its own place has the keys: the cells while the map does, the cuts
+        // while the panel does
+        let style_of = |row: &chrome::Row, ends: &str| {
+            row.iter()
+                .find(|(text, _)| text.ends_with(ends))
+                .map(|(_, style)| style.clone())
+                .unwrap_or_default()
+        };
+        let top = shell.top(120);
+        assert_eq!(
+            style_of(&top, " cell"),
+            chrome::STAT_ACTIVE_STYLE.to_owned()
+        );
+        assert_eq!(style_of(&top, "in stack"), chrome::STAT_STYLE.to_owned());
+        shell.session.open_stack();
+        let top = shell.top(120);
+        assert_eq!(style_of(&top, " cell"), chrome::STAT_STYLE.to_owned());
+        assert_eq!(
+            style_of(&top, "in stack"),
+            chrome::STAT_ACTIVE_STYLE.to_owned()
+        );
     }
 
     #[test]

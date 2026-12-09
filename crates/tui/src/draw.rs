@@ -105,12 +105,25 @@ pub fn draw(session: &Session, width: i32, height: i32) -> (spoider_core::grid::
     };
     let grid = spoider_core::picture::build(document, &layout, &frame);
     let camera = match layout.box_of(&session.selection.selected) {
-        Some(box_) => Camera::centred_on(
-            box_.x + box_.w / 2,
-            box_.y + box_.h / 2,
-            (width, height),
-            (layout.width, layout.height),
-        ),
+        Some(box_) => {
+            // while typing, the camera follows the caret rather than the cell: a cell can be wider
+            // than the screen, and a caret past its right edge has to stay on screen
+            let aimed = frame
+                .editing
+                .zip(session.find_any(&session.selection.selected))
+                .and_then(|(editing, node)| {
+                    spoider_core::picture::caret_cell(box_, node, editing, layout.walls)
+                });
+            let (aim_x, aim_y) = aimed.unwrap_or((box_.x + box_.w / 2, box_.y + box_.h / 2));
+            let room = if aimed.is_some() { width / 3 } else { 0 };
+            Camera::aimed(
+                aim_x,
+                aim_y,
+                (width, height),
+                (layout.width, layout.height),
+                room,
+            )
+        }
         None => Camera::default(),
     };
     (grid, camera)

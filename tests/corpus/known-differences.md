@@ -79,6 +79,31 @@ they do not match a save — which is the point of keeping the two apart.
 A buffer with no file — `spoider` with no argument, the root named `Mind map` and `New Buffer` in the
 bar — asks where to write on the first `^S`, as the old one does.
 
+## The bars
+
+The line above the map and the keys below it are compared with the old program on a terminal at
+widths from 20 to 160, and they say the same thing in the same order: the same keys, ranked so that
+making cells comes first and the layout keys last, the same rows with the names lined up under one
+another, one column of air at each edge, and `info`, `config` and `help` in the corner whatever else
+is showing. A count is lit while its own place has the keys: the cells while the map does, the cuts
+while the panel does, the matches while the find does. The bar keeps the height the map's own keys
+need, so a mode with one row of keys does not make the map jump, and the rows it does not use are
+cleared rather than left showing the keys of the mode before.
+
+The picture is centred while it is smaller than the screen, with air on both sides, so a map that
+grows a cell does not jump across the screen; a bigger one is clamped to its own bounds, and a cell
+being typed into is followed by its caret with a third of the screen of room past the map's right
+edge. That is the old program's rule, and it is what puts the same cells in the same columns.
+
+Three differences are real and deliberate:
+
+- the version in the corner. The old program prints its package version with the commit it was built
+  from; this build prints its own crate version, so the middle of the bar sits a few columns over.
+- the escape a colour is written in: `38;5;6` here, `36` there. Both are the terminal's own palette,
+  which is the point, and a terminal that themes colour 6 themes both.
+- at exactly forty columns, where not even one pair of keys fits, the single key that stays sits one
+  space nearer the divider than the old program's. Every other width is identical.
+
 What this build's command line still does not have, and the old one does: `--demo` and
 `--install-desktop`. The picture the old build never printed is `--render` here, because `--print`
 means the document in both.
