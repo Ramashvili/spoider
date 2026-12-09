@@ -6,8 +6,10 @@
 
 pub mod camera;
 pub mod draw;
+pub mod keys;
 pub mod paint;
 pub mod style;
 
 pub use camera::Camera;
 pub use draw::draw;
+pub use keys::chord_of;

@@ -10,7 +10,7 @@ use crossterm::{cursor, execute, terminal};
 use spoider_core::Document;
 use spoider_session::Session;
 use spoider_session::keys;
-use spoider_tui::{draw, paint};
+use spoider_tui::{chord_of, draw, paint};
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
@@ -66,7 +66,22 @@ fn run(session: &mut Session, path: PathBuf) -> io::Result<()> {
     let mut out = io::stdout();
     terminal::enable_raw_mode()?;
     execute!(out, terminal::EnterAlternateScreen, cursor::Hide)?;
+    // Ask the terminal to say a modified key apart from a plain one. Without this, `shift+enter`
+    // arrives as `enter` and finishes the cell instead of starting a line, and `ctrl+shift+left` is
+    // `ctrl+left`. A terminal that cannot answer simply ignores the request.
+    let enhanced = terminal::supports_keyboard_enhancement().unwrap_or(false);
+    if enhanced {
+        execute!(
+            out,
+            event::PushKeyboardEnhancementFlags(
+                event::KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
+            )
+        )?;
+    }
     let result = loop_there(session, &path, &mut out);
+    if enhanced {
+        execute!(out, event::PopKeyboardEnhancementFlags)?;
+    }
     execute!(out, cursor::Show, terminal::LeaveAlternateScreen)?;
     terminal::disable_raw_mode()?;
     result
@@ -191,47 +206,4 @@ fn typing(session: &mut Session, key: KeyEvent, chord: &str) -> Act {
 fn save(session: &Session, path: &PathBuf) -> io::Result<()> {
     let text = session.document.to_json();
     std::fs::write(path, text)
-}
-
-/// A key event as the name the tables use: `left`, `ctrl+k`, `W`.
-fn chord_of(key: KeyEvent) -> String {
-    let mut modifiers: Vec<&str> = Vec::new();
-    if key.modifiers.contains(KeyModifiers::ALT) {
-        modifiers.push("alt");
-    }
-    if key.modifiers.contains(KeyModifiers::CONTROL) {
-        modifiers.push("ctrl");
-    }
-    let name = match key.code {
-        KeyCode::Char(' ') => "space".to_owned(),
-        KeyCode::Char(ch) => {
-            // shift with a letter is the capital as far as a terminal is concerned
-            if key.modifiers.contains(KeyModifiers::SHIFT) && ch.is_alphabetic() {
-                ch.to_uppercase().to_string()
-            } else {
-                ch.to_string()
-            }
-        }
-        KeyCode::Enter => "enter".to_owned(),
-        KeyCode::Tab => "tab".to_owned(),
-        KeyCode::Esc => "escape".to_owned(),
-        KeyCode::Backspace => "backspace".to_owned(),
-        KeyCode::Delete => "delete".to_owned(),
-        KeyCode::Insert => "insert".to_owned(),
-        KeyCode::Left => "left".to_owned(),
-        KeyCode::Right => "right".to_owned(),
-        KeyCode::Up => "up".to_owned(),
-        KeyCode::Down => "down".to_owned(),
-        KeyCode::Home => "home".to_owned(),
-        KeyCode::End => "end".to_owned(),
-        KeyCode::PageUp => "pageup".to_owned(),
-        KeyCode::PageDown => "pagedown".to_owned(),
-        KeyCode::F(number) => format!("f{number}"),
-        _ => String::new(),
-    };
-    if modifiers.is_empty() {
-        name
-    } else {
-        format!("{}+{}", modifiers.join("+"), name)
-    }
 }
