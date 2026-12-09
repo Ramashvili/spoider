@@ -149,38 +149,173 @@ pub fn top_bar(
     line
 }
 
-/// The keys that are live, as `^K cut` and `⇥ child`, packed from the left with the cluster of pins
-/// hard against the right edge.
+/// The style a key's cap wears: the one colour a reader can look for without reading.
+pub const CAP_STYLE: &str = "cyan";
+/// The style of the divider before the pinned keys.
+pub const DIVIDER_STYLE: &str = "dim";
+
+/// One row of the bar: runs of text, each with the style it wears.
+pub type Row = Vec<(String, String)>;
+
+/// The keys that are live, as `^K cut` and `⇥ child`, packed from the left.
 ///
-/// A hint that does not fit is dropped rather than halved: a cap with half a word after it says
-/// nothing, and the keys at the front are the ones most likely to be wanted.
+/// One row when they fit. When they do not, two, cut in pairs — the first `p` above the `p` under
+/// them, the odd one out on the bottom — and every column as wide as its widest cap and its widest
+/// name, so the names line up under one another. Pairs are dropped until the row fits, and if not
+/// even one pair fits the bar says the first key and nothing else: a cap with half a word after it
+/// says nothing, and the keys at the front are the ones most likely to be wanted.
 #[must_use]
-pub fn footer(width: i32, hints: &[(String, String)], pinned: &str) -> String {
+pub fn footer(width: i32, hints: &[(String, String)], pinned: &[(&str, &str)]) -> Vec<Row> {
     if width <= 0 {
-        return String::new();
+        return Vec::new();
     }
     let width = width as usize;
     let cluster = if pinned.is_empty() {
-        String::new()
+        0
     } else {
-        format!(" {DIVIDER} {pinned}")
+        pinned
+            .iter()
+            .map(|(chord, label)| text_width(&key_cap(chord)) + 1 + text_width(label) + 1)
+            .sum::<usize>()
+            + 2 // the divider and the space after it
     };
-    let room = width.saturating_sub(text_width(&cluster) + 1);
-    let mut used = 0;
-    let mut line = String::new();
-    for (chord, label) in hints {
-        let entry = format!(" {} {label}", key_cap(chord));
-        let size = text_width(&entry);
-        if used + size > room {
+    let avail = width.saturating_sub(cluster + 1);
+    // a hint is drawn as ` cap label `: a space before the cap and one after the name
+    let chunk = |chord: &str, label: &str| text_width(&key_cap(chord)) + text_width(label) + 3;
+    let total: usize = hints.iter().map(|(chord, label)| chunk(chord, label)).sum();
+    if total <= avail {
+        return vec![one_row(hints, width, pinned, cluster)];
+    }
+
+    let count = hints.len();
+    let pairs = count / 2;
+    let mut kept = pairs;
+    let mut widths: Vec<(usize, usize)> = Vec::new();
+    while kept > 0 {
+        widths = column_widths(hints, kept, count % 2 == 1);
+        let used: usize = widths.iter().map(|(cap, label)| cap + 1 + label).sum();
+        if used <= avail {
             break;
         }
-        line.push_str(&entry);
-        used += size;
+        kept -= 1;
     }
-    let pad = width.saturating_sub(used + text_width(&cluster));
-    line.push_str(&" ".repeat(pad));
-    line.push_str(&cluster);
-    line
+    if kept == 0 {
+        // not even one pair fits: one key, and that is the whole bar
+        let kept: Vec<(String, String)> = hints
+            .iter()
+            .filter(|(chord, label)| chunk(chord, label) <= avail)
+            .take(1)
+            .cloned()
+            .collect();
+        return vec![one_row(&kept, width, pinned, cluster)];
+    }
+    let mut top: Vec<(String, String)> = hints[..kept].to_vec();
+    let mut bottom: Vec<(String, String)> = hints[kept..2 * kept].to_vec();
+    if count % 2 == 1 {
+        if let Some(last) = hints.last() {
+            bottom.push(last.clone());
+        }
+    }
+    top.truncate(kept);
+    let rows = [&mut top, &mut bottom];
+    let mut out: Vec<Row> = Vec::new();
+    for (index, row) in rows.into_iter().enumerate() {
+        let last = index == 1;
+        out.push(aligned_row(row, &widths, width, pinned, cluster, last));
+    }
+    out
+}
+
+/// Each column's cap width and name width: the widest of the two hints in it.
+fn column_widths(hints: &[(String, String)], pairs: usize, odd: bool) -> Vec<(usize, usize)> {
+    let mut widths = Vec::new();
+    for index in 0..pairs {
+        let top = &hints[index];
+        let bottom = hints
+            .get(pairs + index)
+            .or(if odd { hints.last() } else { None });
+        let cap = text_width(&key_cap(&top.0))
+            .max(bottom.map_or(0, |(chord, _)| text_width(&key_cap(chord))));
+        let label = text_width(&top.1).max(bottom.map_or(0, |(_, label)| text_width(label))) + 1;
+        widths.push((cap, label));
+    }
+    widths
+}
+
+fn one_row(
+    hints: &[(String, String)],
+    width: usize,
+    pinned: &[(&str, &str)],
+    cluster: usize,
+) -> Row {
+    // one row is packed, not spread: a hint keeps its own width and the slack stays at the end
+    let mut row: Row = Vec::new();
+    let mut used = 0;
+    for (chord, label) in hints {
+        let cap = key_cap(chord);
+        used += text_width(&cap) + text_width(label) + 3;
+        row.push((" ".to_owned(), String::new()));
+        row.push((cap, CAP_STYLE.to_owned()));
+        row.push((format!(" {label} "), String::new()));
+    }
+    row.push((
+        " ".repeat(width.saturating_sub(used + cluster)),
+        String::new(),
+    ));
+    if !pinned.is_empty() {
+        row.push((format!("{DIVIDER} "), DIVIDER_STYLE.to_owned()));
+        for (chord, label) in pinned {
+            row.push((key_cap(chord), CAP_STYLE.to_owned()));
+            row.push((format!(" {label} "), String::new()));
+        }
+    }
+    row
+}
+
+/// Each column's cap width and name width: the widest of the two hints in it.
+fn aligned_row(
+    hints: &[(String, String)],
+    widths: &[(usize, usize)],
+    width: usize,
+    pinned: &[(&str, &str)],
+    cluster: usize,
+    last: bool,
+) -> Row {
+    let mut row: Row = Vec::new();
+    let mut used = 0;
+    for (index, (chord, label)) in hints.iter().enumerate() {
+        let (cap_width, label_width) = widths.get(index).copied().unwrap_or((0, 0));
+        let cap = key_cap(chord);
+        let cap_cells = text_width(&cap);
+        row.push((" ".to_owned(), String::new()));
+        row.push((cap, CAP_STYLE.to_owned()));
+        row.push((
+            " ".repeat(cap_width.saturating_sub(cap_cells) + 1),
+            String::new(),
+        ));
+        row.push((label.clone(), String::new()));
+        row.push((
+            " ".repeat(label_width.saturating_sub(text_width(label))),
+            String::new(),
+        ));
+        used += 1 + cap_width + 1 + label_width;
+    }
+    let _ = used;
+    if last {
+        let take: usize = row.iter().map(|(text, _)| text_width(text)).sum();
+        row.push((
+            " ".repeat(width.saturating_sub(take + cluster)),
+            String::new(),
+        ));
+        if !pinned.is_empty() {
+            row.push((format!("{DIVIDER} "), DIVIDER_STYLE.to_owned()));
+            for (chord, label) in pinned {
+                row.push((format!(" {} ", key_cap(chord)), CAP_STYLE.to_owned()));
+                row.push((format!("{label} "), String::new()));
+            }
+        }
+    }
+    row
 }
 
 #[cfg(test)]
@@ -272,32 +407,86 @@ mod tests {
         assert_eq!(line, "11 cells");
     }
 
+    fn joined(row: &Row) -> String {
+        row.iter().map(|(text, _)| text.clone()).collect()
+    }
+
     #[test]
     fn the_footer_packs_the_keys_and_pins_the_rest_to_the_right() {
         let hints = vec![
             ("ctrl+k".to_owned(), "cut".to_owned()),
             ("tab".to_owned(), "child".to_owned()),
         ];
-        let line = footer(40, &hints, "^S save");
-        assert!(line.starts_with(" ^K cut ⇥ child"), "{line:?}");
-        assert!(line.ends_with("│ ^S save"), "{line:?}");
+        let rows = footer(40, &hints, &[("ctrl+s", "save")]);
+        assert_eq!(rows.len(), 1);
+        let line = joined(&rows[0]);
+        assert!(
+            line.starts_with(" ^K cut  ⇥ child"),
+            "a cap is padded on both sides: {line:?}"
+        );
+        assert!(line.trim_end().ends_with("│ ^S save"), "{line:?}");
         assert_eq!(text_width(&line), 40);
     }
 
     #[test]
-    fn a_footer_drops_a_key_that_would_be_cut_in_half() {
-        let mut hints = Vec::new();
-        for index in 0..40 {
-            hints.push((
-                format!("ctrl+{}", (b'a' + (index % 26) as u8) as char),
-                format!("thing{index}"),
-            ));
-        }
-        let line = footer(30, &hints, "");
-        assert!(text_width(&line) <= 30, "{line:?}");
-        assert!(
-            !line.trim_end().ends_with(' '),
-            "the last entry is whole: {line:?}"
+    fn a_key_reads_in_colour_and_its_name_does_not() {
+        let rows = footer(40, &[("ctrl+k".to_owned(), "cut".to_owned())], &[]);
+        let caps: Vec<&str> = rows[0]
+            .iter()
+            .filter(|(_, style)| style == CAP_STYLE)
+            .map(|(text, _)| text.as_str())
+            .collect();
+        assert_eq!(
+            caps,
+            vec!["^K"],
+            "the cap wears the colour, the word after it does not"
         );
+    }
+
+    #[test]
+    fn a_footer_too_narrow_for_one_row_takes_two() {
+        let hints: Vec<(String, String)> = (0..10)
+            .map(|index| {
+                (
+                    format!("ctrl+{}", (b'a' + index) as char),
+                    format!("thing{index}"),
+                )
+            })
+            .collect();
+        let rows = footer(40, &hints, &[]);
+        assert_eq!(
+            rows.len(),
+            2,
+            "the bar takes a second row rather than losing the keys"
+        );
+        for row in &rows {
+            assert!(text_width(&joined(row)) <= 40, "{:?}", joined(row));
+        }
+        // the front keys are kept and the ones after them go to the second row
+        let top = joined(&rows[0]);
+        let bottom = joined(&rows[1]);
+        assert!(top.starts_with(" ^A thing0"), "{top:?}");
+        assert!(bottom.starts_with(" ^D thing3"), "{bottom:?}");
+    }
+
+    #[test]
+    fn a_footer_drops_a_pair_before_it_cuts_a_key_in_half() {
+        let hints: Vec<(String, String)> = (0..12)
+            .map(|index| {
+                (
+                    format!("ctrl+{}", (b'a' + index) as char),
+                    format!("thing{index}"),
+                )
+            })
+            .collect();
+        let rows = footer(24, &hints, &[]);
+        assert!(rows.len() <= 2);
+        for row in &rows {
+            assert!(text_width(&joined(row)) <= 24, "{:?}", joined(row));
+            assert!(
+                !joined(row).contains("thing10"),
+                "the tail is dropped whole"
+            );
+        }
     }
 }

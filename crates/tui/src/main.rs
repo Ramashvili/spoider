@@ -87,9 +87,6 @@ fn run(session: &mut Session, path: &Path) -> io::Result<()> {
     result
 }
 
-/// How many rows the two bars take: one above, one below.
-const CHROME: u16 = 2;
-
 fn loop_there(session: &mut Session, path: &Path, out: &mut impl Write) -> io::Result<()> {
     let mut dirty = true;
     loop {
@@ -97,24 +94,35 @@ fn loop_there(session: &mut Session, path: &Path, out: &mut impl Write) -> io::R
         // a terminal too small to hold a picture still has to be told something sensible: a size of
         // zero leaves no room for the bars and puts the cursor past the end of the screen
         let width = i32::from(width).max(1);
-        let height = height.max(CHROME + 1);
-        let picture = i32::from(height - CHROME);
+        let height = height.max(3);
         if dirty {
+            // the bar is built first: it decides how many rows it needs, and the picture gives
+            // them up rather than being drawn under them
+            let rows = footer_bar(session, width);
+            let bars = u16::try_from(rows.len()).unwrap_or(1) + 1;
+            let picture = i32::from(height.max(bars + 1) - bars);
             let (grid, camera) = draw(session, width, picture);
             paint::paint(out, &grid, camera, width, picture, 1)?;
             top_bar(session, path, width, out)?;
-            footer_bar(session, width, height - 1, out)?;
+            let first = height.saturating_sub(u16::try_from(rows.len()).unwrap_or(1));
+            for (index, row) in rows.iter().enumerate() {
+                paint::paint_segments(out, row, first + u16::try_from(index).unwrap_or(0), width)?;
+            }
             dirty = false;
         }
-        if let Event::Key(key) = event::read()? {
-            if key.kind != KeyEventKind::Press {
-                continue;
+        match event::read()? {
+            Event::Resize(_, _) => dirty = true,
+            Event::Key(key) => {
+                if key.kind != KeyEventKind::Press {
+                    continue;
+                }
+                match act(session, key, path) {
+                    Act::Quit => return Ok(()),
+                    Act::Redraw => dirty = true,
+                    Act::Nothing => {}
+                }
             }
-            match act(session, key, path) {
-                Act::Quit => return Ok(()),
-                Act::Redraw => dirty = true,
-                Act::Nothing => {}
-            }
+            _ => {}
         }
     }
 }
@@ -223,8 +231,8 @@ fn worded(number: usize, word: &str) -> String {
     }
 }
 
-/// The line below it: the keys that are live in the place the keys are.
-fn footer_bar(session: &Session, width: i32, y: u16, out: &mut impl Write) -> io::Result<()> {
+/// The keys that are live in the place the keys are, as one row or two.
+fn footer_bar(session: &Session, width: i32) -> Vec<chrome::Row> {
     let mode = if session.editing.is_some() {
         "input"
     } else {
@@ -241,15 +249,16 @@ fn footer_bar(session: &Session, width: i32, y: u16, out: &mut impl Write) -> io
         if !binding.show {
             continue;
         }
-        if let Some(listed) = chords.get(binding.action) {
-            if let Some(first) = listed.first() {
-                hints.push((first.clone(), binding.label.to_owned()));
-            }
+        if let Some(first) = chords.get(binding.action).and_then(|listed| listed.first()) {
+            hints.push((first.clone(), binding.label.to_owned()));
         }
     }
-    let pinned = if session.depth() > 0 { "^S save" } else { "" };
-    let line = chrome::footer(width, &hints, pinned);
-    paint::paint_line(out, &line, y, width, "")
+    let pinned: Vec<(&str, &str)> = if session.depth() > 0 {
+        vec![("ctrl+s", "save")]
+    } else {
+        Vec::new()
+    };
+    chrome::footer(width, &hints, &pinned)
 }
 
 fn save(session: &Session, path: &Path) -> io::Result<()> {

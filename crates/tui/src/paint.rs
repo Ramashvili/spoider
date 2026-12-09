@@ -163,6 +163,43 @@ pub fn paint_line(
     out.flush()
 }
 
+/// Paint a row of runs, each with its own style, padded to the width of the screen.
+pub fn paint_segments(
+    out: &mut impl Write,
+    segments: &[(String, String)],
+    y: u16,
+    width: i32,
+) -> io::Result<()> {
+    crossterm::queue!(out, crossterm::cursor::MoveTo(0, y))?;
+    let mut used = 0;
+    let mut current = String::new();
+    for (text, style) in segments {
+        if *style != current {
+            crossterm::queue!(out, ResetColor)?;
+            let paint = style::parse(style);
+            if let Some(colour) = paint.foreground {
+                crossterm::queue!(out, SetForegroundColor(colour))?;
+            }
+            if let Some(colour) = paint.background {
+                crossterm::queue!(out, SetBackgroundColor(colour))?;
+            }
+            for attribute in &paint.attributes {
+                crossterm::queue!(out, SetAttribute(*attribute))?;
+            }
+            current.clone_from(style);
+        }
+        let shown = truncate(text, width - used.max(0));
+        used += i32::try_from(text_width(&shown)).unwrap_or(0);
+        crossterm::queue!(out, Print(shown))?;
+    }
+    crossterm::queue!(out, ResetColor)?;
+    let pad = width - used;
+    if pad > 0 {
+        crossterm::queue!(out, Print(" ".repeat(pad as usize)))?;
+    }
+    out.flush()
+}
+
 /// `text` cut to `width` cells, at a cluster boundary.
 #[must_use]
 pub fn truncate(text: &str, width: i32) -> String {
