@@ -13,21 +13,12 @@ use std::path::PathBuf;
 const TRUE_WORDS: [&str; 4] = ["1", "true", "yes", "on"];
 
 /// What the settings say, as far as this shell is concerned.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct Settings {
     /// Write the map back to its file after every change.
     pub autosave: bool,
     /// Where the settings were read from, for a page that has to name the file.
     pub path: Option<PathBuf>,
-}
-
-impl Default for Settings {
-    fn default() -> Self {
-        Self {
-            autosave: false,
-            path: None,
-        }
-    }
 }
 
 /// The file the settings live in, if the reader has one.
@@ -63,9 +54,8 @@ pub fn load() -> Settings {
         };
         let name = name.trim();
         let value = value.trim();
-        match name {
-            "autosave" => settings.autosave = truthy(value),
-            _ => {}
+        if name == "autosave" {
+            settings.autosave = truthy(value);
         }
     }
     settings

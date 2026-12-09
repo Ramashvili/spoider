@@ -181,10 +181,8 @@ fn loop_there(
                     Act::Redraw => {
                         // autosave writes straight after the key that changed the map: a reader who
                         // turned it on asked not to think about saving any more
-                        if settings.autosave && session.dirty {
-                            if save(session, &path).is_ok() {
-                                session.mark_saved();
-                            }
+                        if settings.autosave && session.dirty && save(session, &path).is_ok() {
+                            session.mark_saved();
                         }
                         dirty = true;
                     }
