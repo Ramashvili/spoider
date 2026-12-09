@@ -10,9 +10,11 @@ pub mod keys;
 pub mod nav;
 pub mod place;
 pub mod selection;
+pub mod session;
 pub mod tree;
 
 pub use history::History;
 pub use place::{Mode, Place};
 pub use selection::Selection;
+pub use session::Session;
 pub use tree::Tree;

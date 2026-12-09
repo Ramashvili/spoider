@@ -62,7 +62,6 @@ impl Selection {
     }
 
     /// Move the cursor; a plain move gives up the run and anything picked by hand.
-    #[must_use]
     pub fn select(&mut self, id: &str) -> bool {
         if id == self.selected && self.anchor.is_none() && self.picks.is_empty() {
             return false; // a key that could not move it changes nothing on screen

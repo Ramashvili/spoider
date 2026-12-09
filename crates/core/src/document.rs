@@ -18,7 +18,7 @@ pub const MAX_DEPTH: usize = 400;
 
 /// What a map file may say, and nothing more, so a field added by a newer build is ignored rather
 /// than refused.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Node {
     pub id: String,
     #[serde(default, deserialize_with = "text_or_empty")]
@@ -263,6 +263,212 @@ impl Document {
     pub fn count(&self) -> usize {
         self.walk().len()
     }
+
+    /// A cell by id, or None when nothing in the map carries it.
+    #[must_use]
+    pub fn find(&self, id: &str) -> Option<&Node> {
+        find_in(&self.root, id)
+    }
+
+    /// Put a new cell under `parent` as its last child, and hand back its id.
+    ///
+    /// A parent's branch is opened by the act of adding to it: a cell made inside a folded branch
+    /// that stayed folded would be invisible, which reads as a key that did nothing.
+    pub fn add_child(&mut self, parent: &str, text: &str) -> String {
+        let id = new_id();
+        let node = Node {
+            id: id.clone(),
+            text: clean_text(text),
+            ..Node::default()
+        };
+        // a parent that is not there is the root: a key press cannot name a cell that is gone
+        match find_mut(&mut self.root, parent) {
+            Some(holder) => {
+                holder.collapsed = false;
+                holder.children.push(node);
+            }
+            None => {
+                self.root.collapsed = false;
+                self.root.children.push(node);
+            }
+        }
+        id
+    }
+
+    /// Put a new cell just after `id` among its siblings, or None for the map's root.
+    pub fn add_sibling(&mut self, id: &str, text: &str) -> Option<String> {
+        let new = Node {
+            id: new_id(),
+            text: clean_text(text),
+            ..Node::default()
+        };
+        let new_id_value = new.id.clone();
+        let holder = siblings_of(&mut self.root, id)?;
+        let index = holder.iter().position(|child| child.id == id)?;
+        holder.insert(index + 1, new);
+        Some(new_id_value)
+    }
+
+    /// Remove a cell and everything under it, saying where the cursor should stand.
+    ///
+    /// The successor is the cell that took its place, else the one before it, else the parent: the
+    /// cursor never lands on nothing.
+    pub fn delete(&mut self, id: &str) -> Option<(Node, String)> {
+        let holder = siblings_of(&mut self.root, id)?;
+        let index = holder.iter().position(|child| child.id == id)?;
+        let removed = holder.remove(index);
+        let successor = if index < holder.len() {
+            holder[index].id.clone()
+        } else if index > 0 {
+            holder[index - 1].id.clone()
+        } else {
+            parent_of(&self.root, id)
+                .map_or_else(|| self.root.id.clone(), |parent| parent.id.clone())
+        };
+        Some((removed, successor))
+    }
+
+    /// Fold or open a cell's branch.
+    pub fn set_folded(&mut self, id: &str, folded: bool) -> bool {
+        match find_mut(&mut self.root, id) {
+            Some(node) => {
+                node.collapsed = folded;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The previous or next sibling, moving the cell among its own.
+    pub fn move_sibling(&mut self, id: &str, delta: i32) -> bool {
+        let Some(holder) = siblings_of(&mut self.root, id) else {
+            return false;
+        };
+        let Some(index) = holder.iter().position(|child| child.id == id) else {
+            return false;
+        };
+        let target = index as i64 + i64::from(delta);
+        if target < 0 || target as usize >= holder.len() {
+            return false;
+        }
+        let moved = holder.remove(index);
+        holder.insert(target as usize, moved);
+        true
+    }
+
+    /// The cells that can move under `target`, in the order they would arrive.
+    ///
+    /// Three cells cannot go where they are asked to: the root, which is the map and has no parent;
+    /// a cell onto itself; and a cell onto anything inside its own subtree, which would cut the
+    /// branch it hangs from and lose every cell in it. The rest may go, so a drag that carried a set
+    /// delivers what it can.
+    #[must_use]
+    pub fn movable_under(&self, ids: &[String], target: &str) -> Vec<String> {
+        let Some(holder) = self.find(target) else {
+            return Vec::new();
+        };
+        let mut movable = Vec::new();
+        for id in ids {
+            let Some(node) = self.find(id) else {
+                continue;
+            };
+            if node.id == self.root.id || node.id == target {
+                continue;
+            }
+            if node.walk().iter().any(|inside| inside.id == holder.id) {
+                continue;
+            }
+            if parent_of(&self.root, id).is_none() {
+                continue;
+            }
+            movable.push(node.id.clone());
+        }
+        movable
+    }
+
+    /// Move the cells of `movable_under` to be `target`'s last children, in that order.
+    pub fn reparent(&mut self, ids: &[String], target: &str) -> Vec<String> {
+        let movable = self.movable_under(ids, target);
+        let mut moved = Vec::new();
+        for id in movable {
+            // take it out first: the borrow that holds its siblings ends with the cell itself
+            let detached = {
+                let Some(holder) = siblings_of(&mut self.root, &id) else {
+                    continue;
+                };
+                let Some(index) = holder.iter().position(|child| child.id == id) else {
+                    continue;
+                };
+                holder.remove(index)
+            };
+            if let Some(place) = find_mut(&mut self.root, target) {
+                place.collapsed = false; // a branch moved somewhere invisible is a surprise
+                place.children.push(detached);
+            }
+            moved.push(id);
+        }
+        moved
+    }
+}
+
+fn find_in<'a>(node: &'a Node, id: &str) -> Option<&'a Node> {
+    if node.id == id {
+        return Some(node);
+    }
+    node.children.iter().find_map(|child| find_in(child, id))
+}
+
+fn find_mut<'a>(node: &'a mut Node, id: &str) -> Option<&'a mut Node> {
+    if node.id == id {
+        return Some(node);
+    }
+    node.children
+        .iter_mut()
+        .find_map(|child| find_mut(child, id))
+}
+
+/// The list of children holding this cell, for a cell that is not the root.
+fn siblings_of<'a>(node: &'a mut Node, id: &str) -> Option<&'a mut Vec<Node>> {
+    if node.children.iter().any(|child| child.id == id) {
+        return Some(&mut node.children);
+    }
+    node.children
+        .iter_mut()
+        .find_map(|child| siblings_of(child, id))
+}
+
+fn parent_of<'a>(node: &'a Node, id: &str) -> Option<&'a Node> {
+    if node.children.iter().any(|child| child.id == id) {
+        return Some(node);
+    }
+    node.children.iter().find_map(|child| parent_of(child, id))
+}
+
+/// A fresh id: twelve hex characters, the shape every map in the corpus already carries.
+///
+/// It does not have to be a UUID; it has to be a string no other cell in this map has, and one that
+/// cannot be spotted as new in a file. The counter keeps two calls in the same nanosecond apart, and
+/// the clock keeps two runs apart.
+#[must_use]
+pub fn new_id() -> String {
+    use std::cell::Cell;
+    use std::hash::{Hash, Hasher};
+    thread_local! {
+        static COUNT: Cell<u64> = const { Cell::new(0) };
+    }
+    let count = COUNT.with(|cell| {
+        let value = cell.get().wrapping_add(1);
+        cell.set(value);
+        value
+    });
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|since| since.as_nanos())
+        .unwrap_or_default()
+        .hash(&mut hasher);
+    count.hash(&mut hasher);
+    format!("{:012x}", hasher.finish() & 0x0000_ffff_ffff_ffff)
 }
 
 impl Node {
