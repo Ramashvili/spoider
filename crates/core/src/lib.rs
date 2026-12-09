@@ -6,6 +6,7 @@
 pub mod canonical;
 pub mod document;
 pub mod export;
+pub mod grid;
 pub mod layout;
 pub mod text;
 pub mod wrap;
