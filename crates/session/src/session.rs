@@ -110,6 +110,91 @@ impl Session {
         true
     }
 
+    /// Take the selected cells out of the map and put them on the stack.
+    ///
+    /// They are not deleted: the stack is last in, first out, and any of the cuts on it can be
+    /// pasted back under whatever cell is selected. The cursor stays where the eye already is, on
+    /// the cell that closes the gap the cut left; only an only child leaves you on the parent,
+    /// because there is nothing else left to stand on.
+    pub fn cut(&mut self) -> bool {
+        let ids = self.selection.chosen(&self.tree);
+        if ids.iter().any(|id| id == self.tree.root()) {
+            return false; // the root is the map and cannot be cut
+        }
+        let Some(first) = ids.first() else {
+            return false;
+        };
+        let Some(parent) = self.tree.parent_of(first).map(str::to_owned) else {
+            return false;
+        };
+        // the place to stand afterwards is the gap the run leaves, read before it closes up
+        let gap = self.tree.position_of(first).unwrap_or(0);
+        self.record();
+        let mut taken: Vec<spoider_core::Node> = Vec::new();
+        for id in &ids {
+            if let Some((removed, _)) = self.document.delete(id) {
+                taken.push(removed);
+            }
+        }
+        if taken.is_empty() {
+            self.history.undo(&self.document);
+            return false;
+        }
+        self.document.push_cut(taken);
+        self.rebuild();
+        let landing = self.gap_landing(&parent, gap);
+        self.selection.anchor = None;
+        self.selection.hold(std::iter::empty());
+        self.selection.select(&landing);
+        true
+    }
+
+    /// Where the cursor stands once the cells at `index` and above are gone: the one that slid into
+    /// the gap, else the last one before it, else the parent.
+    fn gap_landing(&self, parent: &str, index: usize) -> String {
+        if !self.tree.contains(parent) {
+            return self.tree.root().to_owned();
+        }
+        let children = self.tree.children_of(parent);
+        if let Some(child) = children.get(index) {
+            return child.clone();
+        }
+        if let Some(child) = children.last() {
+            return child.clone();
+        }
+        parent.to_owned()
+    }
+
+    /// Take the most recent cut off the stack and hang it under the selected cell.
+    ///
+    /// Last in, first out, and a paste the eye cannot see is worth nothing, so the selection stays
+    /// on the target as its children arrive.
+    pub fn paste(&mut self) -> bool {
+        if self.document.cut.is_empty() {
+            return false;
+        }
+        self.record();
+        let Some(cell) = self.document.pop_cut() else {
+            return false;
+        };
+        if self
+            .document
+            .paste(&self.selection.selected.clone(), &cell)
+            .is_none()
+        {
+            self.history.undo(&self.document);
+            return false;
+        }
+        self.rebuild();
+        true
+    }
+
+    /// How many cuts are waiting.
+    #[must_use]
+    pub fn stack_depth(&self) -> usize {
+        self.document.cut.len()
+    }
+
     /// Fold or open the selected cell's branch, if it has one.
     pub fn toggle_fold(&mut self) -> bool {
         let id = self.selection.selected.clone();
@@ -302,5 +387,143 @@ mod tests {
             "a sibling is a fine place to go"
         );
         assert_eq!(session.tree.parent_of(&moved[1]), Some(&children[1][..]));
+    }
+}
+
+#[cfg(test)]
+mod cut_tests {
+    use super::*;
+    use std::path::Path;
+
+    fn session(name: &str) -> Session {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/corpus/maps")
+            .join(format!("{name}.spoider"));
+        Session::new(Document::load(&path).expect("the fixture loads"))
+    }
+
+    #[test]
+    fn a_cut_cell_waits_on_the_stack_and_the_cursor_stands_in_the_gap() {
+        let mut session = session("shape-spider");
+        let root = session.tree.root().to_owned();
+        let children = session.tree.children_of(&root).to_vec();
+        let victim = children[1].clone();
+        session.selection.select(&victim);
+        let before = session.document.count();
+        assert!(session.cut());
+        assert_eq!(session.stack_depth(), 1);
+        assert!(
+            session.document.count() < before,
+            "the cut cell and its branch left the map"
+        );
+        assert_eq!(
+            session.selection.selected, children[2],
+            "the cell that closed the gap takes the cursor"
+        );
+        assert!(session.document.find(&victim).is_none());
+    }
+
+    #[test]
+    fn a_paste_hangs_the_newest_cut_under_the_selection() {
+        let mut session = session("shape-spider");
+        let root = session.tree.root().to_owned();
+        let children = session.tree.children_of(&root).to_vec();
+        let victim = children[0].clone();
+        let text = session
+            .document
+            .find(&victim)
+            .expect("the cell")
+            .text
+            .clone();
+        session.selection.select(&victim);
+        assert!(session.cut());
+        session.selection.select(&root);
+        let before = session.tree.children_of(&root).len();
+        assert!(session.paste());
+        let children = session.tree.children_of(&root).to_vec();
+        assert_eq!(children.len(), before + 1, "the paste added one branch");
+        let landed = children.last().expect("a child");
+        assert_eq!(session.document.find(landed).expect("the cell").text, text);
+        assert_eq!(
+            session.stack_depth(),
+            0,
+            "the paste emptied the stack by one"
+        );
+    }
+
+    #[test]
+    fn the_same_cut_can_be_pasted_twice_with_ids_of_its_own() {
+        let mut session = session("shape-spider");
+        let root = session.tree.root().to_owned();
+        let victim = session.tree.children_of(&root)[0].clone();
+        session.selection.select(&victim);
+        assert!(session.cut());
+        session.selection.select(&root);
+        assert!(session.paste());
+        let ids: Vec<String> = session
+            .document
+            .root
+            .walk()
+            .iter()
+            .map(|node| node.id.clone())
+            .collect();
+        let mut unique = ids.clone();
+        unique.sort();
+        unique.dedup();
+        assert_eq!(unique.len(), ids.len(), "no two cells share an id");
+    }
+
+    #[test]
+    fn an_empty_stack_has_nothing_to_paste() {
+        let mut session = session("shape-spider");
+        assert!(!session.paste());
+        assert_eq!(session.depth(), 0);
+    }
+
+    #[test]
+    fn the_stack_is_last_in_first_out() {
+        let mut session = session("shape-spider");
+        let root = session.tree.root().to_owned();
+        let children = session.tree.children_of(&root).to_vec();
+        session.selection.select(&children[0]);
+        assert!(session.cut());
+        let first = session.document.cut.last().expect("a cut").text.clone();
+        session
+            .selection
+            .select(&session.tree.children_of(&root)[1].clone());
+        assert!(session.cut());
+        let second = session.document.cut.last().expect("a cut").text.clone();
+        assert_ne!(first, second);
+        session.selection.select(&root);
+        assert!(session.paste());
+        let landed = session
+            .tree
+            .children_of(&root)
+            .last()
+            .cloned()
+            .expect("a child");
+        assert_eq!(
+            session.document.find(&landed).expect("the cell").text,
+            second,
+            "the newest cut comes back first"
+        );
+    }
+
+    #[test]
+    fn a_cut_can_be_taken_back() {
+        let mut session = session("shape-spider");
+        let root = session.tree.root().to_owned();
+        let before = session.document.count();
+        session
+            .selection
+            .select(&session.tree.children_of(&root)[0].clone());
+        assert!(session.cut());
+        assert!(session.undo());
+        assert_eq!(
+            session.document.count(),
+            before,
+            "the step put the branch back"
+        );
+        assert_eq!(session.stack_depth(), 0, "and emptied the stack with it");
     }
 }

@@ -356,6 +356,33 @@ impl Document {
         true
     }
 
+    /// Put cells on the stack, last in first out.
+    ///
+    /// A run is pushed newest-first so it pastes back in document order: the first cell cut is the
+    /// first one a paste brings back.
+    pub fn push_cut(&mut self, cells: Vec<Node>) {
+        self.cut.extend(cells.into_iter().rev());
+    }
+
+    /// Take the most recent cut off the stack, or None when it is empty.
+    pub fn pop_cut(&mut self) -> Option<Node> {
+        self.cut.pop()
+    }
+
+    /// Append a copy of `cell` under `parent`, and hand back the copy's id.
+    ///
+    /// The original is untouched, so the same cut can be pasted again and again; the copy carries
+    /// ids of its own all the way down, because two cells with one id in one map is a map that
+    /// cannot be saved.
+    pub fn paste(&mut self, parent: &str, cell: &Node) -> Option<String> {
+        let copy = cell.fresh_copy();
+        let id = copy.id.clone();
+        let holder = find_mut(&mut self.root, parent)?;
+        holder.collapsed = false; // a pasted branch you cannot see is a bad surprise
+        holder.children.push(copy);
+        Some(id)
+    }
+
     /// The cells that can move under `target`, in the order they would arrive.
     ///
     /// Three cells cannot go where they are asked to: the root, which is the map and has no parent;
@@ -442,6 +469,20 @@ fn parent_of<'a>(node: &'a Node, id: &str) -> Option<&'a Node> {
         return Some(node);
     }
     node.children.iter().find_map(|child| parent_of(child, id))
+}
+
+impl Node {
+    /// A detached copy carrying ids of its own, all the way down.
+    #[must_use]
+    pub fn fresh_copy(&self) -> Self {
+        Self {
+            id: new_id(),
+            text: self.text.clone(),
+            mark: self.mark.clone(),
+            collapsed: self.collapsed,
+            children: self.children.iter().map(Self::fresh_copy).collect(),
+        }
+    }
 }
 
 /// A fresh id: twelve hex characters, the shape every map in the corpus already carries.
