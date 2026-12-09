@@ -1274,8 +1274,14 @@ file the reader moves or replaces. `--install-desktop` still registers when aske
 
 ## The Rust port
 
-`crates/core` is the document, the layout and the picture; `crates/session` is where the keys are
-(cursor, runs, the panel, undo); `crates/tui` is the shell and the loop, and the `spoider` binary.
+`crates/core` is the document, the layout, the picture and the exports, and the palettes and the
+face an SVG is drawn in; `crates/session` is where the keys are (cursor, runs, the panel, undo);
+`crates/tui` is the shell and the loop, and the `spoider` binary.
+
+The face travels inside the binary (`include_bytes!` of the same
+`src/spoider/data/DejaVuSansMono.ttf` the Python package ships: one copy in the repository, so the
+two programs cannot drift into two pictures). Everything a drawing needs is therefore always
+present, and `--font` is the only reason to ask fontconfig anything.
 `unsafe_code` is forbidden in all three, and a change is not done until
 `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` and
 `cargo fmt --all --check` are clean.
@@ -1288,7 +1294,7 @@ every key. To regenerate, in this order, since each takes the map files as they 
 
 ```bash
 uv run python tools/corpus.py           # the fixtures themselves
-uv run python tools/golden.py           # layout, pictures and the four exports
+uv run python tools/golden.py           # layout, pictures and the four exports, svg included
 uv run python tools/keys_golden.py
 uv run python tools/buffer_golden.py
 uv run python tools/canvas_golden.py

@@ -54,6 +54,14 @@ editing a map without opening it:
   --mark MARK                 its mark; an empty value takes the mark away
   --collapsed true|false      whether its branch is folded
   --justify WIDTH             reflow its words to this width, the way ^J does
+
+exporting a map:
+  --export FORMAT             markdown, text, mermaid, or svg; the last is a picture of the map
+  -o, --output PATH           where to write it; the map's own name with the format's ending
+  --palette NAME              paper, coloured-paper, coloured-ink or ink; svg only, paper by itself
+  --font NAME                 the face an svg is drawn in, by slug or by name; svg only
+  --no-stack                  leave the cut stack out
+  -f, --force                 write over a file that is already there
 ";
 
 /// What the command line asked for.
@@ -77,9 +85,11 @@ enum Job {
     Export {
         path: PathBuf,
         format: String,
-        out: PathBuf,
+        out: Option<PathBuf>,
         with_stack: bool,
         force: bool,
+        palette: Option<String>,
+        font: Option<String>,
     },
     Version,
     Help,
@@ -109,7 +119,17 @@ fn main() -> ExitCode {
             out,
             with_stack,
             force,
-        }) => export(&path, &format, &out, with_stack, force),
+            palette,
+            font,
+        }) => export(
+            &path,
+            &format,
+            out.as_deref(),
+            with_stack,
+            force,
+            palette,
+            font,
+        ),
         Ok(Job::Open { path, at }) => match path {
             Some(path) => open(path, at),
             None => open_new(at),
@@ -121,7 +141,8 @@ fn main() -> ExitCode {
     }
 }
 
-fn parse(mut args: impl Iterator<Item = String>) -> Result<Job, String> {
+fn parse(peeking: impl Iterator<Item = String>) -> Result<Job, String> {
+    let mut args = peeking.peekable();
     let mut path: Option<PathBuf> = None;
     let mut print = false;
     let mut at: Option<String> = None;
@@ -130,6 +151,8 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Job, String> {
     let mut out: Option<PathBuf> = None;
     let mut with_stack = true;
     let mut force = false;
+    let mut palette: Option<String> = None;
+    let mut font: Option<String> = None;
     let mut verb: Option<Verb> = None;
     let mut where_: Option<String> = None;
     let mut edits = Edits::default();
@@ -166,6 +189,9 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Job, String> {
                 None => return Err("-o wants a path".to_owned()),
             },
             "--no-stack" => with_stack = false,
+            // a bare flag asks which ones there are, so an empty name is the question
+            "--palette" => palette = Some(take_name(&mut args)),
+            "--font" => font = Some(take_name(&mut args)),
             "-f" | "--force" => force = true,
             "--add-child-to" => {
                 verb = Some(Verb::AddChild);
@@ -229,15 +255,14 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Job, String> {
         });
     }
     if let Some(format) = format {
-        let Some(out) = out else {
-            return Err("--export writes to a file: give it one with -o <path>".to_owned());
-        };
         return Ok(Job::Export {
             path,
             format,
             out,
             with_stack,
             force,
+            palette,
+            font,
         });
     }
     Ok(Job::Open {
@@ -296,8 +321,17 @@ fn print_map(path: &PathBuf, address: Option<&str>) -> ExitCode {
     }
 }
 
-/// Write the map in a document format: the text three, which need no font and no palette.
-fn export(path: &PathBuf, format: &str, out: &PathBuf, with_stack: bool, force: bool) -> ExitCode {
+/// Write the map in one of the four formats: three documents, which need no font, and a drawing.
+#[allow(clippy::too_many_arguments)]
+fn export(
+    path: &PathBuf,
+    format: &str,
+    out: Option<&std::path::Path>,
+    with_stack: bool,
+    force: bool,
+    palette: Option<String>,
+    font: Option<String>,
+) -> ExitCode {
     let document = match Document::load(path) {
         Ok(document) => document,
         Err(error) => {
@@ -305,34 +339,150 @@ fn export(path: &PathBuf, format: &str, out: &PathBuf, with_stack: bool, force: 
             return ExitCode::from(1);
         }
     };
+    let suffix = match format {
+        "markdown" => "md",
+        "text" => "txt",
+        "mermaid" => "mmd",
+        "svg" => "svg",
+        other => {
+            eprintln!("spoider: {other} is not a format; markdown, text, mermaid or svg");
+            return ExitCode::from(2);
+        }
+    };
+    let target = out.map_or_else(|| path.with_extension(suffix), std::path::Path::to_path_buf);
+    // A palette or a face is settled before the destination is: a person who misnamed one is
+    // told about that, not about a file they were going to write next.
     let body = match format {
         "markdown" => spoider_core::export::markdown(&document, with_stack),
         "text" => spoider_core::export::plain(&document, with_stack),
         "mermaid" => spoider_core::export::mermaid(&document),
-        "svg" => {
-            // a drawing needs a typeface and a palette and the machinery that lays one out; the
-            // three document formats are the ones this build writes
-            eprintln!("spoider: svg is not written by this build; markdown, text or mermaid");
-            return ExitCode::from(2);
-        }
-        other => {
-            eprintln!("spoider: {other} is not a format; markdown, text or mermaid");
-            return ExitCode::from(2);
-        }
+        _ => match drawing(&document, with_stack, palette, font) {
+            Ok(body) => body,
+            Err(said) => {
+                eprintln!("spoider: {said}");
+                return ExitCode::from(2);
+            }
+        },
     };
-    if out.exists() && !force {
+    // a command that writes wherever it is pointed can write over the map it just read, or over a
+    // person's notes, and the mistake would be silent
+    if same_file(&target, path) {
         eprintln!(
-            "spoider: {} is already there; -f writes over it",
-            out.to_string_lossy()
+            "spoider: unusable destination; {} is the map itself: choose another name",
+            target.to_string_lossy()
         );
         return ExitCode::from(2);
     }
-    match std::fs::write(out, body) {
+    if target.is_dir() {
+        eprintln!(
+            "spoider: unusable destination; {} is a directory: -o names the file to write, not the folder to put it in",
+            target.to_string_lossy()
+        );
+        return ExitCode::from(2);
+    }
+    if target.exists() && !force {
+        eprintln!(
+            "spoider: unusable destination; {} already exists: use --force to allow replacing it",
+            target.to_string_lossy()
+        );
+        return ExitCode::from(2);
+    }
+    if let Some(folder) = target.parent() {
+        if !folder.as_os_str().is_empty() && !folder.is_dir() {
+            // the atomic writer would build the road; an export writes the file and no more
+            eprintln!(
+                "spoider: {}: no such file or directory",
+                target.to_string_lossy()
+            );
+            return ExitCode::from(1);
+        }
+    }
+    match std::fs::write(&target, body) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("spoider: {}: {error}", out.to_string_lossy());
+            eprintln!("spoider: {}: {error}", target.to_string_lossy());
             ExitCode::from(1)
         }
+    }
+}
+
+/// The map as an SVG, in the palette and the face asked for.
+///
+/// A palette or a face that is not there is said and refused rather than quietly replaced: a person
+/// who asked for one face and got another would rightly call that a bug.
+fn drawing(
+    document: &Document,
+    with_stack: bool,
+    palette: Option<String>,
+    font: Option<String>,
+) -> Result<String, String> {
+    use spoider_core::palette;
+    let known: Vec<&str> = palette::PALETTES.iter().map(|item| item.name).collect();
+    let chosen = palette.unwrap_or_else(|| "paper".to_owned());
+    if chosen.is_empty() {
+        return Err(format!(
+            "unknown palette; a --palette needs a name: there is {}",
+            known.join(", ")
+        ));
+    }
+    let Some(paper) = palette::palette_by_name(&chosen) else {
+        return Err(format!(
+            "unknown palette; no palette called {chosen}: there is {}",
+            known.join(", ")
+        ));
+    };
+    let face = match font {
+        Some(name) if name.is_empty() => {
+            return Err(format!(
+                "unknown typeface; a --font needs a name: there is {}",
+                palette::offered()
+            ));
+        }
+        Some(name) => {
+            let Some(found) = palette::font_by_name(&name) else {
+                return Err(format!(
+                    "unknown typeface; no typeface called {name}: there is {}",
+                    palette::offered()
+                ));
+            };
+            if !found.available() {
+                return Err(format!(
+                    "unusable typeface; {} is not here: there is {}",
+                    found.label,
+                    palette::offered()
+                ));
+            }
+            if !found.is_truetype() {
+                return Err(format!(
+                    "unusable typeface; {} is not a TrueType face, so a viewer would draw nothing: there is {}",
+                    found.label,
+                    palette::offered()
+                ));
+            }
+            found
+        }
+        // the face that ships with spoider, so the same map and palette make the same picture on a
+        // machine with no fonts, a machine with a hundred, and the runner that has neither
+        None => palette::bundled(),
+    };
+    let sheet = spoider_core::svg::compose(document, *paper, face, with_stack);
+    Ok(spoider_core::svg::sheet(&sheet))
+}
+
+/// Whether two paths name the same file on disk.
+fn same_file(left: &std::path::Path, right: &std::path::Path) -> bool {
+    match (left.canonicalize(), right.canonicalize()) {
+        (Ok(left), Ok(right)) => left == right,
+        _ => left == right,
+    }
+}
+
+/// The name after a flag, or an empty one when the next word is a flag or there is none: a bare
+/// `--palette` is a question, not a typo, and `--palette --force` still keeps its `--force`.
+fn take_name(args: &mut std::iter::Peekable<impl Iterator<Item = String>>) -> String {
+    match args.peek() {
+        Some(next) if !next.starts_with('-') => args.next().unwrap_or_default(),
+        _ => String::new(),
     }
 }
 

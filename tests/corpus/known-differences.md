@@ -79,7 +79,24 @@ they do not match a save — which is the point of keeping the two apart.
 A buffer with no file — `spoider` with no argument, the root named `Mind map` and `New Buffer` in the
 bar — asks where to write on the first `^S`, as the old one does.
 
-What this build's command line still does not have, and the old one does: `--export svg` (a drawing
-needs a typeface and a palette and the machinery that lays one out), `--demo`, `--install-desktop`,
-and `--palette` and `--font`, which only mean something to an svg. The picture the old build never
-printed is `--render` here, because `--print` means the document in both.
+What this build's command line still does not have, and the old one does: `--demo` and
+`--install-desktop`. The picture the old build never printed is `--render` here, because `--print`
+means the document in both.
+
+`--export svg`, `--palette` and `--font` are here, and the drawing is compared byte for byte:
+`crates/core/tests/svg.rs` reads every fixture's `svg.svg` golden. Two things differ on purpose.
+
+A joined emoji is one glyph in one cell, here as in the editor; the old program splits 👨‍👩‍👧 into
+its three people and draws them in columns that run into the word after them, so `joined` and
+`marks` are the two fixtures the drawing test does not compare. The cell the family stands in is
+the one place the two programs have disagreed since the renderer was ported, and this is where it
+shows.
+
+A refusal from the command line reads `spoider: <sentence>` here and `spoider: ERROR: <sentence>`
+there; the sentences themselves are the old ones, including `unknown typeface` for a `--font` that
+names nothing and the list of names it could have meant.
+
+The face itself is carried inside the binary rather than written to a cache folder first: the old
+program unpacks its copy to `$XDG_CACHE_HOME/spoider` so a viewer and a font tool can find it, and
+this one has the bytes already and only needs them as base64. The picture is the same either way,
+which the drawing test proves — the payload it compares is the shipped file, byte for byte.

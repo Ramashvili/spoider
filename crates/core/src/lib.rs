@@ -8,7 +8,9 @@ pub mod document;
 pub mod export;
 pub mod grid;
 pub mod layout;
+pub mod palette;
 pub mod picture;
+pub mod svg;
 pub mod text;
 pub mod wrap;
 
