@@ -6,7 +6,7 @@ use std::process::ExitCode;
 
 use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use crossterm::{cursor, execute, terminal};
-use spoider_core::picture::Frame;
+use spoider_core::picture::{Editing, Frame};
 use spoider_core::{Document, compute};
 use spoider_session::Session;
 use spoider_session::keys;
@@ -64,18 +64,35 @@ fn standalone(session: &mut Session, width: i32, height: i32) -> io::Result<Stri
 
 /// Build the picture and the camera that shows the cursor's cell in the middle.
 fn draw(session: &Session, width: i32, height: i32) -> (spoider_core::grid::Grid, Camera) {
-    let layout = compute(
-        &session.document.root,
-        session.document.spacing,
-        session.document.layout,
-    );
+    // while a cell is open the map is drawn from a copy that already has the words typed so far, so
+    // the box grows with them; the document itself waits for the visit to end
+    let preview = session.preview_document();
+    let document = preview.as_ref().unwrap_or(&session.document);
+    let layout = compute(&document.root, document.spacing, document.layout);
     let selected = session.selection.chosen(&session.tree);
+    // the words live in the buffer; the picture borrows them for as long as it is being built
+    let typed = session
+        .editing
+        .as_ref()
+        .map(|editing| editing.buffer.text());
+    let editing = session
+        .editing
+        .as_ref()
+        .zip(typed.as_ref())
+        .map(|(editing, text)| Editing {
+            id: &editing.id,
+            text,
+            caret: editing.buffer.caret,
+            selection: editing.buffer.selection(),
+            overwrite: editing.buffer.overwrite,
+        });
     let frame = Frame {
         selected,
         lead: Some(session.selection.selected.clone()),
+        editing,
         ..Frame::default()
     };
-    let grid = spoider_core::picture::build(&session.document, &layout, &frame);
+    let grid = spoider_core::picture::build(document, &layout, &frame);
     let camera = match layout.box_of(&session.selection.selected) {
         Some(box_) => Camera::centred_on(
             box_.x + box_.w / 2,
@@ -147,6 +164,9 @@ enum Act {
 
 fn act(session: &mut Session, key: KeyEvent, path: &PathBuf) -> Act {
     let chord = chord_of(key);
+    if session.editing.is_some() {
+        return typing(session, key, &chord);
+    }
     let actions = keys::action_chords(&[], "command");
     let action = keys::action_for(&actions, &chord);
     let moved = match action.as_deref() {
@@ -156,10 +176,20 @@ fn act(session: &mut Session, key: KeyEvent, path: &PathBuf) -> Act {
         Some("go_up") => session.go(0, -1),
         Some("go_down") => session.go(0, 1),
         Some("add_child") => {
-            session.add_child();
+            // a new cell is a cell to type into: making one and leaving it shut would be a key that
+            // did nothing visible
+            let made = session.add_child();
+            session.begin_edit_fresh(&made);
             true
         }
-        Some("add_sibling") => session.add_sibling().is_some(),
+        Some("add_sibling") => match session.add_sibling() {
+            Some(made) => {
+                session.begin_edit_fresh(&made);
+                true
+            }
+            None => false,
+        },
+        Some("edit") => session.begin_edit(),
         Some("delete") => session.delete(),
         Some("undo") => session.undo(),
         Some("redo") => session.redo(),
@@ -172,6 +202,33 @@ fn act(session: &mut Session, key: KeyEvent, path: &PathBuf) -> Act {
         }
     };
     if moved { Act::Redraw } else { Act::Nothing }
+}
+
+/// A key pressed while a cell is open: the cell's own keys, and nothing else.
+///
+/// The input table answers first — a move, a deletion, the end of the visit — and a key no action
+/// claims types its own character if it has one. A text field that let the map's keys through would
+/// not be a text field.
+fn typing(session: &mut Session, key: KeyEvent, chord: &str) -> Act {
+    let actions = keys::action_chords(&[], "input");
+    match keys::action_for(&actions, chord) {
+        Some(action) => {
+            session.edit_action(&action);
+            Act::Redraw
+        }
+        None => {
+            if let KeyCode::Char(ch) = key.code {
+                if !key
+                    .modifiers
+                    .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT)
+                {
+                    session.type_char(ch);
+                    return Act::Redraw;
+                }
+            }
+            Act::Nothing
+        }
+    }
 }
 
 fn save(session: &Session, path: &PathBuf) -> io::Result<()> {

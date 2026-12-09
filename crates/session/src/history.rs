@@ -41,6 +41,11 @@ impl History {
         self.redo.clear();
     }
 
+    /// Forget the newest step without walking back: a cell made and taken away again is not a step.
+    pub fn drop_newest(&mut self) {
+        self.undo.pop();
+    }
+
     /// Take the newest step off the stack and hand back the document it holds.
     ///
     /// The caller's document goes onto the redo stack first, so the step is reversible in both

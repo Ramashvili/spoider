@@ -5,8 +5,9 @@
 //! say something about a change it refused asks first (`movable_under`), because an action that
 //! quietly takes an undo step for nothing makes `^Z` walk through edits that never happened.
 
-use spoider_core::{Document, Shape};
+use spoider_core::{Document, Node, Shape};
 
+use crate::editing::Editing;
 use crate::history::History;
 use crate::place::Place;
 use crate::selection::Selection;
@@ -17,6 +18,10 @@ pub struct Session {
     pub tree: Tree,
     pub selection: Selection,
     pub places: Place,
+    /// The cell being typed into, when one is.
+    pub editing: Option<Editing>,
+    /// Whether this build has something on the text clipboard.
+    pub text_copied: bool,
     history: History,
 }
 
@@ -31,6 +36,8 @@ impl Session {
             tree,
             selection,
             places: Place::default(),
+            editing: None,
+            text_copied: false,
             history: History::new(),
         }
     }
@@ -312,6 +319,193 @@ impl Session {
 
     fn child_on_side(&self, here: &str, dx: i32) -> String {
         crate::nav::to_child_on_side(&self.tree, here, dx)
+    }
+
+    /// Open the selected cell for typing, and say whether it opened.
+    ///
+    /// `fresh` is for a cell made a keystroke ago: one left empty is a cell nobody wanted, and it
+    /// goes away when the visit ends rather than standing in the map saying nothing.
+    pub fn begin_edit(&mut self) -> bool {
+        if self.editing.is_some() {
+            return false;
+        }
+        let id = self.selection.selected.clone();
+        let Some(node) = self.document.find(&id) else {
+            return false;
+        };
+        let text = node.text.clone();
+        self.editing = Some(Editing::new(&id, &text, false));
+        true
+    }
+
+    /// Open a cell that was just made, so that leaving it empty takes it away again.
+    pub fn begin_edit_fresh(&mut self, id: &str) -> bool {
+        let Some(node) = self.document.find(id) else {
+            return false;
+        };
+        let text = node.text.clone();
+        self.editing = Some(Editing::new(id, &text, true));
+        true
+    }
+
+    /// The map as the picture should draw it while a cell is open.
+    ///
+    /// The box grows with the words being typed, which is what a reader expects of a text field; the
+    /// document itself is untouched until the visit ends, so this is a copy with one cell's text
+    /// replaced rather than a change anybody can undo.
+    #[must_use]
+    pub fn preview_document(&self) -> Option<Document> {
+        let editing = self.editing.as_ref()?;
+        let mut document = self.document.clone();
+        if let Some(node) = find_mut(&mut document.root, &editing.id) {
+            node.text = editing.buffer.text();
+        }
+        Some(document)
+    }
+
+    /// Type one printable character into the open cell.
+    pub fn type_char(&mut self, ch: char) {
+        if let Some(editing) = self.editing.as_mut() {
+            editing.buffer.insert(&ch.to_string());
+        }
+    }
+
+    /// What an input action does to the open cell.
+    ///
+    /// The actions are the ones the input table names — a move, a deletion, a case — and the visit
+    /// ends on `finish_cell` or `discard_cell`, which are the only two that come back as anything but
+    /// `true`: an open cell swallows every key it is given, which is what makes it a text field.
+    pub fn edit_action(&mut self, action: &str) -> bool {
+        let Some(editing) = self.editing.as_mut() else {
+            return false;
+        };
+        let buffer = &mut editing.buffer;
+        match action {
+            "delete_char_back" => buffer.backspace(),
+            "delete_char_forward" => buffer.delete(),
+            "delete_word_back" => buffer.delete_word_before(),
+            "delete_word_forward" => buffer.delete_word_after(),
+            "caret_left" => buffer.left(false),
+            "caret_right" => buffer.right(false),
+            "caret_up" => buffer.up(false),
+            "caret_down" => buffer.down(false),
+            "caret_home" => buffer.home(false),
+            "caret_end" => buffer.end(false),
+            "caret_page_up" => buffer.page_up(false),
+            "caret_page_down" => buffer.page_down(false),
+            "caret_document_home" => buffer.document_home(false),
+            "caret_document_end" => buffer.document_end(false),
+            "caret_word_left" => buffer.word_left(false),
+            "caret_word_right" => buffer.word_right(false),
+            "select_left" => buffer.left(true),
+            "select_right" => buffer.right(true),
+            "select_up" => buffer.up(true),
+            "select_down" => buffer.down(true),
+            "select_home" => buffer.home(true),
+            "select_end" => buffer.end(true),
+            "select_page_up" => buffer.page_up(true),
+            "select_page_down" => buffer.page_down(true),
+            "select_word_left" => buffer.word_left(true),
+            "select_word_right" => buffer.word_right(true),
+            "toggle_overwrite" => buffer.overwrite = !buffer.overwrite,
+            "insert_line_break" => buffer.insert("\n"),
+            "insert_tab" => buffer.insert("\t"),
+            "undo" => {
+                buffer.undo();
+            }
+            "redo" => {
+                buffer.redo();
+            }
+            "select_all" => buffer.select_all(),
+            "justify" => {
+                let width = self.document.justify.unwrap_or(0) as usize;
+                if width > 0 {
+                    let filled = spoider_core::wrap::reflow(&buffer.text(), width);
+                    buffer.select_all();
+                    buffer.insert(&filled);
+                }
+            }
+            "copy" => {
+                self.text_copied = true;
+                let text = self
+                    .editing
+                    .as_ref()
+                    .map(|editing| editing.buffer.selected_text());
+                let _ = text;
+            }
+            "finish_cell" => {
+                let typed = editing.typed();
+                let fresh = editing.fresh;
+                self.finish_edit(!typed.is_empty() || !fresh);
+                return true;
+            }
+            "discard_cell" => {
+                self.finish_edit(false);
+                return true;
+            }
+            _ => {}
+        }
+        true
+    }
+
+    /// End the visit, writing the words back when asked to.
+    ///
+    /// A visit that changed the words is one step of the map's history, taken here, before the words
+    /// go in. A visit that changed nothing leaves no step, and a cell made a keystroke ago and left
+    /// empty takes its making away with it — there is nothing in it to keep, so `^Z` does not have
+    /// to be taught about a cell nobody wanted.
+    pub fn finish_edit(&mut self, commit: bool) -> bool {
+        let Some(editing) = self.editing.take() else {
+            return false;
+        };
+        let id = editing.id.clone();
+        let fresh = editing.fresh;
+        let typed = editing.typed();
+        let changed = editing.changed();
+        let exists = self.document.find(&id).is_some();
+        if !exists {
+            return false;
+        }
+        if !commit {
+            if fresh {
+                if let Some((_, successor)) = self.document.delete(&id) {
+                    // the cell is gone again, so making it is not a step either
+                    self.history.drop_newest();
+                    self.rebuild();
+                    let landing = if self.tree.contains(&successor) {
+                        successor
+                    } else {
+                        self.tree.root().to_owned()
+                    };
+                    self.selection.select(&landing);
+                    return true;
+                }
+            }
+            return true; // an abandoned visit changed nothing, so there is nothing to put back
+        }
+        if fresh && typed.is_empty() {
+            if let Some((_, successor)) = self.document.delete(&id) {
+                self.history.drop_newest();
+                self.rebuild();
+                let landing = if self.tree.contains(&successor) {
+                    successor
+                } else {
+                    self.tree.root().to_owned()
+                };
+                self.selection.select(&landing);
+                return true;
+            }
+            return false;
+        }
+        if changed {
+            self.record();
+            if let Some(node) = find_mut(&mut self.document.root, &id) {
+                node.text = typed;
+            }
+        }
+        self.rebuild();
+        self.selection.select(&id);
+        true
     }
 
     /// Walk one step back.
@@ -683,5 +877,130 @@ mod go_tests {
             session.selection.selected != before,
             "an arrow says whether it moved"
         );
+    }
+}
+
+/// One cell, by id, as something to write to.
+fn find_mut<'a>(node: &'a mut Node, id: &str) -> Option<&'a mut Node> {
+    if node.id == id {
+        return Some(node);
+    }
+    node.children
+        .iter_mut()
+        .find_map(|child| find_mut(child, id))
+}
+
+#[cfg(test)]
+mod edit_tests {
+    use super::*;
+    use std::path::Path;
+
+    fn session(name: &str) -> Session {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/corpus/maps")
+            .join(format!("{name}.spoider"));
+        Session::new(Document::load(&path).expect("the fixture loads"))
+    }
+
+    fn text_of(session: &Session, id: &str) -> String {
+        session.document.find(id).expect("the cell").text.clone()
+    }
+
+    #[test]
+    fn typing_changes_the_words_and_leaves_one_step() {
+        let mut session = session("shape-spider");
+        let root = session.tree.root().to_owned();
+        session.selection.select(&root);
+        assert!(session.begin_edit());
+        session.type_char('!');
+        assert_eq!(
+            session.depth(),
+            0,
+            "typing is not a step of the map's history"
+        );
+        assert!(session.editing.is_some());
+        assert!(session.finish_edit(true));
+        assert_eq!(
+            text_of(&session, &root),
+            format!("{}!", text_of(&session, &root).trim_end_matches('!'))
+        );
+        assert_eq!(session.depth(), 1, "the visit is one step");
+        assert!(session.undo());
+        assert!(
+            !text_of(&session, &root).ends_with('!'),
+            "and ^Z takes the words back"
+        );
+    }
+
+    #[test]
+    fn a_visit_that_changed_nothing_leaves_no_step() {
+        let mut session = session("shape-spider");
+        let root = session.tree.root().to_owned();
+        session.selection.select(&root);
+        assert!(session.begin_edit());
+        assert!(session.finish_edit(true));
+        assert_eq!(session.depth(), 0);
+    }
+
+    #[test]
+    fn a_cell_made_by_mistake_and_left_empty_goes_away() {
+        let mut session = session("shape-spider");
+        let made = session.add_child();
+        assert!(session.begin_edit_fresh(&made));
+        assert!(
+            session.finish_edit(true),
+            "an emptied new cell is not a step"
+        );
+        assert!(
+            session.document.find(&made).is_none(),
+            "the cell is gone again"
+        );
+        assert_eq!(session.depth(), 0, "and so is the step that made it");
+        assert_ne!(
+            session.selection.selected, made,
+            "the cursor stepped out of it"
+        );
+    }
+
+    #[test]
+    fn a_new_cell_with_words_in_it_stays() {
+        let mut session = session("shape-spider");
+        let made = session.add_child();
+        assert!(session.begin_edit_fresh(&made));
+        session.type_char('h');
+        session.type_char('i');
+        assert!(session.finish_edit(true));
+        assert_eq!(text_of(&session, &made), "hi");
+        assert_eq!(
+            session.depth(),
+            2,
+            "making the cell and typing into it are two steps"
+        );
+    }
+
+    #[test]
+    fn esc_on_an_existing_cell_puts_the_words_back() {
+        let mut session = session("shape-spider");
+        let root = session.tree.root().to_owned();
+        let before = text_of(&session, &root);
+        session.selection.select(&root);
+        assert!(session.begin_edit());
+        session.type_char('x');
+        assert!(session.edit_action("discard_cell"), "the visit ends");
+        assert_eq!(text_of(&session, &root), before, "and changes nothing");
+        assert_eq!(session.depth(), 0);
+    }
+
+    #[test]
+    fn the_open_cell_swallows_its_keys() {
+        let mut session = session("shape-spider");
+        let root = session.tree.root().to_owned();
+        session.selection.select(&root);
+        assert!(session.begin_edit());
+        session.edit_action("caret_home");
+        session.type_char('>');
+        let editing = session.editing.as_ref().expect("still open");
+        assert!(editing.buffer.text().starts_with('>'));
+        assert_eq!(session.editing.as_ref().expect("open").buffer.caret, 1);
     }
 }

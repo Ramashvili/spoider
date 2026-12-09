@@ -71,7 +71,14 @@ pub fn paint_row(
             Some((ch, style)) => (ch.as_str(), style.as_str()),
             None => (" ", ""),
         };
-        let paint = style::parse(word);
+        let paint = match grid.caret {
+            // the caret is a style rather than a character: it is applied here, so moving it costs a
+            // repaint instead of a new picture
+            Some((caret_x, caret_y, overwrite)) if caret_x == x && caret_y == y => style::parse(
+                &format!("{word} {}", if overwrite { "underline" } else { "reverse" }),
+            ),
+            _ => style::parse(word),
+        };
         if paint != current {
             if paint.foreground != current.foreground {
                 match paint.foreground {

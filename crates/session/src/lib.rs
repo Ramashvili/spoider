@@ -6,6 +6,7 @@
 
 pub mod buffer;
 pub mod canvas;
+pub mod editing;
 pub mod history;
 pub mod keys;
 pub mod nav;
@@ -15,6 +16,7 @@ pub mod session;
 pub mod tree;
 
 pub use buffer::Buffer;
+pub use editing::Editing;
 pub use history::History;
 pub use place::{Mode, Place};
 pub use selection::Selection;
