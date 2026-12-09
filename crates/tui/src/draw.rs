@@ -37,11 +37,26 @@ pub fn draw_panel(
     width: i32,
     height: i32,
 ) -> Option<(spoider_core::grid::Grid, Camera)> {
-    let panel = session.panel.as_ref()?;
+    // while one of its cells is open the panel is drawn from the words typed so far, exactly as the
+    // map is
+    let preview = session.preview_panel();
+    let panel = preview.as_ref().or(session.panel.as_ref())?;
     let layout = panel.layout();
+    let editing = session
+        .editing
+        .as_ref()
+        .filter(|editing| editing.target == spoider_session::editing::Target::Panel);
+    let typed = editing.map(|editing| editing.buffer.text());
     let frame = Frame {
         selected: vec![panel.selection.selected.clone()],
         lead: Some(panel.selection.selected.clone()),
+        editing: editing.zip(typed.as_ref()).map(|(editing, text)| Editing {
+            id: &editing.id,
+            text,
+            caret: editing.buffer.caret,
+            selection: editing.buffer.selection(),
+            overwrite: editing.buffer.overwrite,
+        }),
         ..Frame::default()
     };
     let grid = spoider_core::picture::build(&panel.document, &layout, &frame);

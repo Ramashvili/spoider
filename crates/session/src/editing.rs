@@ -7,8 +7,19 @@
 
 use crate::buffer::Buffer;
 
+/// Which document a visit is typing into.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Target {
+    /// The map itself.
+    Map,
+    /// The cut stack, which the panel shows and which is part of the same document.
+    Panel,
+}
+
 #[derive(Debug, Clone)]
 pub struct Editing {
+    /// Which of the two documents the words belong to.
+    pub target: Target,
     /// The cell being typed into.
     pub id: String,
     /// Its text, with a caret and a fine history of its own.
@@ -21,8 +32,9 @@ pub struct Editing {
 
 impl Editing {
     #[must_use]
-    pub fn new(id: &str, text: &str, fresh: bool) -> Self {
+    pub fn new(id: &str, text: &str, fresh: bool, target: Target) -> Self {
         Self {
+            target,
             id: id.to_owned(),
             buffer: Buffer::new(text),
             fresh,

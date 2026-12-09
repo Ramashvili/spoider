@@ -638,12 +638,27 @@ impl Session {
         if self.editing.is_some() {
             return false;
         }
+        // the keys are the panel's while it is open, so the cell they name is the panel's
+        if let Some(panel) = self.panel.as_ref() {
+            let id = panel.selection.selected.clone();
+            let Some(node) = panel.document.find(&id) else {
+                return false;
+            };
+            let text = node.text.clone();
+            self.editing = Some(Editing::new(
+                &id,
+                &text,
+                false,
+                crate::editing::Target::Panel,
+            ));
+            return true;
+        }
         let id = self.selection.selected.clone();
         let Some(node) = self.document.find(&id) else {
             return false;
         };
         let text = node.text.clone();
-        self.editing = Some(Editing::new(&id, &text, false));
+        self.editing = Some(Editing::new(&id, &text, false, crate::editing::Target::Map));
         true
     }
 
@@ -653,7 +668,7 @@ impl Session {
             return false;
         };
         let text = node.text.clone();
-        self.editing = Some(Editing::new(id, &text, true));
+        self.editing = Some(Editing::new(id, &text, true, crate::editing::Target::Map));
         true
     }
 
@@ -665,11 +680,28 @@ impl Session {
     #[must_use]
     pub fn preview_document(&self) -> Option<Document> {
         let editing = self.editing.as_ref()?;
+        if editing.target != crate::editing::Target::Map {
+            return None;
+        }
         let mut document = self.document.clone();
         if let Some(node) = find_mut(&mut document.root, &editing.id) {
             node.preview = Some(editing.buffer.text());
         }
         Some(document)
+    }
+
+    /// The stack as the picture should draw it while one of its cells is open.
+    #[must_use]
+    pub fn preview_panel(&self) -> Option<crate::panel::Panel> {
+        let editing = self.editing.as_ref()?;
+        if editing.target != crate::editing::Target::Panel {
+            return None;
+        }
+        let mut panel = self.panel.clone()?;
+        if let Some(node) = find_mut(&mut panel.document.root, &editing.id) {
+            node.preview = Some(editing.buffer.text());
+        }
+        Some(panel)
     }
 
     /// Type one printable character into the open cell.
@@ -771,9 +803,29 @@ impl Session {
         let fresh = editing.fresh;
         let typed = editing.typed();
         let changed = editing.changed();
-        let exists = self.document.find(&id).is_some();
+        let target = editing.target;
+        let exists = match target {
+            crate::editing::Target::Map => self.document.find(&id).is_some(),
+            crate::editing::Target::Panel => self
+                .panel
+                .as_ref()
+                .is_some_and(|panel| panel.document.find(&id).is_some()),
+        };
         if !exists {
             return false;
+        }
+        if target == crate::editing::Target::Panel {
+            if commit && changed {
+                self.record();
+                if let Some(panel) = self.panel.as_mut() {
+                    if let Some(node) = find_mut(&mut panel.document.root, &id) {
+                        node.text = typed;
+                    }
+                    panel.tree = crate::tree::Tree::build(&panel.document);
+                }
+                self.commit_panel();
+            }
+            return true;
         }
         if !commit {
             if fresh {

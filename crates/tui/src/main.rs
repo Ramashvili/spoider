@@ -215,7 +215,15 @@ fn picture_of(session: &Session, out: &mut impl Write, width: i32, height: i32) 
         let y = u16::try_from(1 + row).unwrap_or(1);
         paint::paint_at(out, &seam, u16::try_from(wall).unwrap_or(0), y, 1)?;
     }
-    let title: chrome::Row = vec![("LIFO cut/paste stack".to_owned(), "dim".to_owned())];
+    // the title row is padded to the panel's width: nothing painted there is cleared by the columns
+    // under it, so a shorter title would leave the last frame's words beside it
+    let title_text = "LIFO cut/paste stack";
+    let pad = usize::try_from(panel_width - i32::try_from(title_text.chars().count()).unwrap_or(0))
+        .unwrap_or(0);
+    let title: chrome::Row = vec![
+        (title_text.to_owned(), "dim".to_owned()),
+        (" ".repeat(pad), String::new()),
+    ];
     paint::paint_at(
         out,
         &title,
