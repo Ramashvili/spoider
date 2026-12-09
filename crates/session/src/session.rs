@@ -27,6 +27,8 @@ pub struct Session {
     pub panel: Option<Panel>,
     /// What a find is looking for, and which cells it found, in the order the map draws them.
     pub query: String,
+    /// True once a search was committed: the count then keeps the bar, in the colour of a mode.
+    pub find_mode: bool,
     pub matches: Vec<String>,
     /// Whether the map has changes nobody has written to its file yet.
     ///
@@ -42,7 +44,13 @@ impl Session {
     #[must_use]
     pub fn new(document: Document) -> Self {
         let tree = Tree::build(&document);
-        let selection = Selection::new(tree.root());
+        // the file remembers where the reader was, and a map reopened should put them back there
+        let start = if !document.cursor.is_empty() && document.find(&document.cursor).is_some() {
+            document.cursor.clone()
+        } else {
+            tree.root().to_owned()
+        };
+        let selection = Selection::new(&start);
         Self {
             document,
             tree,
@@ -52,9 +60,26 @@ impl Session {
             text_copied: false,
             panel: None,
             query: String::new(),
+            find_mode: false,
             matches: Vec::new(),
             dirty: false,
             history: History::new(),
+        }
+    }
+
+    /// The document the keys are in: the panel's while it is open, and the map's otherwise.
+    #[must_use]
+    pub fn live(&self) -> &Document {
+        self.panel
+            .as_ref()
+            .map_or(&self.document, |panel| &panel.document)
+    }
+
+    /// The same, for the settings a key changes.
+    pub fn live_mut(&mut self) -> &mut Document {
+        match self.panel.as_mut() {
+            Some(panel) => &mut panel.document,
+            None => &mut self.document,
         }
     }
 
@@ -302,7 +327,10 @@ impl Session {
             if !level_is_sideways {
                 target = crate::nav::to_sibling(&self.tree, &here, dx);
             } else if self.tree.parent_of(&here).is_none() {
-                target = self.child_on_side(&here, dx);
+                // the root holds both sides, so the canvas picks the branch; the side is only where
+                // the answer is when the canvas has none
+                let fallback = self.child_on_side(&here, dx);
+                target = self.child_towards_or(&here, dx, dy, &fallback);
             } else if crate::nav::side(&self.tree, shape, &here) < 0 {
                 // a left-hand branch: left goes deeper, right comes back towards the root
                 target = if dx < 0 {
@@ -351,12 +379,7 @@ impl Session {
         if self.panel.is_some() {
             return false;
         }
-        self.panel = Some(Panel::new(
-            &self.document.cut,
-            self.document.spacing,
-            self.document.layout,
-            self.document.colours,
-        ));
+        self.panel = Some(Panel::new(&self.document.cut, self.document.spacing));
         self.panel.is_some()
     }
 
@@ -414,7 +437,13 @@ impl Session {
             "go_down" => panel_nav(panel, 0, 1),
             "delete" => {
                 let id = panel.selection.selected.clone();
-                panel.document.delete(&id).is_some()
+                match panel.document.delete(&id) {
+                    Some((_, successor)) => {
+                        panel.selection.selected = successor;
+                        true
+                    }
+                    None => false,
+                }
             }
             "cut" => {
                 // a cell cut inside the panel leaves it and goes back on the stack as its own entry
@@ -478,6 +507,23 @@ impl Session {
     /// A cell matches on everything it says, its mark included: a reader who types `❓` is looking
     /// for the cells that wear it. An empty query matches nothing, because a find that is not
     /// looking for anything is not a find.
+    /// A committed search: from here the matches can be walked, and esc lets them go.
+    pub fn enter_search(&mut self) -> usize {
+        let found = self.matches.len();
+        self.find_mode = found > 0;
+        found
+    }
+
+    /// Leave a find and forget it: an escaped search is not one you keep for later.
+    pub fn leave_search(&mut self) {
+        if !self.find_mode && self.query.is_empty() {
+            return;
+        }
+        self.find_mode = false;
+        self.query.clear();
+        self.matches.clear();
+    }
+
     pub fn set_query(&mut self, query: &str) -> usize {
         self.query = query.to_owned();
         self.matches.clear();
@@ -486,9 +532,18 @@ impl Session {
             return 0;
         }
         let needle = needle.to_lowercase();
-        let order = self.tree.order().to_vec();
+        // every cell a search looks at: the map first, then what waits on the stack, so a match in
+        // the stack is reachable without opening it first
+        let mut order: Vec<String> = self.tree.order().to_vec();
+        for entry in self.document.cut.iter().rev() {
+            for node in entry.walk() {
+                if !node.text.trim().is_empty() {
+                    order.push(node.id.clone());
+                }
+            }
+        }
         for id in order {
-            let Some(node) = self.document.find(&id) else {
+            let Some(node) = self.find_any(&id) else {
                 continue;
             };
             let mark = node.mark.trim();
@@ -503,6 +558,19 @@ impl Session {
             }
         }
         self.matches.len()
+    }
+
+    /// A cell of the map, or one waiting on the stack.
+    #[must_use]
+    pub fn find_any(&self, id: &str) -> Option<&spoider_core::Node> {
+        if let Some(node) = self.document.find(id) {
+            return Some(node);
+        }
+        self.document
+            .cut
+            .iter()
+            .flat_map(spoider_core::Node::walk)
+            .find(|node| node.id == id)
     }
 
     /// Walk the matches, wrapping round: the next one, or the one before.
@@ -523,51 +591,64 @@ impl Session {
             None => 0,
         };
         let target = self.matches[next as usize].clone();
+        // a match on the stack is only drawn where the stack is drawn, so the panel opens to show it
+        let on_stack = self.document.find(&target).is_none();
+        if on_stack && self.panel.is_none() {
+            self.open_stack();
+        }
+        if let Some(panel) = self.panel.as_mut() {
+            if panel.document.find(&target).is_some() {
+                panel.selection.selected = target;
+                return true;
+            }
+        }
         self.selection.select(&target);
         true
     }
 
     /// Looser or tighter spacing, by one step, and never past what a map can hold.
     pub fn adjust_spacing(&mut self, delta: i32) -> bool {
-        let wanted = (self.document.spacing + delta).clamp(
+        let live = self.live_mut();
+        let wanted = (live.spacing + delta).clamp(
             spoider_core::layout::MIN_SPACING,
             spoider_core::layout::MAX_SPACING,
         );
-        if wanted == self.document.spacing {
+        if wanted == live.spacing {
             return false;
         }
         self.record();
-        self.document.spacing = wanted;
+        self.live_mut().spacing = wanted;
         true
     }
 
     /// The next shape in the order `^L` walks them.
     pub fn cycle_layout(&mut self) -> bool {
-        let next = match self.document.layout {
+        let next = match self.live().layout {
+            // the order the file lists the shapes in, which is the order the reference walks
             Shape::Spider => Shape::Branch,
             Shape::Branch => Shape::BranchLeft,
-            Shape::BranchLeft => Shape::Pyramid,
+            Shape::BranchLeft => Shape::Column,
+            Shape::Column => Shape::Pyramid,
             Shape::Pyramid => Shape::Bush,
-            Shape::Bush => Shape::Column,
-            Shape::Column => Shape::Spider,
+            Shape::Bush => Shape::Spider,
         };
         self.record();
-        self.document.layout = next;
+        self.live_mut().layout = next;
         self.rebuild();
         true
     }
 
     /// Colour the map by depth, or by family: the two ways a reader tells branches apart.
     pub fn cycle_colours(&mut self) -> bool {
-        let next = match self.document.colours {
+        let next = match self.live().colours {
             spoider_core::Colours::Depth => spoider_core::Colours::Family,
             spoider_core::Colours::Family => spoider_core::Colours::Depth,
         };
-        if next == self.document.colours {
+        if next == self.live().colours {
             return false;
         }
         self.record();
-        self.document.colours = next;
+        self.live_mut().colours = next;
         true
     }
 
@@ -621,9 +702,15 @@ impl Session {
 
     /// Going to a child: the one the picture puts under the arrow, else the first.
     fn child_towards(&self, here: &str, dx: i32, dy: i32) -> String {
+        let fallback = crate::nav::to_child(&self.tree, here);
+        self.child_towards_or(here, dx, dy, &fallback)
+    }
+
+    /// Which of a cell's children the arrow meant, or `fallback` when the canvas cannot say.
+    fn child_towards_or(&self, here: &str, dx: i32, dy: i32, fallback: &str) -> String {
         let layout = self.layout();
         crate::canvas::child_towards(&layout, self.tree.children_of(here), here, dx, dy)
-            .unwrap_or_else(|| crate::nav::to_child(&self.tree, here))
+            .unwrap_or_else(|| fallback.to_owned())
     }
 
     fn child_on_side(&self, here: &str, dx: i32) -> String {
@@ -874,10 +961,7 @@ impl Session {
         let Some(step) = self.history.undo(&self.document) else {
             return false;
         };
-        self.document = step;
-        self.rebuild();
-        self.selection.settle(&self.tree);
-        self.dirty = true;
+        self.restore(step);
         true
     }
 
@@ -886,11 +970,34 @@ impl Session {
         let Some(step) = self.history.redo(&self.document) else {
             return false;
         };
-        self.document = step;
-        self.rebuild();
-        self.selection.settle(&self.tree);
-        self.dirty = true;
+        self.restore(step);
         true
+    }
+
+    /// Put a document back and stand on the piece that moved.
+    ///
+    /// The anchor and the picks belong to the document that was just replaced, and a cell that is
+    /// not drawn in the pane in front cannot hold the cursor: the root can.
+    fn restore(&mut self, step: Document) {
+        let was = std::mem::replace(&mut self.document, step);
+        self.rebuild();
+        self.selection.anchor = None;
+        self.selection.picks.clear();
+        let landing = self.document.landing_from(&was);
+        let drawn = |session: &Session, id: &str| {
+            session.document.find(id).is_some()
+                || session
+                    .panel
+                    .as_ref()
+                    .is_some_and(|panel| panel.document.find(id).is_some())
+        };
+        let here = self.selection.selected.clone();
+        match landing {
+            Some(id) if drawn(self, &id) => self.selection.selected = id,
+            _ if !drawn(self, &here) => self.selection.selected = self.tree.root().to_owned(),
+            _ => {}
+        }
+        self.dirty = true;
     }
 
     /// How far back `^Z` can walk.

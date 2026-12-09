@@ -20,26 +20,22 @@ pub struct Panel {
     pub document: Document,
     pub tree: Tree,
     pub selection: Selection,
+    /// The spacing the entries are drawn with: the map's, because the panel is a look at the map's
+    /// own stack. The document holds the defaults a fresh map starts with, as the panel is a
+    /// document of its own.
+    pub spacing: i32,
 }
 
 impl Panel {
     /// Build the panel from a stack: newest at the top, which is the order a paste takes them off.
     #[must_use]
-    pub fn new(
-        cut: &[Node],
-        spacing: i32,
-        shape: spoider_core::Shape,
-        colours: spoider_core::Colours,
-    ) -> Self {
-        let mut document = Document::empty(Node {
+    pub fn new(cut: &[Node], spacing: i32) -> Self {
+        let document = Document::empty(Node {
             id: ROOT.to_owned(),
             text: String::new(),
             children: cut.iter().rev().cloned().collect(),
             ..Node::default()
         });
-        document.spacing = spacing;
-        document.layout = shape;
-        document.colours = colours;
         let tree = Tree::build(&document);
         let first = tree
             .children_of(ROOT)
@@ -50,6 +46,7 @@ impl Panel {
             document,
             tree,
             selection: Selection::new(&first),
+            spacing,
         }
     }
 
@@ -65,7 +62,7 @@ impl Panel {
     #[must_use]
     pub fn layout(&self) -> Layout {
         let entries: Vec<Node> = self.document.root.children.clone();
-        compute_stack(&entries, self.document.spacing)
+        compute_stack(&entries, self.spacing)
     }
 
     /// The box a cell of the panel would be drawn in, which the camera and the caret both need.
@@ -74,7 +71,7 @@ impl Panel {
         let Some(node) = self.document.find(entry) else {
             return compute_stack(&[], 0);
         };
-        compute(node, self.document.spacing, spoider_core::Shape::Branch)
+        compute(node, self.spacing, spoider_core::Shape::Branch)
     }
 
     /// The id of the entry a cell belongs to, which is the cut the cell would be pasted as.

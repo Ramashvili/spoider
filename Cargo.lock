@@ -334,6 +334,7 @@ name = "spoider-tui"
 version = "1.0.0"
 dependencies = [
  "crossterm",
+ "serde_json",
  "spoider-core",
  "spoider-session",
 ]

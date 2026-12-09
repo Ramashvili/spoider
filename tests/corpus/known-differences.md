@@ -21,3 +21,21 @@ This port has one count, used by boxes, carets, clipping and wrapping alike, so 
 with the box it is drawn in. Cost: nothing in the corpus changes, because no fixture's geometry
 depends on the old caret arithmetic. The difference is visible only as a caret in a cell holding a
 joined emoji, and it is the old behaviour that looks wrong.
+
+## The shell, compared key by key
+
+`tests/corpus/golden/scenarios.json` is written by `tools/scenario_golden.py`, which replays sixteen
+scripts of keys through the old program and records the state after every key: the cells and their
+words, marks and folds, the cursor, the picks, the stack, the settings, and whether a find is
+running. `crates/tui/tests/scenarios.rs` replays the same scripts through the Rust shell and compares
+every state. Every one of them agrees.
+
+Two things are compared in the old program's vocabulary rather than ours, and both are spelling:
+
+- An unmarked cell's mark is `null` there and `""` here. An empty mark is no mark; the picture does
+  not tell them apart.
+- Cells are recorded by their path from the root (`1.2`), because a new cell's id is random in both
+  programs and an id is not behaviour.
+
+What the scripts do not reach, and so do not hold this port to anything: the words a prompt shows,
+the pages, the drawing itself, the mouse, hot reload, and the text clipboard inside a cell.

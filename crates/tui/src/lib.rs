@@ -10,6 +10,7 @@ pub mod config;
 pub mod draw;
 pub mod keys;
 pub mod paint;
+pub mod shell;
 pub mod style;
 
 pub use camera::Camera;

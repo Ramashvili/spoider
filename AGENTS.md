@@ -1271,3 +1271,30 @@ file the reader moves or replaces. `--install-desktop` still registers when aske
 - No file locking, but no silent burying either: `_seen` holds a 16-byte blake2b of the file as the buffer
   last read or wrote it, so a ^S over a file another instance wrote asks before overwriting, and an
   autosave over one refuses and says so. Two editors can still take turns; the second one is told.
+
+## The Rust port
+
+`crates/core` is the document, the layout and the picture; `crates/session` is where the keys are
+(cursor, runs, the panel, undo); `crates/tui` is the shell and the loop, and the `spoider` binary.
+`unsafe_code` is forbidden in all three, and a change is not done until
+`cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` and
+`cargo fmt --all --check` are clean.
+
+The old program is the specification. Every golden under `tests/corpus/golden/` is written by a
+script in `tools/` that runs the Python code, and the Rust tests compare against it: layout for all
+twenty-one fixtures, the key tables, the text buffer's sixty-six steps, the canvas walks, and
+`scenarios.json`, which is sixteen scripts of keys replayed through both shells and compared after
+every key. To regenerate, in this order, since each takes the map files as they are:
+
+```bash
+uv run python tools/corpus.py           # the fixtures themselves
+uv run python tools/golden.py           # layout, pictures and the four exports
+uv run python tools/keys_golden.py
+uv run python tools/buffer_golden.py
+uv run python tools/canvas_golden.py
+uv run python tools/scenario_golden.py
+```
+
+A red comparison is a bug in the port or a decision to write down in
+`tests/corpus/known-differences.md`. It is never a reason to regenerate: the golden is what the old
+program did.

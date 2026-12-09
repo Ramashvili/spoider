@@ -173,6 +173,10 @@ fn name_of(path: &Path) -> String {
     )
 }
 
+/// A cell's place in a document: its parent, its index among its siblings, its own words, and the
+/// ids of the cells under it.
+pub type Place = (Option<String>, usize, (String, bool, String), Vec<String>);
+
 /// The whole document: one tree, the cut stack, and the settings that travel with the file.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Document {
@@ -273,6 +277,113 @@ impl Document {
     }
 
     /// Every cell in document order: the root, then each branch's cells, depth first.
+    /// Every cell by id: its parent, its place among its siblings, what it says itself, and the
+    /// cells under it. The stack is a second top level, so its entries have no parent and are
+    /// siblings of one another.
+    #[must_use]
+    pub fn places(&self) -> Vec<(String, Place)> {
+        fn walk(node: &Node, parent: Option<&str>, index: usize, found: &mut Vec<(String, Place)>) {
+            found.push((
+                node.id.clone(),
+                (
+                    parent.map(str::to_owned),
+                    index,
+                    (node.text.clone(), node.collapsed, node.mark.clone()),
+                    node.children.iter().map(|child| child.id.clone()).collect(),
+                ),
+            ));
+            for (at, child) in node.children.iter().enumerate() {
+                walk(child, Some(&node.id), at, found);
+            }
+        }
+        let mut found = Vec::new();
+        walk(&self.root, None, 0, &mut found);
+        for (at, entry) in self.cut.iter().enumerate() {
+            walk(entry, None, at, &mut found);
+        }
+        found
+    }
+
+    /// The cell the cursor belongs on now that this document has replaced `was`.
+    ///
+    /// An undo or a redo moves a few cells: one may have come back, one may be gone, or a cell may
+    /// say what it said before. The reader wants to stand on the piece that moved, so this looks for
+    /// a cell that came back, then for one that left and where it left from, then for a cell whose
+    /// words or parent changed. Nothing worth following answers `None`, and the cursor stays.
+    #[must_use]
+    pub fn landing_from(&self, was: &Self) -> Option<String> {
+        let now = self.places();
+        let before = was.places();
+        let here: std::collections::HashMap<&str, &Place> =
+            now.iter().map(|(id, place)| (id.as_str(), place)).collect();
+        let was_here: std::collections::HashMap<&str, &Place> = before
+            .iter()
+            .map(|(id, place)| (id.as_str(), place))
+            .collect();
+        let stack: Vec<String> = self.cut.iter().map(|entry| entry.id.clone()).collect();
+
+        // a cell that came back to the map; one that only went back to the stack is not a place the
+        // cursor can stand unless the panel is the thing that has the keys
+        for (id, (parent, _, _, _)) in &now {
+            if !was_here.contains_key(id.as_str()) && parent.is_some() {
+                return Some(id.clone());
+            }
+        }
+        for (id, (parent, index, _, _)) in &before {
+            if here.contains_key(id.as_str()) {
+                continue;
+            }
+            let mut at = parent.as_deref();
+            while let Some(place) = at {
+                if here.contains_key(place) {
+                    break;
+                }
+                at = was_here.get(place).and_then(|place| place.0.as_deref());
+            }
+            return Self::stand_where(at.map(str::to_owned), *index, &here, &stack);
+        }
+        for (id, (parent, _, own, _)) in &now {
+            let Some(old) = was_here.get(id.as_str()) else {
+                continue;
+            };
+            if &old.2 != own {
+                return Some(id.clone()); // its words went back
+            }
+            if &old.0 != parent {
+                if parent.is_none() {
+                    // it left the map for the cut stack: stand where it used to stand
+                    return Self::stand_where(old.0.clone(), old.1, &here, &stack);
+                }
+                return Some(id.clone()); // it came back out of the stack
+            }
+        }
+        None
+    }
+
+    /// Where to stand when a cell has gone from a place: the sibling that took its place, the one
+    /// before it, and the parent it hung from when it had neither.
+    fn stand_where(
+        parent: Option<String>,
+        index: usize,
+        now: &std::collections::HashMap<&str, &Place>,
+        stack: &[String],
+    ) -> Option<String> {
+        let Some(parent) = parent else {
+            if index < stack.len() {
+                return Some(stack[index].clone());
+            }
+            return index.checked_sub(1).map(|before| stack[before].clone());
+        };
+        let siblings = &now.get(parent.as_str())?.3;
+        if index < siblings.len() {
+            return Some(siblings[index].clone());
+        }
+        if index > 0 {
+            return Some(siblings[index - 1].clone());
+        }
+        Some(parent)
+    }
+
     pub fn walk(&self) -> Vec<&Node> {
         let mut out = Vec::new();
         self.root.collect(&mut out);

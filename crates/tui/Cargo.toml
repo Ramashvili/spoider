@@ -15,5 +15,8 @@ spoider-core = { path = "../core" }
 spoider-session = { path = "../session" }
 crossterm = { version = "0.28", default-features = false, features = ["events", "windows"] }
 
+[dev-dependencies]
+serde_json = { version = "1", features = ["unbounded_depth"] }
+
 [lints.rust]
 unsafe_code = "forbid"
