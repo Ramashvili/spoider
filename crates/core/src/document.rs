@@ -23,18 +23,32 @@ pub struct Node {
     pub id: String,
     #[serde(default, deserialize_with = "text_or_empty")]
     pub text: String,
-    // a shipped manual written years ago carries `"mark": null`, so a missing or null mark is a
-    // cell with no mark rather than a file that cannot be opened
-    #[serde(default, deserialize_with = "text_or_empty")]
-    pub mark: String,
     #[serde(default)]
     pub collapsed: bool,
+    // a cell with no mark writes `null`, which is what the first build wrote and what a file in
+    // somebody's folder still says; a shipped manual carries a `null` mark for the same reason
+    #[serde(
+        default,
+        deserialize_with = "text_or_empty",
+        serialize_with = "null_mark"
+    )]
+    pub mark: String,
+    #[serde(default)]
+    pub children: Vec<Node>,
     /// What a cell is being typed as, while it is open. Not part of the file: a map says what its
     /// cells hold, not what somebody is in the middle of typing.
     #[serde(skip)]
     pub preview: Option<String>,
-    #[serde(default)]
-    pub children: Vec<Node>,
+}
+
+/// A mark that is no mark is written as `null`, which is how the file has always said it.
+#[allow(clippy::ptr_arg)] // serde hands over exactly what the field is, and the field is a String
+fn null_mark<S: serde::Serializer>(mark: &String, ser: S) -> Result<S::Ok, S::Error> {
+    if mark.is_empty() {
+        ser.serialize_none()
+    } else {
+        ser.serialize_str(mark)
+    }
 }
 
 /// The shapes a map can be drawn in, in the order `^L` cycles them.
@@ -544,6 +558,45 @@ impl Document {
     ///
     /// A parent's branch is opened by the act of adding to it: a cell made inside a folded branch
     /// that stayed folded would be invisible, which reads as a key that did nothing.
+    /// Hang a cell that was made elsewhere under `parent`, as its last child.
+    ///
+    /// The cell keeps the id it carries: a script that named one asked for that name, and two cells
+    /// with one id is a map that cannot be saved.
+    pub fn insert(&mut self, parent: &str, node: Node) -> bool {
+        // the parent may be a cell waiting on the stack: the stack is part of the document, and a
+        // script can name any cell in it
+        let holder = match find_mut(&mut self.root, parent) {
+            Some(holder) => holder,
+            None => {
+                let mut found = None;
+                for entry in &mut self.cut {
+                    if let Some(holder) = find_mut(entry, parent) {
+                        found = Some(holder);
+                        break;
+                    }
+                }
+                match found {
+                    Some(holder) => holder,
+                    None => return false,
+                }
+            }
+        };
+        holder.collapsed = false; // a cell you cannot see is a bad surprise
+        holder.children.push(node);
+        true
+    }
+
+    /// Whether a cell with this id is anywhere in the document, stack included.
+    #[must_use]
+    pub fn holds_id(&self, id: &str) -> bool {
+        id == self.root.id
+            || self
+                .cut
+                .iter()
+                .flat_map(Node::walk)
+                .any(|node| node.id == id)
+    }
+
     pub fn add_child(&mut self, parent: &str, text: &str) -> String {
         let id = new_id();
         let node = Node {

@@ -13,6 +13,24 @@ use spoider_tui::config;
 use spoider_tui::shell::{Outcome, Shell};
 use spoider_tui::{chord_of, draw, paint};
 
+/// The three things a script may ask of a map.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Verb {
+    AddChild,
+    AddToStack,
+    Change,
+}
+
+/// What a script may say about a cell: an omitted field is left alone.
+#[derive(Default)]
+struct Edits {
+    set_id: Option<String>,
+    text: Option<String>,
+    mark: Option<String>,
+    collapsed: Option<String>,
+    justify: Option<String>,
+}
+
 const USAGE: &str = "\
 usage: spoider [--print [ADDRESS|ID]] [--render] [--cursor ADDRESS|ID] [path]
 
@@ -26,6 +44,16 @@ A mind map in a terminal: one map, one bar of keys, the terminal's own colours.
   --cursor ADDRESS|ID   open with the cursor on this cell
   --version             print the version and exit
   -h, --help            print this and exit
+
+editing a map without opening it:
+  --add-child-to ADDRESS|ID   add a cell under this one, print its id and exit
+  --add-to-cut-stack          add a cell to the cut stack, print its id and exit
+  --edit ADDRESS|ID           change this cell and exit
+  --set-id ID                 the id a new cell wears
+  --text TEXT                 the words of a new cell, or the new words of one being edited
+  --mark MARK                 its mark; an empty value takes the mark away
+  --collapsed true|false      whether its branch is folded
+  --justify WIDTH             reflow its words to this width, the way ^J does
 ";
 
 /// What the command line asked for.
@@ -39,6 +67,13 @@ enum Job {
         at: Option<String>,
     },
     Render(PathBuf),
+    /// One of the three edits a script makes without opening the editor.
+    Edit {
+        path: PathBuf,
+        verb: Verb,
+        where_: String,
+        flags: Edits,
+    },
     Export {
         path: PathBuf,
         format: String,
@@ -62,6 +97,12 @@ fn main() -> ExitCode {
         }
         Ok(Job::Print { path, at }) => print_map(&path, at.as_deref()),
         Ok(Job::Render(path)) => render(&path),
+        Ok(Job::Edit {
+            path,
+            verb,
+            where_,
+            flags,
+        }) => edit(&path, verb, &where_, &flags),
         Ok(Job::Export {
             path,
             format,
@@ -86,6 +127,9 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Job, String> {
     let mut out: Option<PathBuf> = None;
     let mut with_stack = true;
     let mut force = false;
+    let mut verb: Option<Verb> = None;
+    let mut where_: Option<String> = None;
+    let mut edits = Edits::default();
     while let Some(argument) = args.next() {
         match argument.as_str() {
             "-h" | "--help" => return Ok(Job::Help),
@@ -120,6 +164,20 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Job, String> {
             },
             "--no-stack" => with_stack = false,
             "-f" | "--force" => force = true,
+            "--add-child-to" => {
+                verb = Some(Verb::AddChild);
+                where_ = args.next();
+            }
+            "--add-to-cut-stack" => verb = Some(Verb::AddToStack),
+            "--edit" => {
+                verb = Some(Verb::Change);
+                where_ = args.next();
+            }
+            "--set-id" => edits.set_id = args.next(),
+            "--text" => edits.text = args.next(),
+            "--mark" => edits.mark = args.next(),
+            "--collapsed" => edits.collapsed = args.next(),
+            "--justify" => edits.justify = args.next(),
             "--cursor" => match args.next() {
                 Some(address) => at = Some(address),
                 None => return Err("--cursor wants an address".to_owned()),
@@ -142,6 +200,25 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Job, String> {
     }
     if render {
         return Ok(Job::Render(path));
+    }
+    if let Some(verb) = verb {
+        let Some(where_) = where_ else {
+            if verb == Verb::AddToStack {
+                return Ok(Job::Edit {
+                    path,
+                    verb,
+                    where_: String::new(),
+                    flags: edits,
+                });
+            }
+            return Err("that verb wants an address".to_owned());
+        };
+        return Ok(Job::Edit {
+            path,
+            verb,
+            where_,
+            flags: edits,
+        });
     }
     if let Some(format) = format {
         let Some(out) = out else {
@@ -246,6 +323,181 @@ fn export(path: &PathBuf, format: &str, out: &PathBuf, with_stack: bool, force: 
             ExitCode::from(1)
         }
     }
+}
+
+/// A width from the flags, clamped and checked the way `^J` clamps it.
+fn justify_width(text: &str) -> Result<usize, String> {
+    let width: i64 = text.trim().parse().map_err(|_| {
+        format!("wrong value; --justify takes a width from 10 to 400, not {text:?}")
+    })?;
+    if !(10..=400).contains(&width) {
+        return Err(format!(
+            "wrong value; --justify takes a width from 10 to 400, not {width}"
+        ));
+    }
+    Ok(width as usize)
+}
+
+/// `true`/`1` or `false`/`0`, the two ways the same switch is typed.
+fn folded(text: &str) -> Result<bool, String> {
+    match text.trim().to_lowercase().as_str() {
+        "true" | "1" => Ok(true),
+        "false" | "0" => Ok(false),
+        _ => Err(format!(
+            "wrong value; --collapsed takes true or false, not {text:?}"
+        )),
+    }
+}
+
+/// The words a cell should hold, reflowed when a width was asked for.
+fn words(edits: &Edits, from: &str) -> Result<String, String> {
+    let text = edits.text.as_deref().unwrap_or(from);
+    match edits.justify.as_deref() {
+        Some(width) => Ok(spoider_core::wrap::reflow(text, justify_width(width)?)),
+        None => Ok(spoider_core::text::clean_text(text)),
+    }
+}
+
+/// The three edits a script makes: the same flags, the same refusals, the same printed id.
+fn edit(path: &PathBuf, verb: Verb, where_: &str, edits: &Edits) -> ExitCode {
+    let mut document = match Document::load(path) {
+        Ok(document) => document,
+        Err(error) => {
+            eprintln!("spoider: {error}");
+            return ExitCode::from(1);
+        }
+    };
+    // an address names the cell; everything below writes by id
+    let target = match verb {
+        Verb::AddToStack => None,
+        _ => match named(&document, where_) {
+            Some(node) => Some(node.id.clone()),
+            None => {
+                eprintln!("spoider: unknown cell; the map has no cell at {where_:?}");
+                return ExitCode::from(2);
+            }
+        },
+    };
+    let id = match verb {
+        Verb::AddChild | Verb::AddToStack => {
+            let id = match edits.set_id.as_deref() {
+                Some(wanted) => {
+                    if wanted.trim().is_empty() || wanted.chars().any(char::is_whitespace) {
+                        eprintln!(
+                            "spoider: wrong id; an id cannot be {wanted:?}: an id is at least one character and holds no spaces"
+                        );
+                        return ExitCode::from(2);
+                    }
+                    if document.holds_id(wanted) {
+                        eprintln!(
+                            "spoider: duplicate id; the map already has a cell with id {wanted:?}: choose another value, or use --edit to change the cell that has it"
+                        );
+                        return ExitCode::from(2);
+                    }
+                    wanted.to_owned()
+                }
+                None => spoider_core::new_id(),
+            };
+            let text = match words(edits, "") {
+                Ok(text) => text,
+                Err(problem) => {
+                    eprintln!("spoider: {problem}");
+                    return ExitCode::from(2);
+                }
+            };
+            let folded = match edits.collapsed.as_deref().map(folded).transpose() {
+                Ok(folded) => folded.unwrap_or(false),
+                Err(problem) => {
+                    eprintln!("spoider: {problem}");
+                    return ExitCode::from(2);
+                }
+            };
+            let cell = Node {
+                id: id.clone(),
+                text,
+                mark: edits.mark.clone().unwrap_or_default(),
+                collapsed: folded,
+                ..Node::default()
+            };
+            let placed = match verb {
+                Verb::AddToStack => {
+                    document.push_cut(vec![cell]);
+                    true
+                }
+                _ => target
+                    .as_deref()
+                    .is_some_and(|parent| document.insert(parent, cell)),
+            };
+            if !placed {
+                eprintln!("spoider: unknown cell; the map has no cell at {where_:?}");
+                return ExitCode::from(2);
+            }
+            id
+        }
+        Verb::Change => {
+            let Some(id) = target.clone() else {
+                eprintln!("spoider: unknown cell; the map has no cell at {where_:?}");
+                return ExitCode::from(2);
+            };
+            let Some(node) = find_in(&mut document, &id) else {
+                return ExitCode::from(2);
+            };
+            if edits.text.is_some() || edits.justify.is_some() {
+                match words(edits, &node.text) {
+                    Ok(text) => node.text = text,
+                    Err(problem) => {
+                        eprintln!("spoider: {problem}");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            if let Some(mark) = edits.mark.as_deref() {
+                node.mark = mark.to_owned();
+            }
+            if let Some(flag) = edits.collapsed.as_deref() {
+                match folded(flag) {
+                    Ok(folded) => node.collapsed = folded,
+                    Err(problem) => {
+                        eprintln!("spoider: {problem}");
+                        return ExitCode::from(2);
+                    }
+                }
+            }
+            id
+        }
+    };
+    if let Err(error) = document.save(path) {
+        eprintln!("spoider: {}: {error}", path.to_string_lossy());
+        return ExitCode::from(1);
+    }
+    // the id says which cell changed, and a script that asked for an add needs it to name the cell
+    // it just made
+    println!("{id}");
+    ExitCode::SUCCESS
+}
+
+/// A cell anywhere in the map or on its stack, for a change that has to write into it.
+fn find_in<'a>(document: &'a mut Document, id: &str) -> Option<&'a mut Node> {
+    fn walk<'a>(node: &'a mut Node, wanted: &str) -> Option<&'a mut Node> {
+        if node.id == wanted {
+            return Some(node);
+        }
+        for child in &mut node.children {
+            if let Some(found) = walk(child, wanted) {
+                return Some(found);
+            }
+        }
+        None
+    }
+    if let Some(found) = walk(&mut document.root, id) {
+        return Some(found);
+    }
+    for entry in &mut document.cut {
+        if let Some(found) = walk(entry, id) {
+            return Some(found);
+        }
+    }
+    None
 }
 
 fn render(path: &PathBuf) -> ExitCode {

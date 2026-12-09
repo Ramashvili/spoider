@@ -1293,6 +1293,8 @@ uv run python tools/keys_golden.py
 uv run python tools/buffer_golden.py
 uv run python tools/canvas_golden.py
 uv run python tools/print_golden.py      # what --print says, whole maps and addresses
+uv run python tools/saved_golden.py      # what a save writes, byte for byte
+uv run python tools/verbs_golden.py      # the three scripting edits, with their files
 uv run python tools/scenario_golden.py
 ```
 

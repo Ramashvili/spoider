@@ -15,6 +15,17 @@ fn corpus() -> PathBuf {
 
 #[test]
 fn every_map_prints_the_document_the_old_program_prints() {
+    // one fixture is four hundred levels deep, and a parsed JSON value of that depth needs more
+    // stack than a test thread is given by default to compare and drop
+    std::thread::Builder::new()
+        .stack_size(32 * 1024 * 1024)
+        .spawn(compare_every_map)
+        .expect("a thread")
+        .join()
+        .expect("the comparison ran");
+}
+
+fn compare_every_map() {
     // the golden holds a map four hundred levels deep, and the default depth guard stops at 128
     let text = std::fs::read_to_string(corpus().join("golden/print.json")).unwrap();
     let mut reading = serde_json::Deserializer::from_str(&text);

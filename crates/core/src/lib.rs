@@ -12,6 +12,7 @@ pub mod picture;
 pub mod text;
 pub mod wrap;
 
+pub use document::new_id;
 pub use document::{Colours, Document, MapError, Node, ParseError, Shape};
 pub use layout::{Gaps, Layout, Placed, compute, compute_with, gaps_for};
 pub use text::{clean_text, clip_head, clusters, expand_tabs, text_width, text_width_at};

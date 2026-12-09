@@ -42,7 +42,13 @@ fn push(out: &mut String, value: &Value) {
                 }
                 out.push_str(&Value::String((*key).clone()).to_string());
                 out.push(':');
-                push(out, &map[*key]);
+                if key.as_str() == "mark" && map[*key].is_null() {
+                    // a cell with no mark is written `null` by the current writer and `""` by an
+                    // older one: both mean the same cell, so the comparison says so
+                    out.push_str("\"\"");
+                } else {
+                    push(out, &map[*key]);
+                }
             }
             out.push('}');
         }
