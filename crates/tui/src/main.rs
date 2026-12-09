@@ -1,7 +1,7 @@
 //! The map, on a terminal, from the first line of it.
 
 use std::io::{self, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
@@ -10,7 +10,7 @@ use crossterm::{cursor, execute, terminal};
 use spoider_core::Document;
 use spoider_session::Session;
 use spoider_session::keys;
-use spoider_tui::{chord_of, draw, paint};
+use spoider_tui::{chord_of, chrome, draw, paint};
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
@@ -47,7 +47,7 @@ fn main() -> ExitCode {
             }
         };
     }
-    match run(&mut session, path) {
+    match run(&mut session, &path) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("spoider: {error}");
@@ -62,7 +62,7 @@ fn standalone(session: &mut Session, width: i32, height: i32) -> io::Result<Stri
     Ok(paint::screen_text(&grid, camera, width, height))
 }
 
-fn run(session: &mut Session, path: PathBuf) -> io::Result<()> {
+fn run(session: &mut Session, path: &Path) -> io::Result<()> {
     let mut out = io::stdout();
     terminal::enable_raw_mode()?;
     execute!(out, terminal::EnterAlternateScreen, cursor::Hide)?;
@@ -78,7 +78,7 @@ fn run(session: &mut Session, path: PathBuf) -> io::Result<()> {
             )
         )?;
     }
-    let result = loop_there(session, &path, &mut out);
+    let result = loop_there(session, path, &mut out);
     if enhanced {
         execute!(out, event::PopKeyboardEnhancementFlags)?;
     }
@@ -87,32 +87,23 @@ fn run(session: &mut Session, path: PathBuf) -> io::Result<()> {
     result
 }
 
-fn loop_there(session: &mut Session, path: &PathBuf, out: &mut impl Write) -> io::Result<()> {
+/// How many rows the two bars take: one above, one below.
+const CHROME: u16 = 2;
+
+fn loop_there(session: &mut Session, path: &Path, out: &mut impl Write) -> io::Result<()> {
     let mut dirty = true;
     loop {
         let (width, height) = terminal::size()?;
         // a terminal too small to hold a picture still has to be told something sensible: a size of
-        // zero leaves no room for the footer and moves the cursor past the end of the screen
+        // zero leaves no room for the bars and puts the cursor past the end of the screen
         let width = i32::from(width).max(1);
-        let height = i32::from(height).max(2) - 1;
+        let height = height.max(CHROME + 1);
+        let picture = i32::from(height - CHROME);
         if dirty {
-            let (grid, camera) = draw(session, width, height);
-            paint::paint(out, &grid, camera, width, height)?;
-            crossterm::queue!(out, cursor::MoveTo(0, height as u16))?;
-            crossterm::queue!(
-                out,
-                crossterm::style::Print(format!(
-                    " {}{}",
-                    path.file_name()
-                        .map_or_else(String::new, |name| name.to_string_lossy().into_owned()),
-                    if session.depth() > 0 {
-                        "  ·  edited"
-                    } else {
-                        ""
-                    }
-                ))
-            )?;
-            out.flush()?;
+            let (grid, camera) = draw(session, width, picture);
+            paint::paint(out, &grid, camera, width, picture, 1)?;
+            top_bar(session, path, width, out)?;
+            footer_bar(session, width, height - 1, out)?;
             dirty = false;
         }
         if let Event::Key(key) = event::read()? {
@@ -134,7 +125,7 @@ enum Act {
     Nothing,
 }
 
-fn act(session: &mut Session, key: KeyEvent, path: &PathBuf) -> Act {
+fn act(session: &mut Session, key: KeyEvent, path: &Path) -> Act {
     let chord = chord_of(key);
     if session.editing.is_some() {
         return typing(session, key, &chord);
@@ -203,7 +194,65 @@ fn typing(session: &mut Session, key: KeyEvent, chord: &str) -> Act {
     }
 }
 
-fn save(session: &Session, path: &PathBuf) -> io::Result<()> {
+/// The line above the map: what this is, where it is, and how much of it there is.
+fn top_bar(session: &Session, path: &Path, width: i32, out: &mut impl Write) -> io::Result<()> {
+    let mut counts = vec![worded(session.document.count(), "cell")];
+    if session.stack_depth() > 0 {
+        counts.push(format!("{} cuts", session.stack_depth()));
+    }
+    if session.selection.is_set() {
+        counts.push(format!("{} picked", session.selection.picks.len()));
+    }
+    let location = path.to_string_lossy().into_owned();
+    let line = chrome::top_bar(
+        width,
+        env!("CARGO_PKG_VERSION"),
+        &location,
+        &counts,
+        session.depth() > 0,
+    );
+    paint::paint_line(out, &line, 0, width, "")
+}
+
+/// `1 cell`, `2 cells`: a count that reads "1 cells" reads like a bug.
+fn worded(number: usize, word: &str) -> String {
+    if number == 1 {
+        format!("{number} {word}")
+    } else {
+        format!("{number} {word}s")
+    }
+}
+
+/// The line below it: the keys that are live in the place the keys are.
+fn footer_bar(session: &Session, width: i32, y: u16, out: &mut impl Write) -> io::Result<()> {
+    let mode = if session.editing.is_some() {
+        "input"
+    } else {
+        "command"
+    };
+    let chords = keys::action_chords(&[], mode);
+    let table = if mode == "input" {
+        keys::INPUT
+    } else {
+        keys::COMMAND
+    };
+    let mut hints: Vec<(String, String)> = Vec::new();
+    for binding in table {
+        if !binding.show {
+            continue;
+        }
+        if let Some(listed) = chords.get(binding.action) {
+            if let Some(first) = listed.first() {
+                hints.push((first.clone(), binding.label.to_owned()));
+            }
+        }
+    }
+    let pinned = if session.depth() > 0 { "^S save" } else { "" };
+    let line = chrome::footer(width, &hints, pinned);
+    paint::paint_line(out, &line, y, width, "")
+}
+
+fn save(session: &Session, path: &Path) -> io::Result<()> {
     let text = session.document.to_json();
     std::fs::write(path, text)
 }

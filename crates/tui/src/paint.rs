@@ -122,18 +122,67 @@ pub fn paint(
     camera: Camera,
     width: i32,
     height: i32,
+    top: u16,
 ) -> io::Result<()> {
     for row in 0..height {
-        paint_row(
-            out,
-            grid,
-            camera,
-            row,
-            u16::try_from(row).unwrap_or(0),
-            width,
-        )?;
+        let y = top + u16::try_from(row).unwrap_or(0);
+        paint_row(out, grid, camera, row, y, width)?;
     }
     Ok(())
+}
+
+/// Paint one line of chrome, in one style, across the whole width.
+pub fn paint_line(
+    out: &mut impl Write,
+    text: &str,
+    y: u16,
+    width: i32,
+    style: &str,
+) -> io::Result<()> {
+    let paint = style::parse(style);
+    crossterm::queue!(out, crossterm::cursor::MoveTo(0, y))?;
+    if let Some(colour) = paint.foreground {
+        crossterm::queue!(out, SetForegroundColor(colour))?;
+    }
+    if let Some(colour) = paint.background {
+        crossterm::queue!(out, SetBackgroundColor(colour))?;
+    }
+    for attribute in &paint.attributes {
+        crossterm::queue!(out, SetAttribute(*attribute))?;
+    }
+    // a line of chrome is drawn to the edge of the screen, so a shorter sentence does not leave the
+    // last frame's words behind it
+    let shown = truncate(text, width);
+    let pad = width - i32::try_from(text_width(&shown)).unwrap_or(0);
+    crossterm::queue!(
+        out,
+        Print(shown),
+        Print(" ".repeat(pad.max(0) as usize)),
+        ResetColor
+    )?;
+    out.flush()
+}
+
+/// `text` cut to `width` cells, at a cluster boundary.
+#[must_use]
+pub fn truncate(text: &str, width: i32) -> String {
+    let mut out = String::new();
+    let mut used = 0;
+    for cluster in spoider_core::text::clusters(text) {
+        let size = i32::try_from(spoider_core::text::cluster_width(cluster)).unwrap_or(1);
+        if used + size > width {
+            break;
+        }
+        out.push_str(cluster);
+        used += size;
+    }
+    out
+}
+
+/// How many cells a line of chrome takes.
+#[must_use]
+pub fn text_width(text: &str) -> usize {
+    spoider_core::text::text_width(text)
 }
 
 #[cfg(test)]
