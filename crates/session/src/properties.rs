@@ -44,12 +44,43 @@ fn size(path: &Path) -> String {
     }
 }
 
-/// `2026-12-09 21:04`, without pulling in a date library for one line of a box.
+/// `2026-12-09 21:04`, in the reader's own time, without pulling in a date library for one line.
+///
+/// The epoch is counted from Greenwich, and a file written at ten in the evening should say ten,
+/// not nine: the offset is what the machine's clock is set to, asked once and kept. `date` is on
+/// every machine this runs on, and asking it is smaller than carrying a calendar with its own copy
+/// of the time zone rules.
 fn stamp(seconds: u64) -> String {
-    let (days, rest) = (seconds / 86_400, seconds % 86_400);
+    let local = seconds as i64 + offset();
+    let days = local.div_euclid(86_400);
+    let rest = local.rem_euclid(86_400);
     let (hour, minute) = (rest / 3600, (rest % 3600) / 60);
-    let (year, month, day) = civil(days as i64);
+    let (year, month, day) = civil(days);
     format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}")
+}
+
+/// Seconds this machine's clock is ahead of Greenwich, as `+0100` is 3600.
+fn offset() -> i64 {
+    static OFFSET: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
+    *OFFSET.get_or_init(|| {
+        let Ok(done) = std::process::Command::new("date").arg("+%z").output() else {
+            return 0;
+        };
+        let text = String::from_utf8_lossy(&done.stdout);
+        let text = text.trim();
+        let bytes = text.as_bytes();
+        if bytes.len() != 5 || !(bytes[0] == b'+' || bytes[0] == b'-') {
+            return 0;
+        }
+        let Ok(hours) = text[1..3].parse::<i64>() else {
+            return 0;
+        };
+        let Ok(minutes) = text[3..5].parse::<i64>() else {
+            return 0;
+        };
+        let sign = if bytes[0] == b'-' { -1 } else { 1 };
+        sign * (hours * 3600 + minutes * 60)
+    })
 }
 
 /// Days since the epoch to a calendar date, by the usual civil-from-days arithmetic.
@@ -117,7 +148,9 @@ pub fn sections(session: &Session, path: &Path, autosave: bool) -> Vec<Section> 
         }
         .to_owned(),
     ));
-    let deepest = tree_depth(&document.root).max(1);
+    // the deepest cell's distance from the root, not the number of levels: a map with one cell is
+    // nought deep, and one with a child is one deep
+    let deepest = tree_depth(&document.root).saturating_sub(1);
     file.push((
         "totals".to_owned(),
         format!(
@@ -179,10 +212,10 @@ pub fn lines(sections: &[Section]) -> Vec<String> {
         if index > 0 {
             body.push(String::new());
         }
-        body.push(format!(" {title}"));
+        body.push(title.to_owned());
         for (label, value) in rows {
             let clipped: String = value.chars().take(60).collect();
-            body.push(format!("   {:<8} {clipped}", label));
+            body.push(format!("  {:<8} {clipped}", label));
         }
     }
     body

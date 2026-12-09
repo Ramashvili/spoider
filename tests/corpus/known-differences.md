@@ -79,6 +79,13 @@ they do not match a save — which is the point of keeping the two apart.
 A buffer with no file — `spoider` with no argument, the root named `Mind map` and `New Buffer` in the
 bar — asks where to write on the first `^S`, as the old one does.
 
+The help page is the one of those that still says something different: the old program prints prose
+under headings — what a chord looks like, what the marks mean, then the keys grouped by where they
+work — and this build draws a table of the key tables, one row per action with its chord on the left
+and its place on the right. The keys are the same keys and the bar under the page is the same bar;
+the page itself is written twice. Replacing the table with the old program's words is a piece of work
+of its own, and worth doing before the cut-over.
+
 ## The bars
 
 The line above the map and the keys below it are compared with the old program on a terminal at

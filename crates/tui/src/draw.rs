@@ -60,13 +60,16 @@ pub fn draw_panel(
         ..Frame::default()
     };
     let grid = spoider_core::picture::build(&panel.document, &layout, &frame);
+    // the panel is a list: it starts at its own top and scrolls down, rather than floating in the
+    // middle of a tall column with air above and below the entries
     let camera = match layout.box_of(&panel.selection.selected) {
         Some(box_) => Camera::centred_on(
             box_.x + box_.w / 2,
             box_.y + box_.h / 2,
             (width, height),
             (layout.width, layout.height),
-        ),
+        )
+        .moved(0, 0, (width, height), (layout.width, layout.height)),
         None => Camera::default(),
     };
     Some((grid, camera))
@@ -79,7 +82,14 @@ pub fn draw(session: &Session, width: i32, height: i32) -> (spoider_core::grid::
     let preview = session.preview_document();
     let document = preview.as_ref().unwrap_or(&session.document);
     let layout = compute(&document.root, document.spacing, document.layout);
-    let selected = session.selection.chosen(&session.tree);
+    // while the panel has the keys the map is a picture of the document and nothing more: its own
+    // cursor would be a second highlight claiming to be where the keys are, and they are not there
+    let awaiting_panel = session.panel.is_some();
+    let selected = if awaiting_panel {
+        Vec::new()
+    } else {
+        session.selection.chosen(&session.tree)
+    };
     // the words live in the buffer; the picture borrows them for as long as it is being built
     let typed = session
         .editing
@@ -98,13 +108,25 @@ pub fn draw(session: &Session, width: i32, height: i32) -> (spoider_core::grid::
         });
     let frame = Frame {
         selected,
-        lead: Some(session.selection.selected.clone()),
+        lead: if awaiting_panel {
+            None
+        } else {
+            Some(session.selection.selected.clone())
+        },
         editing,
         query: &session.query,
         ..Frame::default()
     };
     let grid = spoider_core::picture::build(document, &layout, &frame);
-    let camera = match layout.box_of(&session.selection.selected) {
+
+    // while the panel has the keys the map's cursor is not where the reader is looking, so the
+    // picture is shown whole and centred rather than aimed at a cell that is not the point
+    let focus = if session.panel.is_some() {
+        None
+    } else {
+        layout.box_of(&session.selection.selected)
+    };
+    let camera = match focus {
         Some(box_) => {
             // while typing, the camera follows the caret rather than the cell: a cell can be wider
             // than the screen, and a caret past its right edge has to stay on screen
@@ -124,7 +146,14 @@ pub fn draw(session: &Session, width: i32, height: i32) -> (spoider_core::grid::
                 room,
             )
         }
-        None => Camera::default(),
+        // a map nobody is standing on is shown whole and centred: air on both sides, rather than a
+        // corner of it with the rest off the screen
+        None => Camera::centred_on(
+            layout.width / 2,
+            layout.height / 2,
+            (width, height),
+            (layout.width, layout.height),
+        ),
     };
     (grid, camera)
 }

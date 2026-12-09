@@ -171,17 +171,20 @@ pub fn paint_box(
     lines: &[String],
     width: i32,
     height: i32,
+    top: i32,
     style: &str,
 ) -> io::Result<()> {
     if lines.is_empty() || width < 4 || height < 3 {
         return Ok(());
     }
+    // one column of air each side, and the one the wall text itself starts after: the box is a
+    // picture of the space its words need, not of the room they would fit in
     let inside = lines
         .iter()
         .map(|line| i32::try_from(text_width(line)).unwrap_or(i32::MAX))
         .max()
         .unwrap_or(0)
-        + 2;
+        + 3;
     let across = inside.min(width - 1).max(2);
     let mut rows: Vec<String> = Vec::new();
     rows.push(format!(
@@ -206,7 +209,7 @@ pub fn paint_box(
             out,
             &[(row.clone(), style.to_owned())],
             0,
-            u16::try_from(1 + index).unwrap_or(1),
+            u16::try_from(top + i32::try_from(index).unwrap_or(0)).unwrap_or(1),
             across,
         )?;
     }

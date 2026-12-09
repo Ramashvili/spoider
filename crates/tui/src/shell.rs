@@ -876,6 +876,10 @@ impl Shell {
             .collect()
     }
 
+    /// The height above which a window has rows to spare, and so keeps a row of air under the header
+    /// and above the keys. Below it every row is content and the air goes first.
+    const ROOMY_HEIGHT: i32 = 30;
+
     /// How many rows the map's own bar needs at this width, which is how tall the bar area is
     /// whatever mode is showing in it.
     fn map_bar_rows(&self, width: i32) -> usize {
@@ -932,32 +936,50 @@ impl Shell {
     }
 
     /// The picture, the panel beside it and the bars, at the size the terminal gave.
-    pub fn frame(&self, out: &mut impl std::io::Write, size: (u16, u16)) -> std::io::Result<()> {
+    pub fn frame(
+        &mut self,
+        out: &mut impl std::io::Write,
+        size: (u16, u16),
+    ) -> std::io::Result<()> {
         let width = i32::from(size.0.max(1));
-        let height = size.1.max(3);
-        // a prompt sits on its own row above the keys, and the keys stay: a prompt that hid the bar
-        // would leave the reader without the key that gets them out of it
+        let height = i32::from(size.1.max(3));
         let rows = self.footer(width);
         // The bar keeps the height the map's own keys need, whatever it is showing: a mode with one
         // row of keys does not push the map down and up again every time it opens, and a bar that
         // grew into the row above it would hide what was there.
-        let tall = rows.len().max(self.map_bar_rows(width)).max(1);
-        let asked = u16::from(self.prompt.is_some());
-        let bars = u16::try_from(tall).unwrap_or(1) + 1 + asked;
-        let picture = i32::from(height.max(bars + 1) - bars);
+        let tall = i32::try_from(rows.len().max(self.map_bar_rows(width)).max(1)).unwrap_or(1);
+        // A tall window keeps a row of air under the header and another above the keys: a map
+        // pressed against either reads as part of the frame. Below that height every row is
+        // content, so the air goes first.
+        let air = i32::from(height > Self::ROOMY_HEIGHT);
+        let first_footer = height - tall;
+        let map_top = 1 + air;
+        let picture = (first_footer - air - map_top).max(1);
         match self.page.as_ref() {
             Some(page) => {
                 let top = self.page_top.min(page.lines.len().saturating_sub(1));
                 let shown: Vec<(String, String)> = page.lines[top..].to_vec();
                 let page_rows = chrome::page(width, picture, &page.title, &shown);
+                let first = u16::try_from(map_top).unwrap_or(1);
                 for (index, row) in page_rows.iter().enumerate() {
-                    paint::paint_segments(out, row, 1 + u16::try_from(index).unwrap_or(0), width)?;
+                    paint::paint_segments(
+                        out,
+                        row,
+                        first + u16::try_from(index).unwrap_or(0),
+                        width,
+                    )?;
                 }
                 for index in page_rows.len()..usize::try_from(picture).unwrap_or(0) {
-                    paint::paint_line(out, "", 1 + u16::try_from(index).unwrap_or(0), width, "")?;
+                    paint::paint_line(
+                        out,
+                        "",
+                        first + u16::try_from(index).unwrap_or(0),
+                        width,
+                        "",
+                    )?;
                 }
             }
-            None => self.picture(out, width, picture)?,
+            None => self.picture(out, width, picture, map_top)?,
         }
         if self.show_properties && self.page.is_none() {
             // the one thing in the program that floats: a panel that pushed the cells around would
@@ -965,16 +987,16 @@ impl Shell {
             let sections =
                 spoider_session::properties::sections(&self.session, &self.path, self.autosave);
             let body = spoider_session::properties::lines(&sections);
-            paint::paint_box(out, &body, width, picture, "bright_black")?;
+            paint::paint_box(out, &body, width, picture, map_top, "bright_black")?;
         }
         paint::paint_segments(out, &self.top(width), 0, width)?;
-        let first = height.saturating_sub(u16::try_from(tall).unwrap_or(1));
+        let first = u16::try_from(first_footer).unwrap_or(0);
         for (index, row) in rows.iter().enumerate() {
             paint::paint_segments(out, row, first + u16::try_from(index).unwrap_or(0), width)?;
         }
         // a mode with fewer rows of keys leaves the rest of the bar's height empty, and empty means
         // empty: the keys of the mode before it would otherwise sit there as if they still worked
-        for index in rows.len()..tall {
+        for index in rows.len()..usize::try_from(tall).unwrap_or(0) {
             paint::paint_line(
                 out,
                 "",
@@ -1010,18 +1032,23 @@ impl Shell {
                 row.push((prompt.text.clone(), String::new()));
                 row.push((" ".to_owned(), "reverse".to_owned()));
             }
-            let at = height.saturating_sub(u16::try_from(tall).unwrap_or(1) + 1);
+            // the prompt takes the row of air above the keys when the window is tall enough to
+            // keep one, and the map's last row when it is not: either way it moves nothing
+            let at = u16::try_from(first_footer - 1).unwrap_or(0);
             paint::paint_segments(out, &row, at, width)?;
         }
         Ok(())
     }
 
+    /// The map, and the panel beside it, starting `top` rows down from the first line.
     fn picture(
-        &self,
+        &mut self,
         out: &mut impl std::io::Write,
         width: i32,
         height: i32,
+        top: i32,
     ) -> std::io::Result<()> {
+        let first = u16::try_from(top).unwrap_or(1);
         let panel_width = self
             .session
             .panel
@@ -1029,22 +1056,25 @@ impl Shell {
             .map_or(0, |panel| draw::stack_column(panel.layout().width, width));
         if panel_width <= 0 {
             let (grid, camera) = crate::draw::draw(&self.session, width, height);
-            return paint::paint(out, &grid, camera, width, height, 1);
+            return paint::paint(out, &grid, camera, width, height, first);
         }
-        let Some((panel_grid, panel_camera)) = draw_panel(&self.session, panel_width - 1, height)
+        // the map keeps the rest of the columns: the panel is a look at the stack, and the map it was
+        // cut from is still the thing being worked on. The panel's own width includes the divider,
+        // which is the first column of it.
+        let wall = (width - panel_width).max(1);
+        let Some((panel_grid, panel_camera)) = draw_panel(&self.session, wall - 1, height - 2)
         else {
             let (grid, camera) = crate::draw::draw(&self.session, width, height);
-            return paint::paint(out, &grid, camera, width, height, 1);
+            return paint::paint(out, &grid, camera, width, height, first);
         };
-        // the map keeps the rest of the columns: the panel is a look at the stack, and the map it was
-        // cut from is still the thing being worked on
-        let wall = (width - panel_width - 1).max(1);
         let (grid, camera) = crate::draw::draw(&self.session, wall, height);
-        paint::paint_region(out, &grid, camera, 0, wall, 1, height)?;
-        let seam: chrome::Row = vec![("│".to_owned(), "dim".to_owned())];
+        paint::paint_region(out, &grid, camera, 0, wall, first, height)?;
+        // the wall and one column of air: the panel keeps its text off the divider, and the air
+        // also clears whatever the map drew there before the panel opened
+        let seam: chrome::Row = vec![("│ ".to_owned(), "dim".to_owned())];
         for row in 0..height {
-            let y = u16::try_from(1 + row).unwrap_or(1);
-            paint::paint_at(out, &seam, u16::try_from(wall).unwrap_or(0), y, 1)?;
+            let y = first + u16::try_from(row).unwrap_or(0);
+            paint::paint_at(out, &seam, u16::try_from(wall).unwrap_or(0), y, 2)?;
         }
         let title_text = "LIFO cut/paste stack";
         let pad =
@@ -1057,18 +1087,32 @@ impl Shell {
         paint::paint_at(
             out,
             &title,
-            u16::try_from(wall + 1).unwrap_or(0),
-            1,
-            panel_width,
+            u16::try_from(wall + 2).unwrap_or(0),
+            first,
+            panel_width - 2,
         )?;
+        // the row under the title is the panel's own air: nothing else paints it, and the map that
+        // was drawn there before the panel opened would otherwise still be showing
+        paint::paint_at(
+            out,
+            &[(
+                " ".repeat(usize::try_from(panel_width - 2).unwrap_or(0)),
+                String::new(),
+            )],
+            u16::try_from(wall + 2).unwrap_or(0),
+            first + 1,
+            panel_width - 2,
+        )?;
+        // the panel's rows begin under its title and one row of air, and neither is a row the list
+        // may paint on: a list hard against its title reads as part of it
         paint::paint_region(
             out,
             &panel_grid,
             panel_camera,
-            u16::try_from(wall + 1).unwrap_or(0),
-            panel_width,
-            2,
-            height - 1,
+            u16::try_from(wall + 2).unwrap_or(0),
+            panel_width - 2,
+            first + 2,
+            height - 2,
         )
     }
 }
