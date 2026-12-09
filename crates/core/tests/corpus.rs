@@ -22,7 +22,7 @@ fn maps() -> Vec<PathBuf> {
         .filter(|path| path.extension().is_some_and(|ext| ext == "spoider"))
         .collect();
     found.sort();
-    assert!(found.len() >= 19, "the corpus has {} maps", found.len());
+    assert!(found.len() >= 20, "the corpus has {} maps", found.len());
     found
 }
 

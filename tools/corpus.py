@@ -197,6 +197,22 @@ def main() -> int:
                 cell.mark = ""
     loaded.save(target)
     print(f"{'manual':24s} {target.stat().st_size:8d} bytes (loaded and written back)")
+
+    # the map this project plans itself with, snapshotted rather than followed: a fixture that
+    # changes every time somebody edits the live file cannot be a golden, so this is a frozen copy
+    # of the working map at one moment, and regenerating it means accepting new goldens
+    notes = ROOT / "issues-and-plans.spoider"
+    if notes.exists():
+        snapshot = MindMap.load(notes)
+        for cell in snapshot.root.walk():
+            if not isinstance(cell.mark, str):
+                cell.mark = ""
+        for entry in snapshot.cut_stack:
+            for cell in entry.walk():
+                if not isinstance(cell.mark, str):
+                    cell.mark = ""
+        snapshot.save(MAPS / "notes.spoider")
+        print(f"{'notes':24s} {(MAPS / 'notes.spoider').stat().st_size:8d} bytes (snapshot)")
     return 0
 
 

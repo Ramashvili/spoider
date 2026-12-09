@@ -29,7 +29,7 @@ MAPS = ROOT / "tests" / "corpus" / "maps"
 GOLDEN = ROOT / "tests" / "corpus" / "golden"
 
 #: The picture of these is enormous and proves nothing the text exports do not.
-NO_SVG = {"deep", "large"}
+NO_SVG = {"deep", "large", "notes"}
 
 
 def geometry(path: Path) -> dict:
