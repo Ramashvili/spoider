@@ -159,6 +159,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "spoider-session"
+version = "1.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "spoider-core",
+]
+
+[[package]]
 name = "stacker"
 version = "0.1.25"
 source = "registry+https://github.com/rust-lang/crates.io-index"
