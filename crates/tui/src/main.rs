@@ -203,7 +203,7 @@ fn footer_bar(session: &Session, width: i32) -> Vec<chrome::Row> {
             hints.push((first.clone(), binding.label.to_owned()));
         }
     }
-    let pinned: Vec<(&str, &str)> = if session.depth() > 0 {
+    let pinned: Vec<(&str, &str)> = if session.dirty {
         vec![("ctrl+s", "save")]
     } else {
         Vec::new()
@@ -237,7 +237,7 @@ fn top_bar(session: &Session, path: &Path, width: i32, out: &mut impl Write) -> 
         env!("CARGO_PKG_VERSION"),
         &location,
         &counts,
-        session.depth() > 0,
+        session.dirty,
     );
     paint::paint_line(out, &line, 0, width, "")
 }
@@ -336,7 +336,7 @@ impl Page {
             ),
             (
                 "saved".to_owned(),
-                if session.depth() > 0 { "no" } else { "yes" }.to_owned(),
+                if session.dirty { "no" } else { "yes" }.to_owned(),
             ),
             (String::new(), String::new()),
             ("any key".to_owned(), "closes this page".to_owned()),
@@ -515,7 +515,9 @@ fn submit(session: &mut Session, path: &mut PathBuf, prompt: &Prompt) -> Act {
                 return Act::Redraw;
             }
             *path = target;
-            let _ = save(session, path);
+            if save(session, path).is_ok() {
+                session.mark_saved();
+            }
             Act::Redraw
         }
         PromptKind::Marks => {
@@ -527,8 +529,8 @@ fn submit(session: &mut Session, path: &mut PathBuf, prompt: &Prompt) -> Act {
             Act::Redraw
         }
         PromptKind::Quit => {
-            if prompt.text.trim().eq_ignore_ascii_case("y") {
-                let _ = save(session, path);
+            if prompt.text.trim().eq_ignore_ascii_case("y") && save(session, path).is_ok() {
+                session.mark_saved();
             }
             Act::Quit
         }
@@ -555,7 +557,7 @@ fn act(
     let action = keys::action_for(&actions, &chord);
     let moved = match action.as_deref() {
         Some("quit") | Some("cancel") => {
-            if session.depth() > 0 {
+            if session.dirty {
                 *prompt = Some(Prompt::new(PromptKind::Quit, "save changes? y/n:", ""));
                 return Act::Redraw;
             }
@@ -642,12 +644,18 @@ fn act(
         Some("delete") => session.delete(),
         Some("undo") => session.undo(),
         Some("redo") => session.redo(),
-        Some("save") => save(session, path).is_ok(),
+        Some("save") => {
+            let wrote = save(session, path).is_ok();
+            if wrote {
+                session.mark_saved();
+            }
+            wrote
+        }
         _ => {
             // `q` is the key a reader reaches for without being told, and it leaves the same way
             // the table's quit does: a map with changes nobody saved asks first
             if key.code == KeyCode::Char('q') {
-                if session.depth() > 0 {
+                if session.dirty {
                     *prompt = Some(Prompt::new(PromptKind::Quit, "save changes? y/n:", ""));
                     return Act::Redraw;
                 }

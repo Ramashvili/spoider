@@ -25,6 +25,12 @@ pub struct Session {
     /// What a find is looking for, and which cells it found, in the order the map draws them.
     pub query: String,
     pub matches: Vec<String>,
+    /// Whether the map has changes nobody has written to its file yet.
+    ///
+    /// The history's depth is not this: a step taken and undone still counts as a step, and a map
+    /// saved after twenty edits is saved. This is the one place that answers "is there work here
+    /// that only exists on screen".
+    pub dirty: bool,
     history: History,
 }
 
@@ -43,6 +49,7 @@ impl Session {
             text_copied: false,
             query: String::new(),
             matches: Vec::new(),
+            dirty: false,
             history: History::new(),
         }
     }
@@ -55,6 +62,12 @@ impl Session {
     /// Remember the map before an edit, so `^Z` can put it back.
     fn record(&mut self) {
         self.history.record(&self.document);
+        self.dirty = true;
+    }
+
+    /// The map has been written: there is no work left that only exists on screen.
+    pub fn mark_saved(&mut self) {
+        self.dirty = false;
     }
 
     /// Make a cell under the selected one and leave the cursor on it.
@@ -713,6 +726,7 @@ impl Session {
         self.document = step;
         self.rebuild();
         self.selection.settle(&self.tree);
+        self.dirty = true;
         true
     }
 
@@ -724,6 +738,7 @@ impl Session {
         self.document = step;
         self.rebuild();
         self.selection.settle(&self.tree);
+        self.dirty = true;
         true
     }
 
