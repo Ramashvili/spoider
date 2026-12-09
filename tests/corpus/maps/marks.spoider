@@ -1,0 +1,104 @@
+{
+  "version": 1,
+  "spacing": 0,
+  "layout": "branch",
+  "colours": "family",
+  "marks": [
+    "⭐",
+    "💡",
+    "❓",
+    "⚠️",
+    "✅",
+    "📌",
+    "⌛",
+    "🤡"
+  ],
+  "cursor": "",
+  "root": {
+    "id": "00000000006f",
+    "text": "marks",
+    "mark": "",
+    "collapsed": false,
+    "children": [
+      {
+        "id": "000000000064",
+        "text": "cell wearing ⭐",
+        "mark": "⭐",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "000000000065",
+        "text": "cell wearing 💡",
+        "mark": "💡",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "000000000066",
+        "text": "cell wearing ❓",
+        "mark": "❓",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "000000000067",
+        "text": "cell wearing ⚠️",
+        "mark": "⚠️",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "000000000068",
+        "text": "cell wearing ✅",
+        "mark": "✅",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "000000000069",
+        "text": "cell wearing 📌",
+        "mark": "📌",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "00000000006a",
+        "text": "cell wearing ⌛",
+        "mark": "⌛",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "00000000006b",
+        "text": "cell wearing 🤡",
+        "mark": "🤡",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "00000000006d",
+        "text": "a parent with a mark",
+        "mark": "⭐",
+        "collapsed": false,
+        "children": [
+          {
+            "id": "00000000006c",
+            "text": "and a child",
+            "mark": "",
+            "collapsed": false,
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "00000000006e",
+        "text": "a mark of two codepoints",
+        "mark": "👨‍👩‍👧",
+        "collapsed": false,
+        "children": []
+      }
+    ]
+  },
+  "cut": []
+}

@@ -4,6 +4,7 @@ __pycache__/
 .pytest_cache/
 dist/
 build/
+/target/
 *.egg-info/
 .coverage
 *.spoider
@@ -13,6 +14,8 @@ build/
 .*.locks/
 # the map this project plans itself with: a document, kept with the code it is about
 !issues-and-plans.spoider
+# the maps the port is checked against: fixtures, not somebody's work
+!tests/corpus/maps/*.spoider
 # the take ships as an animated WebP in media/, which is committed; other video forms are not
 *.mp4
 *.gif

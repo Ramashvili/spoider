@@ -1,0 +1,62 @@
+{
+ "layout": "branch",
+ "spacing": 0,
+ "colours": "family",
+ "walls": true,
+ "picture": {
+  "width": 46,
+  "height": 15
+ },
+ "boxes": [
+  {
+   "id": "000000000074",
+   "x": 0,
+   "y": 6,
+   "w": 8,
+   "h": 3,
+   "depth": 0,
+   "side": 1,
+   "flow": "right"
+  },
+  {
+   "id": "000000000070",
+   "x": 13,
+   "y": 0,
+   "w": 17,
+   "h": 3,
+   "depth": 1,
+   "side": 1,
+   "flow": "right"
+  },
+  {
+   "id": "000000000071",
+   "x": 13,
+   "y": 4,
+   "w": 13,
+   "h": 3,
+   "depth": 1,
+   "side": 1,
+   "flow": "right"
+  },
+  {
+   "id": "000000000072",
+   "x": 13,
+   "y": 8,
+   "w": 33,
+   "h": 3,
+   "depth": 1,
+   "side": 1,
+   "flow": "right"
+  },
+  {
+   "id": "000000000073",
+   "x": 13,
+   "y": 12,
+   "w": 19,
+   "h": 3,
+   "depth": 1,
+   "side": 1,
+   "flow": "right"
+  }
+ ]
+}

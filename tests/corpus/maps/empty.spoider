@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "spacing": 0,
+  "layout": "branch",
+  "colours": "family",
+  "marks": [
+    "⭐",
+    "💡",
+    "❓",
+    "⚠️",
+    "✅",
+    "📌",
+    "⌛",
+    "🤡"
+  ],
+  "cursor": "",
+  "root": {
+    "id": "00000000007a",
+    "text": "empty cells",
+    "mark": "",
+    "collapsed": false,
+    "children": [
+      {
+        "id": "000000000075",
+        "text": "",
+        "mark": "",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "000000000076",
+        "text": " ",
+        "mark": "",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "000000000077",
+        "text": "  two spaces  ",
+        "mark": "",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "000000000079",
+        "text": "",
+        "mark": "",
+        "collapsed": false,
+        "children": [
+          {
+            "id": "000000000078",
+            "text": "",
+            "mark": "",
+            "collapsed": false,
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  "cut": []
+}

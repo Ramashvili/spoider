@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "spacing": 0,
+  "layout": "branch",
+  "colours": "family",
+  "marks": [
+    "⭐",
+    "💡",
+    "❓",
+    "⚠️",
+    "✅",
+    "📌",
+    "⌛",
+    "🤡"
+  ],
+  "cursor": "",
+  "root": {
+    "id": "000000000612",
+    "text": "justify",
+    "mark": "",
+    "collapsed": false,
+    "children": [
+      {
+        "id": "000000000611",
+        "text": "wrapped at thirty\nonly to prove the field does nothing on load",
+        "mark": "",
+        "collapsed": false,
+        "children": []
+      }
+    ]
+  },
+  "cut": [],
+  "justify": 30
+}

@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "spacing": 0,
+  "layout": "branch",
+  "colours": "family",
+  "marks": [
+    "⭐",
+    "💡",
+    "❓",
+    "⚠️",
+    "✅",
+    "📌",
+    "⌛",
+    "🤡"
+  ],
+  "cursor": "",
+  "root": {
+    "id": "000000000085",
+    "text": "wide glyphs",
+    "mark": "",
+    "collapsed": false,
+    "children": [
+      {
+        "id": "00000000007f",
+        "text": "日本語のテキスト",
+        "mark": "",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "000000000080",
+        "text": "한국어",
+        "mark": "",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "000000000081",
+        "text": "emoji ✅ and 📌",
+        "mark": "",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "000000000082",
+        "text": "a warning ⚠️ with a selector",
+        "mark": "",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "000000000083",
+        "text": "é combining, and ​ a zero width space",
+        "mark": "",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "000000000084",
+        "text": "🇯🇵 a flag of two codepoints",
+        "mark": "",
+        "collapsed": false,
+        "children": []
+      }
+    ]
+  },
+  "cut": []
+}

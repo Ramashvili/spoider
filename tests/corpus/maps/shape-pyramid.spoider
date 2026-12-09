@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "spacing": 0,
+  "layout": "pyramid",
+  "colours": "family",
+  "marks": [
+    "⭐",
+    "💡",
+    "❓",
+    "⚠️",
+    "✅",
+    "📌",
+    "⌛",
+    "🤡"
+  ],
+  "cursor": "",
+  "root": {
+    "id": "000000000037",
+    "text": "spoider",
+    "mark": "",
+    "collapsed": false,
+    "children": [
+      {
+        "id": "000000000030",
+        "text": "a mind map in a terminal",
+        "mark": "",
+        "collapsed": false,
+        "children": [
+          {
+            "id": "00000000002d",
+            "text": "efficient keyboard navigation",
+            "mark": "",
+            "collapsed": false,
+            "children": []
+          },
+          {
+            "id": "00000000002e",
+            "text": "hierarchical structure",
+            "mark": "",
+            "collapsed": false,
+            "children": []
+          },
+          {
+            "id": "00000000002f",
+            "text": "every colour is inherited",
+            "mark": "",
+            "collapsed": true,
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "000000000035",
+        "text": "making cells",
+        "mark": "",
+        "collapsed": false,
+        "children": [
+          {
+            "id": "000000000031",
+            "text": "tab makes a child",
+            "mark": "",
+            "collapsed": false,
+            "children": []
+          },
+          {
+            "id": "000000000033",
+            "text": "return makes a sibling",
+            "mark": "💡",
+            "collapsed": false,
+            "children": [
+              {
+                "id": "000000000032",
+                "text": "shift+return starts a line",
+                "mark": "",
+                "collapsed": false,
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "000000000034",
+            "text": "^J justifies the text",
+            "mark": "✅",
+            "collapsed": false,
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "000000000036",
+        "text": "the cut stack",
+        "mark": "",
+        "collapsed": false,
+        "children": []
+      }
+    ]
+  },
+  "cut": []
+}

@@ -1,0 +1,9 @@
+//! spoider's core: the document, its layout, its text rules and its exports.
+//!
+//! Nothing here draws anything or opens anything. A shell turns events into actions and paints a
+//! cell grid; this crate decides what the document is, how it is stored, and where its cells sit.
+
+pub mod canonical;
+pub mod document;
+
+pub use document::{Colours, Document, Layout, MapError, Node, ParseError, clean_text};

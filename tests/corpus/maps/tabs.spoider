@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "spacing": 0,
+  "layout": "branch",
+  "colours": "family",
+  "marks": [
+    "⭐",
+    "💡",
+    "❓",
+    "⚠️",
+    "✅",
+    "📌",
+    "⌛",
+    "🤡"
+  ],
+  "cursor": "",
+  "root": {
+    "id": "000000000074",
+    "text": "tabs",
+    "mark": "",
+    "collapsed": false,
+    "children": [
+      {
+        "id": "000000000070",
+        "text": "\tone tab first",
+        "mark": "",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "000000000071",
+        "text": "a\tb\tc",
+        "mark": "",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "000000000072",
+        "text": "text\t\twith a double tab",
+        "mark": "",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "000000000073",
+        "text": "ends with a tab\t",
+        "mark": "",
+        "collapsed": false,
+        "children": []
+      }
+    ]
+  },
+  "cut": []
+}

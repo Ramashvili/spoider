@@ -1,0 +1,152 @@
+{
+  "version": 1,
+  "spacing": 0,
+  "layout": "branch",
+  "colours": "family",
+  "marks": [
+    "⭐",
+    "💡",
+    "❓",
+    "⚠️",
+    "✅",
+    "📌",
+    "⌛",
+    "🤡"
+  ],
+  "cursor": "",
+  "root": {
+    "id": "000000000609",
+    "text": "spoider",
+    "mark": "",
+    "collapsed": false,
+    "children": [
+      {
+        "id": "000000000602",
+        "text": "a mind map in a terminal",
+        "mark": "",
+        "collapsed": false,
+        "children": [
+          {
+            "id": "0000000005ff",
+            "text": "efficient keyboard navigation",
+            "mark": "",
+            "collapsed": false,
+            "children": []
+          },
+          {
+            "id": "000000000600",
+            "text": "hierarchical structure",
+            "mark": "",
+            "collapsed": false,
+            "children": []
+          },
+          {
+            "id": "000000000601",
+            "text": "every colour is inherited",
+            "mark": "",
+            "collapsed": true,
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "000000000607",
+        "text": "making cells",
+        "mark": "",
+        "collapsed": false,
+        "children": [
+          {
+            "id": "000000000603",
+            "text": "tab makes a child",
+            "mark": "",
+            "collapsed": false,
+            "children": []
+          },
+          {
+            "id": "000000000605",
+            "text": "return makes a sibling",
+            "mark": "💡",
+            "collapsed": false,
+            "children": [
+              {
+                "id": "000000000604",
+                "text": "shift+return starts a line",
+                "mark": "",
+                "collapsed": false,
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "000000000606",
+            "text": "^J justifies the text",
+            "mark": "✅",
+            "collapsed": false,
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "000000000608",
+        "text": "the cut stack",
+        "mark": "",
+        "collapsed": false,
+        "children": []
+      }
+    ]
+  },
+  "cut": [
+    {
+      "id": "00000000060c",
+      "text": "a cut branch",
+      "mark": "",
+      "collapsed": false,
+      "children": [
+        {
+          "id": "00000000060a",
+          "text": "with a child",
+          "mark": "",
+          "collapsed": false,
+          "children": []
+        },
+        {
+          "id": "00000000060b",
+          "text": "and another",
+          "mark": "",
+          "collapsed": false,
+          "children": []
+        }
+      ]
+    },
+    {
+      "id": "00000000060d",
+      "text": "a single cut cell",
+      "mark": "",
+      "collapsed": false,
+      "children": []
+    },
+    {
+      "id": "000000000610",
+      "text": "the newest cut",
+      "mark": "",
+      "collapsed": false,
+      "children": [
+        {
+          "id": "00000000060f",
+          "text": "nested",
+          "mark": "",
+          "collapsed": false,
+          "children": [
+            {
+              "id": "00000000060e",
+              "text": "deeper",
+              "mark": "",
+              "collapsed": false,
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
