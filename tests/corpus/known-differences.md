@@ -39,3 +39,16 @@ Two things are compared in the old program's vocabulary rather than ours, and bo
 
 What the scripts do not reach, and so do not hold this port to anything: the words a prompt shows,
 the pages, the drawing itself, the mouse, hot reload, and the text clipboard inside a cell.
+
+## What the scripts still do not reach
+
+The clipboard, `^J`'s prompt, the properties box, the help page and handing the terminal to the
+editor are the same behaviours on both sides but the scripts cannot see them: they compare the map,
+the cursor, the picks, the stack and the settings, not what a box of words says. They were checked on
+a terminal and by reading the reference's code, and they are the next thing to put under a golden if
+they ever move.
+
+One thing the scripts *do* hold, and it is the shape of the whole port: in the panel the keys are the
+panel's, and a key the panel does not answer acts on the document that has the keys. `enter` used to
+make a cell on the main panel while the stack was in front, which is exactly the bug the comparison
+with the old program exists to catch.
