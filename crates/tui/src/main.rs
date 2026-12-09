@@ -146,6 +146,24 @@ fn act(session: &mut Session, key: KeyEvent, path: &Path) -> Act {
         Some("go_right") => session.go(1, 0),
         Some("go_up") => session.go(0, -1),
         Some("go_down") => session.go(0, 1),
+        Some("extend_left") => session.extend(-1, 0),
+        Some("extend_right") => session.extend(1, 0),
+        Some("extend_prev") => session.extend(0, -1),
+        Some("extend_next") => session.extend(0, 1),
+        Some("clear_selection") => spare::leave(session),
+        Some("go_home") => session.go_home(),
+        Some("go_end") => session.go_end(),
+        Some("top_sibling") => session.go_sibling_edge(false),
+        Some("bottom_sibling") => session.go_sibling_edge(true),
+        Some("move_up") => session.reorder(-1),
+        Some("move_down") => session.reorder(1),
+        Some("cut") => session.cut(),
+        Some("paste") => session.paste(),
+        Some("fold") => session.toggle_fold(),
+        Some("spacing_more") => session.adjust_spacing(1),
+        Some("spacing_less") => session.adjust_spacing(-1),
+        Some("layout") => session.cycle_layout(),
+        Some("colours") => session.cycle_colours(),
         Some("add_child") => {
             // a new cell is a cell to type into: making one and leaving it shut would be a key that
             // did nothing visible
@@ -259,6 +277,20 @@ fn footer_bar(session: &Session, width: i32) -> Vec<chrome::Row> {
         Vec::new()
     };
     chrome::footer(width, &hints, &pinned)
+}
+
+/// What escaping on the map does: leave the innermost sub-state, if the pane is in one.
+mod spare {
+    use spoider_session::Session;
+
+    pub fn leave(session: &mut Session) -> bool {
+        let mut place = session.places.clone();
+        let mut selection = session.selection.clone();
+        let left = spoider_session::place::leave_sub_state(&mut place, &mut selection);
+        session.places = place;
+        session.selection = selection;
+        left
+    }
 }
 
 fn save(session: &Session, path: &Path) -> io::Result<()> {

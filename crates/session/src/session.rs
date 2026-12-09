@@ -241,6 +241,18 @@ impl Session {
     /// are stacked — pyramid, bush, column — it is the other way round.
     pub fn go(&mut self, dx: i32, dy: i32) -> bool {
         let here = self.selection.selected.clone();
+        let reached = self.target(dx, dy);
+        if reached == here {
+            return false;
+        }
+        self.selection.select(&reached);
+        true
+    }
+
+    /// The cell an arrow leads to, without moving: the same answer `go` acts on.
+    #[must_use]
+    pub fn target(&self, dx: i32, dy: i32) -> String {
+        let here = self.selection.selected.clone();
         let shape = self.document.layout;
         let level_is_sideways = !matches!(shape, Shape::Pyramid | Shape::Bush | Shape::Column);
         let mut target = here.clone();
@@ -286,18 +298,112 @@ impl Session {
         }
 
         // a relative is a better answer than a neighbour that happens to be drawn nearby
-        let reached =
-            if target != here && crate::nav::is_direct_relative(&self.tree, &here, &target) {
-                target
-            } else {
-                let layout = self.layout();
-                crate::canvas::towards(&self.tree, &layout, &here, dx, dy).unwrap_or(target)
-            };
+        if target != here && crate::nav::is_direct_relative(&self.tree, &here, &target) {
+            return target;
+        }
+        let layout = self.layout();
+        crate::canvas::towards(&self.tree, &layout, &here, dx, dy).unwrap_or(target)
+    }
+
+    /// Grow the selection along its level, which is what a shifted arrow does.
+    ///
+    /// The run is one level of the map, so it is held as the set it is: the cells between the anchor
+    /// and the caret, both ends in. A run of one is stored as the caret alone, as every set is.
+    pub fn extend(&mut self, dx: i32, dy: i32) -> bool {
+        let here = self.selection.selected.clone();
+        let reached = self.target(dx, dy);
         if reached == here {
             return false;
         }
-        self.selection.select(&reached);
+        if self.selection.anchor.is_none() {
+            self.selection.anchor = Some(here);
+        }
+        self.selection.selected = reached;
+        let run = self.selection.run(&self.tree);
+        self.selection.hold(run);
         true
+    }
+
+    /// Looser or tighter spacing, by one step, and never past what a map can hold.
+    pub fn adjust_spacing(&mut self, delta: i32) -> bool {
+        let wanted = (self.document.spacing + delta).clamp(
+            spoider_core::layout::MIN_SPACING,
+            spoider_core::layout::MAX_SPACING,
+        );
+        if wanted == self.document.spacing {
+            return false;
+        }
+        self.record();
+        self.document.spacing = wanted;
+        true
+    }
+
+    /// The next shape in the order `^L` walks them.
+    pub fn cycle_layout(&mut self) -> bool {
+        let next = match self.document.layout {
+            Shape::Spider => Shape::Branch,
+            Shape::Branch => Shape::BranchLeft,
+            Shape::BranchLeft => Shape::Pyramid,
+            Shape::Pyramid => Shape::Bush,
+            Shape::Bush => Shape::Column,
+            Shape::Column => Shape::Spider,
+        };
+        self.record();
+        self.document.layout = next;
+        self.rebuild();
+        true
+    }
+
+    /// Colour the map by depth, or by family: the two ways a reader tells branches apart.
+    pub fn cycle_colours(&mut self) -> bool {
+        let next = match self.document.colours {
+            spoider_core::Colours::Depth => spoider_core::Colours::Family,
+            spoider_core::Colours::Family => spoider_core::Colours::Depth,
+        };
+        if next == self.document.colours {
+            return false;
+        }
+        self.record();
+        self.document.colours = next;
+        true
+    }
+
+    /// Move the selected cell among its siblings.
+    pub fn reorder(&mut self, delta: i32) -> bool {
+        let id = self.selection.selected.clone();
+        let before = {
+            let Some(parent) = self.tree.parent_of(&id) else {
+                return false;
+            };
+            self.tree.position_of(&id).map(|_| parent.to_owned())
+        };
+        if before.is_none() {
+            return false;
+        }
+        self.record();
+        if !self.document.move_sibling(&id, delta) {
+            self.history.drop_newest();
+            return false;
+        }
+        self.rebuild();
+        true
+    }
+
+    /// The main cell of this map, or the deepest cell below the caret.
+    pub fn go_home(&mut self) -> bool {
+        let target = crate::nav::to_home(&self.tree, &self.selection.selected);
+        self.selection.select(&target)
+    }
+
+    pub fn go_end(&mut self) -> bool {
+        let target = crate::nav::to_end(&self.tree, &self.selection.selected);
+        self.selection.select(&target)
+    }
+
+    /// The first or last sibling under the same parent.
+    pub fn go_sibling_edge(&mut self, last: bool) -> bool {
+        let target = crate::nav::to_extreme_sibling(&self.tree, &self.selection.selected, last);
+        self.selection.select(&target)
     }
 
     /// The layout the arrows move in, computed from the document as it stands.
