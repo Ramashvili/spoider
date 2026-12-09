@@ -10,7 +10,7 @@ use crossterm::{cursor, execute, terminal};
 use spoider_core::Document;
 use spoider_session::Session;
 use spoider_session::keys;
-use spoider_tui::{chord_of, chrome, draw, paint};
+use spoider_tui::{chord_of, chrome, config, draw, paint};
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
@@ -62,6 +62,7 @@ fn standalone(session: &mut Session, width: i32, height: i32) -> io::Result<Stri
 }
 
 fn run(session: &mut Session, path: PathBuf) -> io::Result<()> {
+    let settings = config::load();
     let mut out = io::stdout();
     terminal::enable_raw_mode()?;
     execute!(out, terminal::EnterAlternateScreen, cursor::Hide)?;
@@ -77,7 +78,7 @@ fn run(session: &mut Session, path: PathBuf) -> io::Result<()> {
             )
         )?;
     }
-    let result = loop_there(session, path, &mut out);
+    let result = loop_there(session, path, &settings, &mut out);
     if enhanced {
         execute!(out, event::PopKeyboardEnhancementFlags)?;
     }
@@ -138,7 +139,12 @@ fn frame(
     Ok(())
 }
 
-fn loop_there(session: &mut Session, mut path: PathBuf, out: &mut impl Write) -> io::Result<()> {
+fn loop_there(
+    session: &mut Session,
+    mut path: PathBuf,
+    settings: &config::Settings,
+    out: &mut impl Write,
+) -> io::Result<()> {
     let mut prompt: Option<Prompt> = None;
     let mut page: Option<Page> = None;
     let mut dirty = true;
@@ -172,7 +178,16 @@ fn loop_there(session: &mut Session, mut path: PathBuf, out: &mut impl Write) ->
                 };
                 match outcome {
                     Act::Quit => return Ok(()),
-                    Act::Redraw => dirty = true,
+                    Act::Redraw => {
+                        // autosave writes straight after the key that changed the map: a reader who
+                        // turned it on asked not to think about saving any more
+                        if settings.autosave && session.dirty {
+                            if save(session, &path).is_ok() {
+                                session.mark_saved();
+                            }
+                        }
+                        dirty = true;
+                    }
                     Act::Nothing => {}
                 }
             }
