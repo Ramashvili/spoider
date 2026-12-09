@@ -9,7 +9,9 @@
 //! like. That is what lets a shared wall read as a wall and a crossing as a crossing.
 
 use crate::grid::{DOWN, Grid, LEFT, RIGHT, UP};
-use crate::layout::{Flow, LOCK, Layout, PAD, Placed, clean_mark, fold_note, lines_of, mark_cells};
+use crate::layout::{
+    Flow, LOCK, Layout, PAD, Placed, clean_mark, fold_note, lines_of_node, mark_cells,
+};
 use crate::text::text_width;
 use crate::{Colours, Document, Node};
 
@@ -325,7 +327,7 @@ fn draw_box(
         .collect::<Vec<&str>>()
         .join(" ");
 
-    let lines = lines_of(&node.text);
+    let lines = lines_of_node(node);
     for (index, text) in lines.iter().enumerate() {
         let pad = PAD + shift;
         let width = i32::try_from(text_width(text)).unwrap_or(0);
@@ -395,7 +397,7 @@ fn draw_box(
 /// Which row of the text the mark stands beside: the middle one, upper when even.
 #[must_use]
 pub fn mark_row(node: &Node) -> i32 {
-    i32::try_from(lines_of(&node.text).len().saturating_sub(1) / 2).unwrap_or(0)
+    i32::try_from(lines_of_node(node).len().saturating_sub(1) / 2).unwrap_or(0)
 }
 
 /// The columns a mark takes at the left of its cell, with a lock standing in for it when the cell is

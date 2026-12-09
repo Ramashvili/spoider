@@ -358,7 +358,7 @@ impl Session {
         let editing = self.editing.as_ref()?;
         let mut document = self.document.clone();
         if let Some(node) = find_mut(&mut document.root, &editing.id) {
-            node.text = editing.buffer.text();
+            node.preview = Some(editing.buffer.text());
         }
         Some(document)
     }

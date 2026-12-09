@@ -384,29 +384,21 @@ pub fn lines_of(text: &str) -> Vec<String> {
 
 /// The widest line of a cell's text, in columns, and never wider than the cell can hold.
 ///
-/// This is `lines_of` without the lines: a thousand cells are measured before anything is placed,
-/// and building a string per line to throw it away costs more than the whole layout. Plain text
-/// takes the shortcut a terminal takes, one byte to one column.
-fn widest_line(text: &str) -> i32 {
-    let trimmed = text.trim();
-    if trimmed.is_empty() {
-        return i32::try_from(text_width(EMPTY)).unwrap_or(0);
+/// What a cell says, one entry per row, with the one difference an open cell makes.
+///
+/// A settled cell with no words says `(empty)`: it keeps its place in the drawing and says so. A cell
+/// being typed into says exactly what has been typed, which for a cell opened a moment ago is nothing
+/// at all — an empty box, not a box announcing that it is empty.
+#[must_use]
+pub fn lines_of_node(node: &Node) -> Vec<String> {
+    if let Some(preview) = node.preview.as_deref() {
+        let text = crate::text::clean_text(preview);
+        return crate::text::expand_tabs(&text, crate::text::DEFAULT_TAB)
+            .split('\n')
+            .map(str::to_owned)
+            .collect();
     }
-    if trimmed.is_ascii() && !trimmed.contains('\t') {
-        return i32::try_from(trimmed.split('\n').map(str::len).max().unwrap_or(0)).unwrap_or(0);
-    }
-    let cleaned = crate::text::clean_text(trimmed);
-    let expanded = crate::text::expand_tabs(&cleaned, crate::text::DEFAULT_TAB);
-    i32::try_from(expanded.split('\n').map(text_width).max().unwrap_or(0)).unwrap_or(0)
-}
-
-/// How many lines a cell's text has, without building them.
-fn line_count(text: &str) -> i32 {
-    let trimmed = text.trim();
-    if trimmed.is_empty() {
-        return 1;
-    }
-    i32::try_from(trimmed.matches('\n').count() + 1).unwrap_or(1)
+    lines_of(&node.text)
 }
 
 /// The children count a folded cell wears, `"+3"`, or nothing when it is open.
@@ -437,7 +429,12 @@ pub fn clean_mark(mark: &str) -> String {
 #[must_use]
 pub fn box_width(node: &Node, walls: bool) -> i32 {
     let edge = if walls { 2 } else { 0 };
-    let mut width = widest_line(&node.text) + 2 * PAD + edge + mark_cells(node);
+    let widest = lines_of_node(node)
+        .iter()
+        .map(|line| i32::try_from(text_width(line)).unwrap_or(0))
+        .max()
+        .unwrap_or(0);
+    let mut width = widest + 2 * PAD + edge + mark_cells(node);
     let note = fold_note(node);
     if !note.is_empty() {
         width += i32::try_from(text_width(&note)).unwrap_or(0) + PAD;
@@ -448,7 +445,7 @@ pub fn box_width(node: &Node, walls: bool) -> i32 {
 /// How tall a cell's box is: a border, the text, and a border, or only the text without walls.
 #[must_use]
 pub fn box_height(node: &Node, walls: bool) -> i32 {
-    line_count(&node.text) + if walls { 2 } else { 0 }
+    i32::try_from(lines_of_node(node).len()).unwrap_or(1) + if walls { 2 } else { 0 }
 }
 
 /// How tall a subtree is when its children stack vertically (the sideways shapes).
@@ -702,6 +699,7 @@ mod tests {
             text: text.to_owned(),
             mark: String::new(),
             collapsed: false,
+            preview: None,
             children,
         }
     }

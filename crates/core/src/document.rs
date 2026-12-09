@@ -29,6 +29,10 @@ pub struct Node {
     pub mark: String,
     #[serde(default)]
     pub collapsed: bool,
+    /// What a cell is being typed as, while it is open. Not part of the file: a map says what its
+    /// cells hold, not what somebody is in the middle of typing.
+    #[serde(skip)]
+    pub preview: Option<String>,
     #[serde(default)]
     pub children: Vec<Node>,
 }
@@ -477,9 +481,10 @@ impl Node {
     pub fn fresh_copy(&self) -> Self {
         Self {
             id: new_id(),
-            text: self.text.clone(),
+            text: crate::text::clean_text(&self.text),
             mark: self.mark.clone(),
             collapsed: self.collapsed,
+            preview: None,
             children: self.children.iter().map(Self::fresh_copy).collect(),
         }
     }
@@ -652,6 +657,7 @@ mod tests {
             text: "root".to_owned(),
             mark: String::new(),
             collapsed: false,
+            preview: None,
             children: Vec::new(),
         };
         let mut walking = &mut deep;
@@ -661,6 +667,7 @@ mod tests {
                 text: format!("level {level}"),
                 mark: String::new(),
                 collapsed: false,
+                preview: None,
                 children: Vec::new(),
             });
             walking = walking.children.last_mut().expect("just pushed");
