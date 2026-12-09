@@ -15,75 +15,75 @@
   ],
   "cursor": "",
   "root": {
-    "id": "00000000006f",
+    "id": "00000000000c",
     "text": "marks",
     "mark": "",
     "collapsed": false,
     "children": [
       {
-        "id": "000000000064",
+        "id": "000000000001",
         "text": "cell wearing ⭐",
         "mark": "⭐",
         "collapsed": false,
         "children": []
       },
       {
-        "id": "000000000065",
+        "id": "000000000002",
         "text": "cell wearing 💡",
         "mark": "💡",
         "collapsed": false,
         "children": []
       },
       {
-        "id": "000000000066",
+        "id": "000000000003",
         "text": "cell wearing ❓",
         "mark": "❓",
         "collapsed": false,
         "children": []
       },
       {
-        "id": "000000000067",
+        "id": "000000000004",
         "text": "cell wearing ⚠️",
         "mark": "⚠️",
         "collapsed": false,
         "children": []
       },
       {
-        "id": "000000000068",
+        "id": "000000000005",
         "text": "cell wearing ✅",
         "mark": "✅",
         "collapsed": false,
         "children": []
       },
       {
-        "id": "000000000069",
+        "id": "000000000006",
         "text": "cell wearing 📌",
         "mark": "📌",
         "collapsed": false,
         "children": []
       },
       {
-        "id": "00000000006a",
+        "id": "000000000007",
         "text": "cell wearing ⌛",
         "mark": "⌛",
         "collapsed": false,
         "children": []
       },
       {
-        "id": "00000000006b",
+        "id": "000000000008",
         "text": "cell wearing 🤡",
         "mark": "🤡",
         "collapsed": false,
         "children": []
       },
       {
-        "id": "00000000006d",
+        "id": "00000000000a",
         "text": "a parent with a mark",
         "mark": "⭐",
         "collapsed": false,
         "children": [
           {
-            "id": "00000000006c",
+            "id": "000000000009",
             "text": "and a child",
             "mark": "",
             "collapsed": false,
@@ -92,7 +92,7 @@
         ]
       },
       {
-        "id": "00000000006e",
+        "id": "00000000000b",
         "text": "a mark of two codepoints",
         "mark": "👨‍👩‍👧",
         "collapsed": false,

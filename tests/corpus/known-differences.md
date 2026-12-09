@@ -3,16 +3,21 @@
 The corpus is the contract, and a difference here is a decision rather than a bug. Each entry says
 what differs, what it costs, and why the new behaviour was chosen.
 
-## A joined emoji is one glyph
+## Nothing, in geometry
 
-`👨👩👧` (three people, two zero-width joiners) is **six columns** in the Python implementation and
-**two** here.
+All twenty-one corpus maps place every box on exactly the column and row the old implementation
+places it, at every spacing and in every shape. That includes `joined`, a map whose text holds
+`👨‍👩‍👧`: box widths are measured with a cluster-aware count in both programs, so a joined emoji is
+two columns in both and the picture is identical.
 
-The old `clusters()` groups a character with the ones after it only when that character is
-zero-width, and a joiner is not always read that way, so the sequence splits into three glyphs of
-two columns each and the box around a cell wearing it is four columns wider than the mark it holds.
-The new rule lets a joiner adopt what follows it: one cluster, one glyph, two columns.
+## One width, where the old code had two
 
-Cost: one cell in `tests/corpus/maps/marks.spoider` lays out four columns narrower, and the
-geometry golden for that fixture is expected to differ there. Nothing else in the corpus changes:
-1,529 distinct cell texts and the other nine marks measure identically.
+The old program measures a box's width with Rich's `cell_len`, which keeps a joined emoji together,
+but measures a caret and a clip with its own `text_width`, which splits at the joiner: the same
+family emoji is **2 columns** for the box and **6 columns** for the caret inside it. A caret placed
+after such an emoji therefore sits four columns right of where the glyph ends.
+
+This port has one count, used by boxes, carets, clipping and wrapping alike, so the caret agrees
+with the box it is drawn in. Cost: nothing in the corpus changes, because no fixture's geometry
+depends on the old caret arithmetic. The difference is visible only as a caret in a cell holding a
+joined emoji, and it is the old behaviour that looks wrong.

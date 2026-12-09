@@ -15,27 +15,27 @@
   ],
   "cursor": "",
   "root": {
-    "id": "00000000007e",
+    "id": "000000000004",
     "text": "several lines",
     "mark": "",
     "collapsed": false,
     "children": [
       {
-        "id": "00000000007b",
+        "id": "000000000001",
         "text": "first line\nsecond line",
         "mark": "",
         "collapsed": false,
         "children": []
       },
       {
-        "id": "00000000007c",
+        "id": "000000000002",
         "text": "a line\n\nand a blank one",
         "mark": "",
         "collapsed": false,
         "children": []
       },
       {
-        "id": "00000000007d",
+        "id": "000000000003",
         "text": "Cutting with ^K places a branch onto a stack, and ^U pastes the most recent cut under whichever cell you select next. If you are reorganising a large map, press p to open the stack side-by-side: you can browse what you cut, edit or fold items inside it, or reorder them before pasting them back.",
         "mark": "",
         "collapsed": false,

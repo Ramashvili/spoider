@@ -36,7 +36,7 @@ pub struct Node {
 /// The shapes a map can be drawn in, in the order `^L` cycles them.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "lowercase")]
-pub enum Layout {
+pub enum Shape {
     #[default]
     Spider,
     Branch,
@@ -47,7 +47,7 @@ pub enum Layout {
     Bush,
 }
 
-impl Layout {
+impl Shape {
     /// The shape a word names, or the default for a word this build does not know.
     ///
     /// A typo in a hand-edited file is drawn as a spider rather than refused, which is what the
@@ -114,9 +114,9 @@ fn text_or_empty<'de, D: serde::Deserializer<'de>>(input: D) -> Result<String, D
     Ok(Option::<String>::deserialize(input)?.unwrap_or_default())
 }
 
-fn layout_of<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Layout, D::Error> {
+fn layout_of<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Shape, D::Error> {
     let word = String::deserialize(input)?;
-    Ok(Layout::named(&word))
+    Ok(Shape::named(&word))
 }
 
 fn colours_of<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Colours, D::Error> {
@@ -177,7 +177,7 @@ pub struct Document {
     #[serde(default)]
     pub spacing: i32,
     #[serde(default, deserialize_with = "layout_of")]
-    pub layout: Layout,
+    pub layout: Shape,
     #[serde(default, deserialize_with = "colours_of")]
     pub colours: Colours,
     #[serde(default = "default_marks")]
@@ -279,6 +279,14 @@ impl Node {
             child.repair(seen, depth + 1)?;
         }
         Ok(())
+    }
+
+    /// Every node of this subtree, this one first, depth first.
+    #[must_use]
+    pub fn walk(&self) -> Vec<&Node> {
+        let mut out = Vec::new();
+        self.collect(&mut out);
+        out
     }
 
     fn collect<'a>(&'a self, out: &mut Vec<&'a Node>) {
@@ -387,7 +395,7 @@ mod tests {
     fn an_unknown_layout_is_drawn_as_a_spider() {
         let text = SMALL.replace(r#""layout": "branch""#, r#""layout": "hexagon""#);
         let document = Document::parse(&text).expect("it parses");
-        assert_eq!(document.layout, Layout::Spider);
+        assert_eq!(document.layout, Shape::Spider);
     }
 
     #[test]

@@ -5,7 +5,9 @@
 
 pub mod canonical;
 pub mod document;
+pub mod layout;
 pub mod text;
 
-pub use document::{Colours, Document, Layout, MapError, Node, ParseError};
+pub use document::{Colours, Document, MapError, Node, ParseError, Shape};
+pub use layout::{Gaps, Layout, Placed, compute, compute_with, gaps_for};
 pub use text::{clean_text, clip_head, clusters, expand_tabs, text_width, text_width_at};

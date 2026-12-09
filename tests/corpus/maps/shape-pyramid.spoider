@@ -15,33 +15,33 @@
   ],
   "cursor": "",
   "root": {
-    "id": "000000000037",
+    "id": "00000000000b",
     "text": "spoider",
     "mark": "",
     "collapsed": false,
     "children": [
       {
-        "id": "000000000030",
+        "id": "000000000004",
         "text": "a mind map in a terminal",
         "mark": "",
         "collapsed": false,
         "children": [
           {
-            "id": "00000000002d",
+            "id": "000000000001",
             "text": "efficient keyboard navigation",
             "mark": "",
             "collapsed": false,
             "children": []
           },
           {
-            "id": "00000000002e",
+            "id": "000000000002",
             "text": "hierarchical structure",
             "mark": "",
             "collapsed": false,
             "children": []
           },
           {
-            "id": "00000000002f",
+            "id": "000000000003",
             "text": "every colour is inherited",
             "mark": "",
             "collapsed": true,
@@ -50,26 +50,26 @@
         ]
       },
       {
-        "id": "000000000035",
+        "id": "000000000009",
         "text": "making cells",
         "mark": "",
         "collapsed": false,
         "children": [
           {
-            "id": "000000000031",
+            "id": "000000000005",
             "text": "tab makes a child",
             "mark": "",
             "collapsed": false,
             "children": []
           },
           {
-            "id": "000000000033",
+            "id": "000000000007",
             "text": "return makes a sibling",
             "mark": "💡",
             "collapsed": false,
             "children": [
               {
-                "id": "000000000032",
+                "id": "000000000006",
                 "text": "shift+return starts a line",
                 "mark": "",
                 "collapsed": false,
@@ -78,7 +78,7 @@
             ]
           },
           {
-            "id": "000000000034",
+            "id": "000000000008",
             "text": "^J justifies the text",
             "mark": "✅",
             "collapsed": false,
@@ -87,7 +87,7 @@
         ]
       },
       {
-        "id": "000000000036",
+        "id": "00000000000a",
         "text": "the cut stack",
         "mark": "",
         "collapsed": false,

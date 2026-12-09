@@ -82,6 +82,13 @@ def a_tree() -> dict:
 
 
 def write(name: str, doc: dict, *, compact: bool = False) -> None:
+    """Write one fixture, then start the next one's ids from one again.
+
+    Ids are internal, but a fixture's bytes are a golden's input: numbering them across the whole
+    script means adding a map renumbers every map after it, and the diff says "changed" about
+    forty files that did not change.
+    """
+    global _counter
     MAPS.mkdir(parents=True, exist_ok=True)
     path = MAPS / f"{name}.spoider"
     # a four-hundred-level tree indents into megabytes; the shape of the JSON does not matter to
@@ -89,6 +96,7 @@ def write(name: str, doc: dict, *, compact: bool = False) -> None:
     body = json.dumps(doc, ensure_ascii=False) if compact else json.dumps(doc, indent=2, ensure_ascii=False)
     path.write_text(body + "\n", encoding="utf-8")
     print(f"{name:24s} {path.stat().st_size:8d} bytes")
+    _counter = 0
 
 
 def main() -> int:
@@ -156,6 +164,13 @@ def main() -> int:
         walking["children"].append(child)
         walking = child
     write("deep", document(deep), compact=True)
+
+    # a joined emoji inside a cell's text, which is the one place the two implementations count
+    # differently: the old one splits at the joiner and the new one keeps one glyph
+    write("joined", document(node("joined emoji", [
+        node("a family 👨‍👩‍👧 in the text"),
+        node("a hand with a skin tone 👍🏽"),
+    ])))
 
     # a thousand cells: the benchmark and the tallest picture
     branches = []

@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "spacing": 0,
+  "layout": "branch",
+  "colours": "family",
+  "marks": [
+    "⭐",
+    "💡",
+    "❓",
+    "⚠️",
+    "✅",
+    "📌",
+    "⌛",
+    "🤡"
+  ],
+  "cursor": "",
+  "root": {
+    "id": "000000000003",
+    "text": "joined emoji",
+    "mark": "",
+    "collapsed": false,
+    "children": [
+      {
+        "id": "000000000001",
+        "text": "a family 👨‍👩‍👧 in the text",
+        "mark": "",
+        "collapsed": false,
+        "children": []
+      },
+      {
+        "id": "000000000002",
+        "text": "a hand with a skin tone 👍🏽",
+        "mark": "",
+        "collapsed": false,
+        "children": []
+      }
+    ]
+  },
+  "cut": []
+}
