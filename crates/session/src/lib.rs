@@ -5,9 +5,13 @@
 //! matters, so behaviour can be tested with no screen in the tree.
 
 pub mod canvas;
+pub mod history;
 pub mod nav;
+pub mod place;
 pub mod selection;
 pub mod tree;
 
+pub use history::History;
+pub use place::{Mode, Place};
 pub use selection::Selection;
 pub use tree::Tree;
