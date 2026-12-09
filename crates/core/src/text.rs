@@ -114,6 +114,37 @@ pub fn expand_tabs(text: &str, tab: usize) -> String {
     out
 }
 
+/// `value` as prose: its wraps joined, its paragraph breaks kept.
+///
+/// A cell holds line breaks of two kinds and only one of them is content. A single break is where
+/// the cell was wrapped, which happened at whatever width it was drawn in and means nothing to a
+/// reader elsewhere; two or more in a row are a paragraph the writer asked for.
+#[must_use]
+pub fn unwrapped(value: &str) -> String {
+    let mut paragraphs: Vec<String> = Vec::new();
+    let mut block: Vec<&str> = Vec::new();
+    let push = |block: &mut Vec<&str>, paragraphs: &mut Vec<String>| {
+        let joined: Vec<&str> = block
+            .iter()
+            .map(|line| line.trim())
+            .filter(|l| !l.is_empty())
+            .collect();
+        if !joined.is_empty() {
+            paragraphs.push(joined.join(" "));
+        }
+        block.clear();
+    };
+    for line in value.split('\n') {
+        if line.trim().is_empty() {
+            push(&mut block, &mut paragraphs);
+        } else {
+            block.push(line);
+        }
+    }
+    push(&mut block, &mut paragraphs);
+    paragraphs.join("\n\n")
+}
+
 /// `text` with control characters removed, except the line break and the tab.
 ///
 /// A cell holds more than one line, so a newline is content, and a tab is one of the things a

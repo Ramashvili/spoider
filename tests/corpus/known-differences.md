@@ -60,3 +60,19 @@ One thing the scripts *do* hold, and it is the shape of the whole port: in the p
 panel's, and a key the panel does not answer acts on the document that has the keys. `enter` used to
 make a cell on the main panel while the stack was in front, which is exactly the bug the comparison
 with the old program exists to catch.
+
+## The command line
+
+`--print` is what a script reads, so it is a golden of its own: `tools/print_golden.py` runs it over
+every corpus map and a handful of addresses, and `crates/core/tests/print.rs` compares. The three
+document exports were already compared byte for byte by `crates/core/tests/exports.rs`.
+
+What this build's command line does not have, and the old one does: `--export svg` (a drawing needs a
+typeface and a palette and the machinery that lays one out), the three editing verbs
+(`--add-child-to`, `--add-to-cut-stack`, `--edit`), `--demo`, `--install-desktop`, `--palette` and
+`--font`, and starting a *new* buffer when no path is given. The picture the old build never printed
+is `--render` here, because `--print` means the document in both.
+
+One difference that is spelling: the JSON `--print` writes has its keys in alphabetical order, where
+the old program writes them in the order it builds them. A reader of JSON does not see the order; the
+values, the shape and the exit codes are compared and agree.

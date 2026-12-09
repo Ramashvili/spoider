@@ -1292,6 +1292,7 @@ uv run python tools/golden.py           # layout, pictures and the four exports
 uv run python tools/keys_golden.py
 uv run python tools/buffer_golden.py
 uv run python tools/canvas_golden.py
+uv run python tools/print_golden.py      # what --print says, whole maps and addresses
 uv run python tools/scenario_golden.py
 ```
 

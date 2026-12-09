@@ -30,6 +30,9 @@ pub struct Session {
     pub query: String,
     /// True once a search was committed: the count then keeps the bar, in the colour of a mode.
     pub find_mode: bool,
+    /// The words of the last *submitted* search, which is how a search asked for twice is told from
+    /// a new one: the first may land on the cell the cursor is already on, the second walks on.
+    pub last_query: String,
     pub matches: Vec<String>,
     /// Whether the map has changes nobody has written to its file yet.
     ///
@@ -46,13 +49,23 @@ impl Session {
     pub fn new(document: Document) -> Self {
         let tree = Tree::build(&document);
         // the file remembers where the reader was, and a map reopened should put them back there
-        let start = if !document.cursor.is_empty() && document.find(&document.cursor).is_some() {
-            document.cursor.clone()
+        // the file remembers where the reader was, and a map reopened should put them back there —
+        // including a cell waiting on the stack, which is only drawn with the panel open
+        let remembered = document.cursor.clone();
+        let on_stack = !remembered.is_empty()
+            && document.find(&remembered).is_none()
+            && document
+                .cut
+                .iter()
+                .any(|entry| entry.walk().iter().any(|node| node.id == remembered));
+        let start = if !remembered.is_empty() && (document.find(&remembered).is_some() || on_stack)
+        {
+            remembered
         } else {
             tree.root().to_owned()
         };
         let selection = Selection::new(&start);
-        Self {
+        let mut session = Self {
             document,
             tree,
             selection,
@@ -62,10 +75,24 @@ impl Session {
             panel: None,
             query: String::new(),
             find_mode: false,
+            last_query: String::new(),
             matches: Vec::new(),
             dirty: false,
             history: History::new(),
+        };
+        if on_stack && session.open_raw_stack() {
+            if let Some(panel) = session.panel.as_mut() {
+                panel.selection.select(&start);
+            }
         }
+        session
+    }
+
+    /// Open the panel on whatever the stack holds, without the checks a key goes through: this is
+    /// the file saying where the reader was, and a remembered cell has to be somewhere to be drawn.
+    fn open_raw_stack(&mut self) -> bool {
+        self.panel = Some(Panel::new(&self.document.cut, self.document.spacing));
+        self.panel.is_some()
     }
 
     /// The document the keys are in, with the index built from it and the cursor on it.
@@ -106,6 +133,37 @@ impl Session {
             Some(panel) => &mut panel.document,
             None => &mut self.document,
         }
+    }
+
+    /// Leave the innermost sub-state the pane in front is in, and say whether there was one.
+    ///
+    /// A find and a set picked by hand are states of the pane rather than places of their own, and
+    /// both can run at once. Escape backs out from the right: the picks go first, then the find, and
+    /// only then is the pane itself the thing to leave.
+    pub fn leave_sub_state(&mut self) -> bool {
+        // the picks go first: a run or a set picked by hand is the more deliberate of the two, and
+        // the cell the cursor is on stays where it is
+        let had_picks = {
+            let selection = match self.panel.as_ref() {
+                Some(panel) => &panel.selection,
+                None => &self.selection,
+            };
+            selection.is_set() || selection.anchor.is_some()
+        };
+        if had_picks {
+            let selection = match self.panel.as_mut() {
+                Some(panel) => &mut panel.selection,
+                None => &mut self.selection,
+            };
+            selection.anchor = None;
+            selection.hold(std::iter::empty());
+            return true;
+        }
+        if self.find_mode || !self.query.is_empty() {
+            self.leave_search();
+            return true;
+        }
+        false
     }
 
     /// The index again, after the document changed.
@@ -285,16 +343,29 @@ impl Session {
 
     /// Fold or open the selected cell's branch, if it has one.
     pub fn toggle_fold(&mut self) -> bool {
-        let id = self.selection.selected.clone();
-        let Some(node) = self.document.find(&id) else {
+        let ids = self.selection.chosen(&self.tree);
+        let Some(lead) = self.document.find(&self.selection.selected) else {
             return false;
         };
-        if node.children.is_empty() {
+        let folded = !lead.collapsed;
+        // a run folds as one cell does, and a cell with nothing under it is not folded at all: the
+        // state the reader is looking at is the lead cell's, and the rest follow it
+        let targets: Vec<String> = ids
+            .iter()
+            .filter(|id| {
+                self.document
+                    .find(id)
+                    .is_some_and(|node| !node.children.is_empty())
+            })
+            .cloned()
+            .collect();
+        if targets.is_empty() {
             return false;
         }
-        let folded = !node.collapsed;
         self.record();
-        self.document.set_folded(&id, folded);
+        for id in targets {
+            self.document.set_folded(&id, folded);
+        }
         true
     }
 
@@ -410,7 +481,9 @@ impl Session {
 
     /// Open the cut stack as a pane, with its cursor on the newest cut.
     pub fn open_stack(&mut self) -> bool {
-        if self.panel.is_some() {
+        if self.panel.is_some() || self.document.cut.is_empty() {
+            // nothing has been cut yet: there is no pane to open, and an empty one would be a
+            // rectangle of nothing with the keys inside it
             return false;
         }
         self.panel = Some(Panel::new(&self.document.cut, self.document.spacing));
@@ -750,6 +823,11 @@ impl Session {
             }
         }
         self.commit_panel();
+        if self.document.cut.is_empty() {
+            // the last entry went: there is nothing left to show, so the panel goes with it
+            self.close_stack();
+            return true;
+        }
         let Some(panel) = self.panel.as_ref() else {
             return true;
         };
@@ -770,10 +848,6 @@ impl Session {
         } else {
             first
         };
-        if self.document.cut.is_empty() {
-            self.close_stack();
-            return true;
-        }
         if let Some(panel) = self.panel.as_mut() {
             panel.selection.anchor = None;
             panel.selection.hold(std::iter::empty());
@@ -882,6 +956,7 @@ impl Session {
         }
         self.find_mode = false;
         self.query.clear();
+        self.last_query.clear();
         self.matches.clear();
     }
 
@@ -893,17 +968,7 @@ impl Session {
             return 0;
         }
         let needle = needle.to_lowercase();
-        // every cell a search looks at: the map first, then what waits on the stack, so a match in
-        // the stack is reachable without opening it first
-        let mut order: Vec<String> = self.tree.order().to_vec();
-        for entry in self.document.cut.iter().rev() {
-            for node in entry.walk() {
-                if !node.text.trim().is_empty() {
-                    order.push(node.id.clone());
-                }
-            }
-        }
-        for id in order {
+        for id in self.search_order() {
             let Some(node) = self.find_any(&id) else {
                 continue;
             };
@@ -934,37 +999,83 @@ impl Session {
             .find(|node| node.id == id)
     }
 
+    /// Every cell a search looks at, in the order it looks: the map first, then what waits on the
+    /// stack, newest first, so a match on the stack is reachable without opening it.
+    #[must_use]
+    pub fn search_order(&self) -> Vec<String> {
+        let mut order: Vec<String> = self.tree.order().to_vec();
+        for entry in self.document.cut.iter().rev() {
+            for node in entry.walk() {
+                if !node.text.trim().is_empty() {
+                    order.push(node.id.clone());
+                }
+            }
+        }
+        order
+    }
+
+    /// Show the document that holds a cell: the panel for a cut, the map for a cell.
+    fn reveal(&mut self, id: &str) {
+        let on_stack = self.document.find(id).is_none();
+        if on_stack != self.panel.is_some() {
+            if on_stack {
+                self.open_stack();
+            } else {
+                self.close_stack();
+            }
+        }
+        if self
+            .panel
+            .as_ref()
+            .is_some_and(|panel| panel.document.find(id).is_some())
+        {
+            if let Some(panel) = self.panel.as_mut() {
+                panel.selection.select(id);
+            }
+            return;
+        }
+        self.selection.select(id);
+    }
+
     /// Walk the matches, wrapping round: the next one, or the one before.
     pub fn jump_to_match(&mut self, delta: i32) -> bool {
+        self.walk_matches(delta, false)
+    }
+
+    /// The first hit of a new search counts the cell the cursor is on; walking from one never does,
+    /// or `^F` twice and `alt+f` would come back to where they started.
+    pub fn find_matches(&mut self) -> bool {
+        self.walk_matches(1, true)
+    }
+
+    fn walk_matches(&mut self, delta: i32, include_current: bool) -> bool {
         if self.matches.is_empty() {
             return false;
         }
-        let here = self
-            .matches
-            .iter()
-            .position(|id| *id == self.selection.selected);
-        let count = self.matches.len() as i32;
-        let next = match here {
-            Some(index) if delta > 0 => (index as i32 + delta % count) % count,
-            Some(index) if delta < 0 => (index as i32 + delta % count + count) % count,
-            Some(_) => 0,
-            None if delta < 0 => count - 1,
-            None => 0,
-        };
-        let target = self.matches[next as usize].clone();
-        // a match on the stack is only drawn where the stack is drawn, so the panel opens to show it
-        let on_stack = self.document.find(&target).is_none();
-        if on_stack && self.panel.is_none() {
-            self.open_stack();
+        // the walk is over the document order, not the list of matches: a search looks in both
+        // documents, and the next match is the next one *after here*, wherever the cursor is
+        let order = self.search_order();
+        let count = order.len();
+        if count == 0 {
+            return false;
         }
-        if let Some(panel) = self.panel.as_mut() {
-            if panel.document.find(&target).is_some() {
-                panel.selection.selected = target;
+        let current = match self.panel.as_ref() {
+            Some(panel) => panel.selection.selected.clone(),
+            None => self.selection.selected.clone(),
+        };
+        let start = order.iter().position(|id| *id == current).unwrap_or(0);
+        let step_by = delta.signum();
+        let first = if include_current { 0 } else { 1 };
+        for step in first..=count + first - 1 {
+            let at =
+                (start as i64 + step as i64 * i64::from(step_by)).rem_euclid(count as i64) as usize;
+            let candidate = order[at].clone();
+            if self.matches.contains(&candidate) {
+                self.reveal(&candidate);
                 return true;
             }
         }
-        self.selection.select(&target);
-        true
+        false
     }
 
     /// Looser or tighter spacing, by one step, and never past what a map can hold.
@@ -1873,6 +1984,29 @@ mod edit_tests {
             session.selection.selected, made,
             "the cursor stepped out of it"
         );
+    }
+
+    #[test]
+    fn a_remembered_cell_on_the_stack_opens_the_panel() {
+        let mut document = spoider_core::Document::load(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../tests/corpus/maps/stack.spoider"),
+        )
+        .expect("the fixture loads");
+        let remembered = document
+            .cut
+            .first()
+            .expect("a cut")
+            .children
+            .first()
+            .map_or_else(
+                || document.cut.first().expect("a cut").id.clone(),
+                |child| child.id.clone(),
+            );
+        document.cursor = remembered.clone();
+        let session = Session::new(document);
+        let panel = session.panel.as_ref().expect("the panel is open");
+        assert_eq!(panel.selection.selected, remembered);
     }
 
     #[test]

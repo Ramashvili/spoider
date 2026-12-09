@@ -213,9 +213,18 @@ impl Shell {
     fn submit(&mut self, prompt: &Prompt) -> Outcome {
         match prompt.kind {
             PromptKind::Search => {
+                let repeat = !self.session.matches.is_empty()
+                    && prompt.text.eq_ignore_ascii_case(&self.session.last_query);
+                self.session.last_query.clone_from(&prompt.text);
                 self.session.set_query(&prompt.text);
                 if self.session.enter_search() > 0 {
-                    self.session.jump_to_match(1);
+                    // a search the reader asked for again walks on; a new one may land on the cell
+                    // the cursor is already on
+                    if repeat {
+                        self.session.jump_to_match(1);
+                    } else {
+                        self.session.find_matches();
+                    }
                 }
                 Outcome::Redraw
             }
@@ -273,11 +282,9 @@ impl Shell {
                     return Outcome::Redraw;
                 }
                 Some("clear_selection") => {
-                    // escape leaves the innermost thing: a find running in the panel goes first, and
-                    // only then does the panel itself close
-                    if self.session.find_mode || !self.session.query.is_empty() {
-                        self.session.leave_search();
-                    } else {
+                    // escape leaves the innermost thing first: a run or a set picked by hand, then a
+                    // find, and only then the panel itself
+                    if !self.session.leave_sub_state() {
                         self.session.close_stack();
                     }
                     return Outcome::Redraw;
@@ -351,20 +358,7 @@ impl Shell {
             Some("extend_right") => self.session.extend(1, 0),
             Some("extend_prev") => self.session.extend(0, -1),
             Some("extend_next") => self.session.extend(0, 1),
-            Some("clear_selection") => {
-                // escaping leaves the innermost thing: the find first, then the picks
-                if !self.session.query.is_empty() || self.session.find_mode {
-                    self.session.leave_search();
-                    true
-                } else {
-                    let mut place = self.session.places.clone();
-                    let mut selection = self.session.selection.clone();
-                    let left = spoider_session::place::leave_sub_state(&mut place, &mut selection);
-                    self.session.places = place;
-                    self.session.selection = selection;
-                    left
-                }
-            }
+            Some("clear_selection") => self.session.leave_sub_state(),
             Some("go_home") => self.session.go_home(),
             Some("go_end") => self.session.go_end(),
             Some("top_sibling") => self.session.go_sibling_edge(false),
@@ -426,6 +420,15 @@ impl Shell {
         let actions = keys::action_chords(&[], "input");
         match keys::action_for(&actions, chord) {
             Some(action) => {
+                // a width is a question the shell asks, not something the cell can answer
+                if action == "justify" {
+                    let width = self.session.document.justify.unwrap_or(self.justify_width);
+                    let mut prompt =
+                        Prompt::new(PromptKind::Justify, "Justify to width:", &width.to_string());
+                    prompt.preselect = true;
+                    self.prompt = Some(prompt);
+                    return Outcome::Redraw;
+                }
                 self.session.edit_action(&action);
                 Outcome::Redraw
             }
@@ -443,10 +446,17 @@ impl Shell {
 
     // -- the file --------------------------------------------------------------
 
-    /// Write the map where the shell says it lives.
+    /// Write the map where the shell says it lives, with the cursor where the reader left it.
+    ///
+    /// The file carries the cursor, so a map reopened puts the reader back: the live one, which is
+    /// the panel's while the panel has the keys.
     pub fn save(&self) -> std::io::Result<()> {
-        let text = self.session.document.to_json();
-        std::fs::write(&self.path, text)
+        let mut document = self.session.document.clone();
+        document.cursor = match self.session.panel.as_ref() {
+            Some(panel) => panel.selection.selected.clone(),
+            None => self.session.selection.selected.clone(),
+        };
+        std::fs::write(&self.path, document.to_json())
     }
 
     /// The keys that are live in the place the keys are, as one row or two.

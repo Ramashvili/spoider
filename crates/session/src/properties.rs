@@ -21,43 +21,6 @@ pub type Section = (String, Vec<(String, String)>);
 pub const FILE_TITLE: &str = "file state";
 pub const EDITOR_TITLE: &str = "editor state";
 
-/// The way to a cell from the root, as the map numbers cells: `7.4.9`, and `s2.1` for a cell
-/// waiting on the stack.
-#[must_use]
-pub fn address_of(session: &Session, wanted: &str) -> String {
-    fn walk(node: &Node, wanted: &str, way: &mut Vec<usize>) -> Option<String> {
-        if node.id == wanted {
-            return Some(
-                way.iter()
-                    .map(usize::to_string)
-                    .collect::<Vec<_>>()
-                    .join("."),
-            );
-        }
-        for (index, child) in node.children.iter().enumerate() {
-            way.push(index);
-            if let Some(found) = walk(child, wanted, way) {
-                return Some(found);
-            }
-            way.pop();
-        }
-        None
-    }
-    let document = session
-        .panel
-        .as_ref()
-        .map_or(&session.document, |panel| &panel.document);
-    if let Some(path) = walk(&document.root, wanted, &mut Vec::new()) {
-        return path;
-    }
-    for (index, entry) in session.document.cut.iter().enumerate() {
-        if let Some(path) = walk(entry, wanted, &mut Vec::new()) {
-            return format!("s{index}.{path}");
-        }
-    }
-    "?".to_owned()
-}
-
 fn size(path: &Path) -> String {
     let Ok(meta) = path.metadata() else {
         return "-".to_owned();
@@ -187,7 +150,7 @@ pub fn sections(session: &Session, path: &Path, autosave: bool) -> Vec<Section> 
         .map_or(&session.selection, |panel| &panel.selection);
     let mut cursor = format!(
         "{}  id {}",
-        address_of(session, &live.selected),
+        session.document.address_of(&live.selected),
         live.selected
     );
     if live.picks.len() + 1 > 1 {

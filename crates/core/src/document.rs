@@ -166,6 +166,22 @@ impl fmt::Display for MapError {
 
 impl std::error::Error for MapError {}
 
+/// One cell and everything under it, in the shape a script reads: its id, its words with the wraps
+/// joined, its mark when it wears one, and its children, always.
+fn printed(node: &Node) -> serde_json::Value {
+    let mut out = serde_json::Map::new();
+    out.insert("id".to_owned(), node.id.clone().into());
+    out.insert("text".to_owned(), crate::text::unwrapped(&node.text).into());
+    if !node.mark.is_empty() {
+        out.insert("mark".to_owned(), node.mark.clone().into());
+    }
+    out.insert(
+        "children".to_owned(),
+        serde_json::Value::Array(node.children.iter().map(printed).collect()),
+    );
+    serde_json::Value::Object(out)
+}
+
 fn name_of(path: &Path) -> String {
     path.file_name().map_or_else(
         || path.display().to_string(),
@@ -277,6 +293,128 @@ impl Document {
     }
 
     /// Every cell in document order: the root, then each branch's cells, depth first.
+    /// The address a person would type for this cell: `0` is the root, `7.4.9` a path of 1-based
+    /// child numbers, and `s2.1` a cell on the cut stack, which is numbered the way the panel shows
+    /// it — newest first.
+    #[must_use]
+    pub fn address_of(&self, id: &str) -> String {
+        fn path_in(node: &Node, wanted: &str) -> Option<Vec<usize>> {
+            for (index, child) in node.children.iter().enumerate() {
+                if child.id == wanted {
+                    return Some(vec![index + 1]);
+                }
+                if let Some(mut below) = path_in(child, wanted) {
+                    below.insert(0, index + 1);
+                    return Some(below);
+                }
+            }
+            None
+        }
+        if id == self.root.id {
+            return "0".to_owned();
+        }
+        if let Some(path) = path_in(&self.root, id) {
+            return path
+                .iter()
+                .map(usize::to_string)
+                .collect::<Vec<_>>()
+                .join(".");
+        }
+        for (index, entry) in self.cut.iter().rev().enumerate() {
+            if entry.id == id {
+                return format!("s{}", index + 1);
+            }
+            if let Some(path) = path_in(entry, id) {
+                return format!(
+                    "s{}.{}",
+                    index + 1,
+                    path.iter()
+                        .map(usize::to_string)
+                        .collect::<Vec<_>>()
+                        .join(".")
+                );
+            }
+        }
+        "?".to_owned()
+    }
+
+    /// The cell an address names, or None when it names nothing.
+    ///
+    /// A malformed address names nothing here; the command line falls back to the root, which is
+    /// what an argument nobody typed should do.
+    #[must_use]
+    pub fn cell_at(&self, address: &str) -> Option<&Node> {
+        let cleaned = address.trim().to_lowercase();
+        let (stack, rest) = match cleaned.strip_prefix('s') {
+            Some(rest) => (true, rest),
+            None => (false, cleaned.as_str()),
+        };
+        let mut steps: Vec<usize> = Vec::new();
+        for part in rest.split('.') {
+            steps.push(part.parse::<usize>().ok()?);
+        }
+        if !stack {
+            // a leading zero is the centre cell, named before the path that leaves it
+            if steps.first() == Some(&0) {
+                steps.remove(0);
+            }
+        }
+        if steps.is_empty() {
+            return if stack { None } else { Some(&self.root) };
+        }
+        if steps.contains(&0) {
+            return None;
+        }
+        let mut node = if stack {
+            let entries: Vec<&Node> = self.cut.iter().rev().collect();
+            *entries.get(steps.remove(0) - 1)?
+        } else {
+            &self.root
+        };
+        for step in steps {
+            node = node.children.get(step - 1)?;
+        }
+        Some(node)
+    }
+
+    /// The map as a script wants it: the whole tree, or one cell's subtree, with its stack.
+    ///
+    /// `path` says where the printed tree sits, so a subtree carries its address and a reader is not
+    /// left to work out which one it was handed. The cut stack rides along with the whole map only:
+    /// a cell printed from it needs no list of its neighbours. A field is there when it is set:
+    /// `mark` when the cell wears one, and `children` always, so a leaf says it has none.
+    #[must_use]
+    pub fn print_view(&self, address: Option<&str>) -> Option<serde_json::Value> {
+        let (node, on_stack) = match address {
+            None => (&self.root, false),
+            Some(where_) => (
+                self.cell_at(where_).or_else(|| {
+                    self.walk()
+                        .into_iter()
+                        .chain(self.cut.iter().flat_map(Node::walk))
+                        .find(|node| node.id == where_.trim())
+                })?,
+                false,
+            ),
+        };
+        let on_stack = on_stack || !std::ptr::eq(node, &self.root);
+        let mut out = serde_json::Map::new();
+        out.insert("path".to_owned(), self.address_of(&node.id).into());
+        if let Some(fields) = printed(node).as_object() {
+            for (key, value) in fields {
+                out.insert(key.clone(), value.clone());
+            }
+        }
+        let whole = !on_stack;
+        if whole {
+            out.insert(
+                "stack".to_owned(),
+                serde_json::Value::Array(self.cut.iter().map(printed).collect()),
+            );
+        }
+        Some(serde_json::Value::Object(out))
+    }
+
     /// Every cell by id: its parent, its place among its siblings, what it says itself, and the
     /// cells under it. The stack is a second top level, so its entries have no parent and are
     /// siblings of one another.
