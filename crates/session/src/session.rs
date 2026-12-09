@@ -1337,8 +1337,12 @@ impl Session {
             return false;
         }
         if target == crate::editing::Target::Panel {
+            // a cell made a keystroke ago was a step of its own, and the words typed into it belong
+            // to that step: taking it back takes the cell and its name together
             if commit && changed {
-                self.record();
+                if !fresh {
+                    self.record();
+                }
                 if let Some(panel) = self.panel.as_mut() {
                     if let Some(node) = find_mut(&mut panel.document.root, &id) {
                         node.text = typed;
@@ -1381,7 +1385,11 @@ impl Session {
             return false;
         }
         if changed {
-            self.record();
+            // a cell made a keystroke ago was already a step: the words typed into it belong to
+            // that step, so taking it back takes the cell and its name together
+            if !fresh {
+                self.record();
+            }
             if let Some(node) = find_mut(&mut self.document.root, &id) {
                 node.text = typed;
             }
@@ -1876,11 +1884,11 @@ mod edit_tests {
         session.type_char('i');
         assert!(session.finish_edit(true));
         assert_eq!(text_of(&session, &made), "hi");
-        assert_eq!(
-            session.depth(),
-            2,
-            "making the cell and typing into it are two steps"
-        );
+        // the making was a step, and the words went into it: one press of ^Z takes the cell and its
+        // name away together, which is what a reader who did not want the cell expects
+        assert_eq!(session.depth(), 1, "making and naming are one step");
+        assert!(session.undo());
+        assert!(session.document.find(&made).is_none());
     }
 
     #[test]

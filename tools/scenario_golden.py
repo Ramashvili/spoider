@@ -53,9 +53,9 @@ SCRIPTS: list[tuple[str, str, list[str]]] = [
         ["p", "e", "!", "enter", "p", "ctrl+u"],
     ),
     ("a panel cell is deleted", "stack", ["p", "down", "delete", "p"]),
-    ("marks ride the cell", "marks", ["right", "ctrl+w", "right", "down"]),
+    ("marks ride the cell", "marks", ["right", "w", "right", "down", "down"]),
     ("a find jumps to a match", "notes", ["ctrl+f", "d", "r", "a", "w", "enter", "ctrl+n", "escape"]),
-    ("folding hides what is under a cell", "spacing-default", ["right", "ctrl+o", "down"]),
+    ("folding hides what is under a cell", "spacing-default", ["right", "t", "down", "t"]),
     ("spacing and shape follow the keys", "spacing-default", ["=", "=", "minus", "ctrl+l", "ctrl+l"]),
     ("colours follow the key", "spacing-default", ["c"]),
     ("undo takes back a delete", "spacing-default", ["right", "delete", "ctrl+z"]),
@@ -87,12 +87,12 @@ SCRIPTS: list[tuple[str, str, list[str]]] = [
             "e",
             " renamed",
             "enter",
-            "ctrl+w",
-            "ctrl+o",
+            "w",
+            "t",
             "alt+up",
             "alt+down",
             "tab",
-            "leaf one",
+            "leaf",
             "enter",
             "p",
             "ctrl+u",
@@ -123,6 +123,49 @@ SCRIPTS: list[tuple[str, str, list[str]]] = [
         ],
     ),
 ]
+
+
+#: The key names a terminal has, so a script can say them. Anything else longer than one character
+#: is text, and is pressed a character at a time: `pilot.press(" renamed")` presses a key called
+#: " renamed", which no terminal has, and the script would quietly type nothing.
+NAMED = {
+    "tab",
+    "enter",
+    "escape",
+    "backspace",
+    "delete",
+    "insert",
+    "space",
+    "home",
+    "end",
+    "pageup",
+    "pagedown",
+    "left",
+    "right",
+    "up",
+    "down",
+    "minus",
+    "plus",
+    "f1",
+    "f2",
+    "f3",
+    "f4",
+    "f5",
+    "f6",
+    "f7",
+    "f8",
+    "f9",
+    "f10",
+    "f11",
+    "f12",
+}
+
+
+def keys_of(key: str) -> list[str]:
+    """One script entry as the keys it means: a name, a chord, or the characters of a word."""
+    if len(key) == 1 or "+" in key or key in NAMED:
+        return [key]
+    return list(key)
 
 
 def path_of(root: Node, wanted: str) -> str | None:
@@ -182,16 +225,21 @@ async def replay(fixture: str, keys: list[str]) -> list[dict]:
         await pilot.pause()
         states = [state(app)]
         for key in keys:
-            await pilot.press(key)
-            await pilot.pause()
-            states.append(state(app))
+            for part in keys_of(key):
+                await pilot.press(part)
+                await pilot.pause()
+                states.append(state(app))
         return states
 
 
 def main() -> None:
     goldens = {}
     for name, fixture, keys in SCRIPTS:
-        goldens[name] = {"fixture": fixture, "keys": keys, "states": asyncio.run(replay(fixture, keys))}
+        goldens[name] = {
+            "fixture": fixture,
+            "keys": keys,
+            "states": asyncio.run(replay(fixture, keys)),
+        }
         print(f"{name}: {len(keys)} keys")
     OUT.write_text(json.dumps(goldens, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"{OUT.relative_to(OUT.parent.parent.parent.parent)}")

@@ -112,6 +112,46 @@ fn state(shell: &Shell) -> Value {
     })
 }
 
+/// The keys a script entry stands for: a named key or a chord is one press, and a word is typed one
+/// character at a time, because that is what the golden recorded — a state after every key.
+fn parts_of(key: &str) -> Vec<String> {
+    const NAMED: &[&str] = &[
+        "tab",
+        "enter",
+        "escape",
+        "backspace",
+        "delete",
+        "insert",
+        "space",
+        "home",
+        "end",
+        "pageup",
+        "pagedown",
+        "left",
+        "right",
+        "up",
+        "down",
+        "minus",
+        "plus",
+        "f1",
+        "f2",
+        "f3",
+        "f4",
+        "f5",
+        "f6",
+        "f7",
+        "f8",
+        "f9",
+        "f10",
+        "f11",
+        "f12",
+    ];
+    if key.chars().count() == 1 || key.contains('+') || NAMED.contains(&key) {
+        return vec![key.to_owned()];
+    }
+    key.chars().map(String::from).collect()
+}
+
 /// A key, as the golden spells it: one of the terminal's named keys, or a character.
 fn press(shell: &mut Shell, key: &str) {
     let named = match key {
@@ -200,17 +240,35 @@ fn the_same_keys_reach_the_same_map() {
             &format!("{name}[0]"),
             &mut steps,
         );
-        for (index, key) in keys.iter().enumerate() {
-            press(&mut shell, key);
-            differences(
-                &states[index + 1],
-                &state(&shell),
-                &format!("{name}[{}: {key}]", index + 1),
-                &mut steps,
-            );
+        // the golden holds a state after every key, and a word is several keys: the same expansion
+        // the generator makes, so an index into one is an index into the other
+        let mut at = 1;
+        for key in &keys {
+            for part in parts_of(key) {
+                press(&mut shell, &part);
+                match states.get(at) {
+                    Some(wanted) => differences(
+                        wanted,
+                        &state(&shell),
+                        &format!("{name}[{at}: {part}]"),
+                        &mut steps,
+                    ),
+                    None => steps.push(format!("{name}[{at}: {part}]: no such state")),
+                }
+                at += 1;
+                if !steps.is_empty() {
+                    break;
+                }
+            }
             if !steps.is_empty() {
                 break;
             }
+        }
+        if steps.is_empty() && at != states.len() {
+            steps.push(format!(
+                "{name}: {} states in the golden, {at} keys replayed",
+                states.len()
+            ));
         }
         failures.extend(steps);
     }

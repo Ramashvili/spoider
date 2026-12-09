@@ -24,11 +24,19 @@ joined emoji, and it is the old behaviour that looks wrong.
 
 ## The shell, compared key by key
 
-`tests/corpus/golden/scenarios.json` is written by `tools/scenario_golden.py`, which replays sixteen
+`tests/corpus/golden/scenarios.json` is written by `tools/scenario_golden.py`, which replays twenty
 scripts of keys through the old program and records the state after every key: the cells and their
 words, marks and folds, the cursor, the picks, the stack, the settings, and whether a find is
 running. `crates/tui/tests/scenarios.rs` replays the same scripts through the Rust shell and compares
 every state. Every one of them agrees.
+
+A script entry that is not a key name is a word, and it is pressed one character at a time, so the
+golden holds a state after every keystroke — a cell typed into is compared letter by letter, with the
+box growing under it. Four of the scripts are long on purpose: a run cut and pasted under another
+branch then undone and redone; a panel entry renamed, marked, folded, moved and given a child; a cut
+rearranged inside the panel and deleted from it; three cells typed one after another and taken back
+one at a time. Those found that making a cell and typing its name were two steps here and one step in
+the old program, which is what `^Z` a reader presses is about.
 
 Two things are compared in the old program's vocabulary rather than ours, and both are spelling:
 
