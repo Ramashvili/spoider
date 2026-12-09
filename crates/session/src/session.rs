@@ -5,7 +5,7 @@
 //! say something about a change it refused asks first (`movable_under`), because an action that
 //! quietly takes an undo step for nothing makes `^Z` walk through edits that never happened.
 
-use spoider_core::Document;
+use spoider_core::{Document, Shape};
 
 use crate::history::History;
 use crate::place::Place;
@@ -224,6 +224,94 @@ impl Session {
         self.rebuild();
         self.selection.hold(ids);
         true
+    }
+
+    /// The cell an arrow reaches: the hierarchy first, the picture when the hierarchy has nothing to
+    /// say, and a relative whenever the canvas lands on one.
+    ///
+    /// The shapes disagree about which way is which. Where the levels are sideways — spider, branch,
+    /// branch-left — up and down walk the siblings and left and right go in and out. Where the levels
+    /// are stacked — pyramid, bush, column — it is the other way round.
+    pub fn go(&mut self, dx: i32, dy: i32) -> bool {
+        let here = self.selection.selected.clone();
+        let shape = self.document.layout;
+        let level_is_sideways = !matches!(shape, Shape::Pyramid | Shape::Bush | Shape::Column);
+        let mut target = here.clone();
+
+        if dy != 0 {
+            let goes_in = if level_is_sideways {
+                false
+            } else {
+                // pyramid: up is the parent and down the child; bush: the other way; column: a list
+                // a pyramid and an outline hang their children below, so down goes in; a bush is
+                // the other way up, so up does
+                matches!(
+                    (shape, dy < 0),
+                    (Shape::Pyramid | Shape::Column, false) | (Shape::Bush, true)
+                )
+            };
+            target = if level_is_sideways {
+                crate::nav::to_sibling(&self.tree, &here, if dy < 0 { -1 } else { 1 })
+            } else if goes_in {
+                self.child_towards(&here, dx, dy)
+            } else {
+                crate::nav::to_parent(&self.tree, &here)
+            };
+        } else if dx != 0 {
+            if !level_is_sideways {
+                target = crate::nav::to_sibling(&self.tree, &here, dx);
+            } else if self.tree.parent_of(&here).is_none() {
+                target = self.child_on_side(&here, dx);
+            } else if crate::nav::side(&self.tree, shape, &here) < 0 {
+                // a left-hand branch: left goes deeper, right comes back towards the root
+                target = if dx < 0 {
+                    self.child_towards(&here, dx, dy)
+                } else {
+                    crate::nav::to_parent(&self.tree, &here)
+                };
+            } else {
+                target = if dx < 0 {
+                    crate::nav::to_parent(&self.tree, &here)
+                } else {
+                    self.child_towards(&here, dx, dy)
+                };
+            }
+        }
+
+        // a relative is a better answer than a neighbour that happens to be drawn nearby
+        let reached =
+            if target != here && crate::nav::is_direct_relative(&self.tree, &here, &target) {
+                target
+            } else {
+                let layout = self.layout();
+                crate::canvas::towards(&self.tree, &layout, &here, dx, dy).unwrap_or(target)
+            };
+        if reached == here {
+            return false;
+        }
+        self.selection.select(&reached);
+        true
+    }
+
+    /// The layout the arrows move in, computed from the document as it stands.
+    #[must_use]
+    pub fn layout(&self) -> spoider_core::Layout {
+        spoider_core::compute(
+            &self.document.root,
+            self.document.spacing,
+            self.document.layout,
+        )
+    }
+
+    /// Going to a child: the one the picture puts under the arrow, else the first.
+    fn child_towards(&self, here: &str, dx: i32, dy: i32) -> String {
+        let layout = self.layout();
+        crate::canvas::child_towards(&layout, self.tree.children_of(here), here, dx, dy)
+            .unwrap_or_else(|| crate::nav::to_child(&self.tree, here))
+    }
+
+    fn child_on_side(&self, here: &str, dx: i32) -> String {
+        crate::nav::to_child_on_side(&self.tree, here, dx)
     }
 
     /// Walk one step back.
@@ -525,5 +613,75 @@ mod cut_tests {
             "the step put the branch back"
         );
         assert_eq!(session.stack_depth(), 0, "and emptied the stack with it");
+    }
+}
+
+#[cfg(test)]
+mod go_tests {
+    use super::*;
+    use std::path::Path;
+
+    fn session(name: &str) -> Session {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/corpus/maps")
+            .join(format!("{name}.spoider"));
+        Session::new(Document::load(&path).expect("the fixture loads"))
+    }
+
+    #[test]
+    fn sideways_shapes_walk_their_siblings_with_up_and_down() {
+        let mut session = session("shape-spider");
+        let root = session.tree.root().to_owned();
+        let children = session.tree.children_of(&root).to_vec();
+        session.selection.select(&children[0]);
+        assert!(session.go(0, 1));
+        assert_eq!(
+            session.selection.selected, children[1],
+            "down is the next sibling"
+        );
+        assert!(session.go(0, -1));
+        assert_eq!(
+            session.selection.selected, children[0],
+            "and up is the one before"
+        );
+    }
+
+    #[test]
+    fn sideways_shapes_go_in_and_out_with_left_and_right() {
+        let mut session = session("shape-spider");
+        let root = session.tree.root().to_owned();
+        let children = session.tree.children_of(&root).to_vec();
+        session.selection.select(&children[0]);
+        assert!(session.go(1, 0));
+        let reached = session.selection.selected.clone();
+        assert_eq!(
+            session.tree.parent_of(&reached),
+            Some(children[0].as_str()),
+            "right goes into the branch"
+        );
+        assert!(session.go(-1, 0));
+        assert_eq!(
+            session.selection.selected, children[0],
+            "and left comes back out"
+        );
+    }
+
+    #[test]
+    fn a_leaf_with_nowhere_to_go_changes_nothing() {
+        let mut session = session("notes");
+        let root = session.tree.root().to_owned();
+        // the deepest cell of the last branch: no children, and nothing drawn past it
+        let mut leaf = root.clone();
+        while let Some(child) = session.tree.children_of(&leaf).last() {
+            leaf = child.clone();
+        }
+        session.selection.select(&leaf);
+        let before = session.selection.selected.clone();
+        let moved = session.go(1, 0);
+        assert_eq!(
+            moved,
+            session.selection.selected != before,
+            "an arrow says whether it moved"
+        );
     }
 }

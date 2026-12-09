@@ -1,0 +1,19 @@
+[package]
+name = "spoider-tui"
+description = "The map on a terminal: the shells, the camera and the loop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "spoider"
+path = "src/main.rs"
+
+[dependencies]
+spoider-core = { path = "../core" }
+spoider-session = { path = "../session" }
+crossterm = { version = "0.28", default-features = false, features = ["events", "windows"] }
+
+[lints.rust]
+unsafe_code = "forbid"
