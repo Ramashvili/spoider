@@ -604,16 +604,11 @@ fn run(mut shell: Shell) -> io::Result<()> {
     // answer simply ignores the request.
     let enhanced = terminal::supports_keyboard_enhancement().unwrap_or(false);
     if enhanced {
-        execute!(
-            out,
-            event::PushKeyboardEnhancementFlags(
-                event::KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
-            )
-        )?;
+        push_keys(&mut out)?;
     }
-    let result = loop_there(&mut shell, &settings, &mut out);
+    let result = loop_there(&mut shell, &settings, &mut out, enhanced);
     if enhanced {
-        execute!(out, event::PopKeyboardEnhancementFlags)?;
+        pop_keys(&mut out)?;
     }
     execute!(out, cursor::Show, terminal::LeaveAlternateScreen)?;
     terminal::disable_raw_mode()?;
@@ -622,7 +617,30 @@ fn run(mut shell: Shell) -> io::Result<()> {
 
 /// Hand the terminal to the editor on the config file, and write the defaults first if there is no
 /// file yet: a file that does not exist is not a thing an editor opens.
-fn edit_config(settings: &config::Settings) -> io::Result<()> {
+/// Ask the terminal to stop reporting keys the way this program asked for, and start again after.
+///
+/// The keyboard-enhancement protocol is a *mode of the terminal*, not of our screen: it stays on
+/// while another program holds the terminal, and that program then receives `CSI u` sequences
+/// where it wanted a plain arrow. `nano` calls them "Unknown sequence" and stops moving. So the
+/// flags come out before the editor starts and go back in when it is done.
+fn pop_keys(out: &mut impl Write) -> io::Result<()> {
+    execute!(out, event::PopKeyboardEnhancementFlags)
+}
+
+fn push_keys(out: &mut impl Write) -> io::Result<()> {
+    execute!(
+        out,
+        event::PushKeyboardEnhancementFlags(
+            event::KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
+        )
+    )
+}
+
+fn edit_config(
+    settings: &config::Settings,
+    enhanced: bool,
+    out: &mut impl Write,
+) -> io::Result<()> {
     let Some(path) = config::config_path() else {
         return Ok(());
     };
@@ -639,11 +657,20 @@ fn edit_config(settings: &config::Settings) -> io::Result<()> {
         .or_else(|_| std::env::var("EDITOR"))
         .unwrap_or_else(|_| "vi".to_owned());
     let _ = settings;
+    // the terminal is handed over in the state a program started from a shell expects
+    if enhanced {
+        pop_keys(out)?;
+    }
+    execute!(out, cursor::Show)?;
     terminal::disable_raw_mode()?;
-    execute!(io::stdout(), terminal::LeaveAlternateScreen)?;
+    execute!(out, terminal::LeaveAlternateScreen)?;
     let status = std::process::Command::new(&editor).arg(&path).status();
-    execute!(io::stdout(), terminal::EnterAlternateScreen, cursor::Hide)?;
+    execute!(out, terminal::EnterAlternateScreen, cursor::Hide)?;
     terminal::enable_raw_mode()?;
+    if enhanced {
+        push_keys(out)?;
+    }
+    out.flush()?;
     match status {
         Ok(_) => Ok(()),
         Err(error) => {
@@ -657,6 +684,7 @@ fn loop_there(
     shell: &mut Shell,
     settings: &config::Settings,
     out: &mut impl Write,
+    enhanced: bool,
 ) -> io::Result<()> {
     let mut dirty = true;
     loop {
@@ -681,7 +709,7 @@ fn loop_there(
                     Outcome::Config => {
                         // the settings are the config file, and the settings are edited where the
                         // reader edits files: the terminal is handed over and taken back
-                        edit_config(settings)?;
+                        edit_config(settings, enhanced, out)?;
                         dirty = true;
                     }
                     Outcome::Redraw => {
@@ -697,5 +725,28 @@ fn loop_there(
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The keyboard-enhancement flags are a mode of the *terminal*, not of our screen: they stay on
+    /// while another program holds it, and that program then gets `CSI u` where it wanted an arrow,
+    /// which is how nano ends up saying "Unknown sequence" and refusing to move. So the pair below
+    /// is what hands the terminal over and takes it back, and it is asserted on the bytes because
+    /// the ordering is the whole point.
+    #[test]
+    fn the_editor_is_handed_a_plain_terminal() {
+        let mut popped: Vec<u8> = Vec::new();
+        pop_keys(&mut popped).unwrap();
+        let mut pushed: Vec<u8> = Vec::new();
+        push_keys(&mut pushed).unwrap();
+        let popped = String::from_utf8_lossy(&popped).into_owned();
+        let pushed = String::from_utf8_lossy(&pushed).into_owned();
+        assert!(popped.starts_with("\u{1b}[<"), "the pop sequence: {popped:?}");
+        assert!(pushed.starts_with("\u{1b}[>"), "the push sequence: {pushed:?}");
+        assert_ne!(popped, pushed);
     }
 }
