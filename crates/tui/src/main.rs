@@ -10,7 +10,7 @@ use crossterm::{cursor, execute, terminal};
 use spoider_core::{Document, Node};
 use spoider_session::Session;
 use spoider_tui::config;
-use spoider_tui::shell::{Outcome, Shell};
+use spoider_tui::shell::{self, Outcome, Shell};
 use spoider_tui::{chord_of, draw, paint};
 
 /// The three things a script may ask of a map.
@@ -588,7 +588,7 @@ fn standalone(session: &Session, width: i32, height: i32) -> io::Result<String> 
 }
 
 fn run(mut shell: Shell) -> io::Result<()> {
-    let settings = config::load();
+    let mut settings = config::load();
     shell.autosave = settings.autosave;
     shell.justify_width = settings.justify_width;
     let mut out = io::stdout();
@@ -606,7 +606,7 @@ fn run(mut shell: Shell) -> io::Result<()> {
     if enhanced {
         push_keys(&mut out)?;
     }
-    let result = loop_there(&mut shell, &settings, &mut out, enhanced);
+    let result = loop_there(&mut shell, &mut settings, &mut out, enhanced);
     if enhanced {
         pop_keys(&mut out)?;
     }
@@ -682,7 +682,7 @@ fn edit_config(
 
 fn loop_there(
     shell: &mut Shell,
-    settings: &config::Settings,
+    settings: &mut config::Settings,
     out: &mut impl Write,
     enhanced: bool,
 ) -> io::Result<()> {
@@ -691,6 +691,17 @@ fn loop_there(
         if dirty {
             shell.frame(out, terminal::size()?)?;
             dirty = false;
+        }
+        // a notice with a time on it is a deadline the loop has to wake for, or the line would stay
+        // until the next key and a confirmation would outlive the thing it confirmed
+        if let Some(until) = shell.notice_deadline() {
+            let left = until.saturating_duration_since(std::time::Instant::now());
+            if !event::poll(left)? {
+                if shell.expire_notice() {
+                    dirty = true;
+                }
+                continue;
+            }
         }
         match event::read()? {
             Event::Resize(_, _) => dirty = true,
@@ -708,8 +719,13 @@ fn loop_there(
                     Outcome::Quit => return Ok(()),
                     Outcome::Config => {
                         // the settings are the config file, and the settings are edited where the
-                        // reader edits files: the terminal is handed over and taken back
+                        // reader edits files: the terminal is handed over and taken back, and the
+                        // file is read again on the way in, because that is what was just edited
                         edit_config(settings, enhanced, out)?;
+                        *settings = config::load();
+                        shell.autosave = settings.autosave;
+                        shell.justify_width = settings.justify_width;
+                        shell.say("config reloaded", shell::Severity::Information, shell::NOTE);
                         dirty = true;
                     }
                     Outcome::Redraw => {
@@ -745,8 +761,14 @@ mod tests {
         push_keys(&mut pushed).unwrap();
         let popped = String::from_utf8_lossy(&popped).into_owned();
         let pushed = String::from_utf8_lossy(&pushed).into_owned();
-        assert!(popped.starts_with("\u{1b}[<"), "the pop sequence: {popped:?}");
-        assert!(pushed.starts_with("\u{1b}[>"), "the push sequence: {pushed:?}");
+        assert!(
+            popped.starts_with("\u{1b}[<"),
+            "the pop sequence: {popped:?}"
+        );
+        assert!(
+            pushed.starts_with("\u{1b}[>"),
+            "the push sequence: {pushed:?}"
+        );
         assert_ne!(popped, pushed);
     }
 }

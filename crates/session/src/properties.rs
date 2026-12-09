@@ -71,7 +71,8 @@ fn tree_depth(node: &Node) -> usize {
     1 + node.children.iter().map(tree_depth).max().unwrap_or(0)
 }
 
-fn shape_name(shape: spoider_core::Shape) -> &'static str {
+#[must_use]
+pub fn shape_name(shape: spoider_core::Shape) -> &'static str {
     match shape {
         spoider_core::Shape::Spider => "spider",
         spoider_core::Shape::Branch => "branch right",

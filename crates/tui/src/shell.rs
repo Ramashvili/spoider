@@ -5,6 +5,7 @@
 //! it replaces.
 
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use spoider_session::Session;
 use spoider_session::keys;
@@ -19,6 +20,46 @@ pub enum Outcome {
     Nothing,
     /// Hand the terminal to the editor on the config file, then reload it.
     Config,
+}
+
+/// How long a notice stays: a confirmation is quick, a refusal is worth reading, and something that
+/// went wrong stays longer still. The numbers are the reference's.
+pub const QUICK: f64 = 2.0;
+pub const NOTE: f64 = 6.0;
+pub const FAILURE: f64 = 10.0;
+
+/// What a notice means, which picks its colour: the terminal's own, never a named one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Severity {
+    Information,
+    Warning,
+    Error,
+}
+
+impl Severity {
+    fn style(self) -> &'static str {
+        match self {
+            Self::Information => "bright_green reverse",
+            Self::Warning => "bright_yellow reverse",
+            Self::Error => "bright_red reverse",
+        }
+    }
+}
+
+/// What just happened, on one line above the bar of keys, where nano puts its messages.
+#[derive(Debug, Clone)]
+pub struct Notice {
+    pub text: String,
+    pub style: &'static str,
+    /// When it is taken back. A notice with none is the one the reader has to act on.
+    pub until: Option<Instant>,
+}
+
+/// One line, whatever was handed over: a notice is a row, and a line break in a cell's text would
+/// join two words into a sentence nobody wrote.
+#[must_use]
+pub fn one_line(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// A page over the map: help, the file's properties, the settings.
@@ -108,6 +149,11 @@ pub struct Shell {
     pub autosave: bool,
     /// Where the help page is scrolled to, in rows from its top.
     pub page_top: usize,
+    /// What just happened, if anything has and its time is not up.
+    pub notice: Option<Notice>,
+    /// How many things have been said: a key that only said something still changed the screen, and
+    /// the loop redraws on that, because a notice nobody draws is a notice nobody reads.
+    pub notice_seq: u64,
 }
 
 impl Shell {
@@ -132,15 +178,60 @@ impl Shell {
             page: None,
             show_properties: false,
             page_top: 0,
+            notice: None,
+            notice_seq: 0,
             justify_width: 40,
             autosave: false,
         }
+    }
+
+    /// Say one thing, and take it back after its time.
+    pub fn say(&mut self, text: impl AsRef<str>, severity: Severity, seconds: f64) {
+        let text = one_line(text.as_ref());
+        if text.is_empty() {
+            return;
+        }
+        self.notice_seq = self.notice_seq.wrapping_add(1);
+        self.notice = Some(Notice {
+            text,
+            style: severity.style(),
+            until: Some(Instant::now() + Duration::from_secs_f64(seconds)),
+        });
+    }
+
+    /// When the notice on the line runs out, if one is running.
+    #[must_use]
+    pub fn notice_deadline(&self) -> Option<Instant> {
+        self.notice.as_ref().and_then(|notice| notice.until)
+    }
+
+    /// Take the notice back once its time is up, and say whether the screen has to be redrawn.
+    pub fn expire_notice(&mut self) -> bool {
+        let run_out = self
+            .notice
+            .as_ref()
+            .and_then(|notice| notice.until)
+            .is_some_and(|until| Instant::now() >= until);
+        if run_out {
+            self.notice = None;
+        }
+        run_out
     }
 
     /// One key, as the tables spell it: `ctrl+k`, `shift+down`, `enter`, `=`, `e`.
     ///
     /// `character` is the character the key types, when it types one.
     pub fn press(&mut self, chord: &str, character: Option<char>) -> Outcome {
+        let said = self.notice_seq;
+        let outcome = self.answer_or_act(chord, character);
+        if outcome == Outcome::Nothing && self.notice_seq != said {
+            // a key that changed nothing but said something has still changed the screen
+            return Outcome::Redraw;
+        }
+        outcome
+    }
+
+    fn answer_or_act(&mut self, chord: &str, character: Option<char>) -> Outcome {
         if self.page.is_some() {
             // the page scrolls like a pager; any other key closes it, so a reader who opened it to
             // look is never stuck in it
@@ -239,6 +330,11 @@ impl Shell {
                     } else {
                         self.session.find_matches();
                     }
+                } else if prompt.text.trim().is_empty() {
+                    self.say("nothing to find", Severity::Warning, NOTE);
+                } else {
+                    let query = prompt.text.clone();
+                    self.say(format!("no match for '{query}'"), Severity::Warning, NOTE);
                 }
                 Outcome::Redraw
             }
@@ -248,9 +344,7 @@ impl Shell {
                     return Outcome::Redraw;
                 }
                 self.path = target;
-                if self.save().is_ok() {
-                    self.session.mark_saved();
-                }
+                self.write_here();
                 Outcome::Redraw
             }
             PromptKind::Marks => {
@@ -333,13 +427,19 @@ impl Shell {
                 true
             }
             Some("settings") => return Outcome::Config,
-            Some("toggle_stack") => self.session.open_stack(),
+            Some("toggle_stack") => {
+                let opened = self.session.open_stack();
+                if !opened {
+                    self.say("stack empty, nothing to see", Severity::Warning, NOTE);
+                }
+                opened
+            }
             Some("search") => {
                 self.prompt = Some(Prompt::new(PromptKind::Search, "Search:", ""));
                 true
             }
-            Some("next_match") => self.session.jump_to_match(1),
-            Some("previous_match") => self.session.jump_to_match(-1),
+            Some("next_match") => self.walk_match(1),
+            Some("previous_match") => self.walk_match(-1),
             Some("mark") => self.session.cycle_mark(),
             Some("set_marks") => {
                 let marks = self.session.document.marks.join(" ");
@@ -367,7 +467,13 @@ impl Shell {
                     true
                 })
             }
-            Some("copy") => self.session.copy_cell_text(),
+            Some("copy") => {
+                let copied = self.session.copy_cell_text();
+                if copied {
+                    self.say("cell text copied", Severity::Information, QUICK);
+                }
+                copied
+            }
             Some("go_left") => self.session.go(-1, 0),
             Some("go_right") => self.session.go(1, 0),
             Some("go_up") => self.session.go(0, -1),
@@ -383,13 +489,60 @@ impl Shell {
             Some("bottom_sibling") => self.session.go_sibling_edge(true),
             Some("move_up") => self.session.reorder(-1),
             Some("move_down") => self.session.reorder(1),
-            Some("cut") => self.session.cut(),
-            Some("paste") => self.session.paste(),
+            Some("cut") => {
+                if self.cursor_is_root() {
+                    self.say("the root node cannot be cut", Severity::Warning, NOTE);
+                    false
+                } else {
+                    let before = self.session.stack_depth();
+                    let moved = self.session.cut();
+                    let taken = self.session.stack_depth().saturating_sub(before);
+                    if moved {
+                        if taken == 1 {
+                            self.say("cut onto the stack", Severity::Information, NOTE);
+                        } else {
+                            self.say(
+                                format!("{taken} cells cut onto the stack"),
+                                Severity::Information,
+                                NOTE,
+                            );
+                        }
+                    }
+                    moved
+                }
+            }
+            Some("paste") => {
+                let moved = self.session.paste();
+                if moved {
+                    self.say("pasted from the stack", Severity::Information, NOTE);
+                } else {
+                    self.say("nothing to paste", Severity::Warning, NOTE);
+                }
+                moved
+            }
             Some("fold") => self.session.toggle_fold(),
             Some("spacing_more") => self.session.adjust_spacing(1),
             Some("spacing_less") => self.session.adjust_spacing(-1),
-            Some("layout") => self.session.cycle_layout(),
-            Some("colours") => self.session.cycle_colours(),
+            Some("layout") => {
+                let moved = self.session.cycle_layout();
+                if moved {
+                    let shape =
+                        spoider_session::properties::shape_name(self.session.document.layout);
+                    self.say(format!("layout: {shape}"), Severity::Information, QUICK);
+                }
+                moved
+            }
+            Some("colours") => {
+                let moved = self.session.cycle_colours();
+                if moved {
+                    let by = match self.session.document.colours {
+                        spoider_core::Colours::Depth => "depth",
+                        spoider_core::Colours::Family => "family",
+                    };
+                    self.say(format!("colours by {by}"), Severity::Information, QUICK);
+                }
+                moved
+            }
             Some("add_child") => {
                 let made = self.session.add_child();
                 self.session.begin_edit_fresh(&made);
@@ -403,20 +556,35 @@ impl Shell {
                 None => false,
             },
             Some("edit") => self.session.begin_edit(),
-            Some("delete") => self.session.delete(),
-            Some("undo") => self.session.undo(),
-            Some("redo") => self.session.redo(),
+            Some("delete") => {
+                if self.cursor_is_root() {
+                    self.say("the root node cannot be deleted", Severity::Warning, NOTE);
+                    false
+                } else {
+                    self.session.delete()
+                }
+            }
+            Some("undo") => {
+                let moved = self.session.undo();
+                if !moved {
+                    self.say("nothing to undo", Severity::Warning, QUICK);
+                }
+                moved
+            }
+            Some("redo") => {
+                let moved = self.session.redo();
+                if !moved {
+                    self.say("nothing to redo", Severity::Warning, QUICK);
+                }
+                moved
+            }
             Some("save") => {
                 // a buffer with no file asks for one, the way nano does
                 if !self.named() {
                     self.prompt = Some(Prompt::new(PromptKind::Write, "Write to:", ""));
                     return Outcome::Redraw;
                 }
-                let wrote = self.save().is_ok();
-                if wrote {
-                    self.session.mark_saved();
-                }
-                wrote
+                self.write_here()
             }
             _ => {
                 // `q` is the key a reader reaches for without being told, and it leaves the same way
@@ -468,6 +636,59 @@ impl Shell {
     }
 
     // -- the file --------------------------------------------------------------
+
+    /// Write the map and say so, or say why it could not be written.
+    fn write_here(&mut self) -> bool {
+        match self.save() {
+            Ok(()) => {
+                self.session.mark_saved();
+                let name = self.path.file_name().map_or_else(
+                    || self.path.to_string_lossy().into_owned(),
+                    |name| name.to_string_lossy().into_owned(),
+                );
+                self.say(
+                    format!("wrote {} nodes to {name}", self.session.document.count()),
+                    Severity::Information,
+                    NOTE,
+                );
+                true
+            }
+            Err(error) => {
+                self.say(
+                    format!("could not write {}: {error}", self.path.to_string_lossy()),
+                    Severity::Error,
+                    FAILURE,
+                );
+                false
+            }
+        }
+    }
+
+    /// Walk the matches, and say why nothing happened when nothing does.
+    fn walk_match(&mut self, delta: i32) -> bool {
+        if self.session.query.trim().is_empty() {
+            self.say(
+                "nothing to find: ^F searches first",
+                Severity::Warning,
+                NOTE,
+            );
+            return false;
+        }
+        if self.session.matches.is_empty() {
+            let query = self.session.query.clone();
+            self.say(format!("no match for '{query}'"), Severity::Warning, NOTE);
+            return false;
+        }
+        self.session.jump_to_match(delta)
+    }
+
+    /// Whether the cell the keys are on is the map's root, which cannot be cut or deleted.
+    fn cursor_is_root(&self) -> bool {
+        match self.session.panel.as_ref() {
+            Some(panel) => panel.selection.selected == spoider_session::panel::ROOT,
+            None => self.session.selection.selected == self.session.document.root.id,
+        }
+    }
 
     /// Write the map where the shell says it lives, with the cursor where the reader left it.
     ///
@@ -584,6 +805,24 @@ impl Shell {
         for (index, row) in rows.iter().enumerate() {
             paint::paint_segments(out, row, first + u16::try_from(index).unwrap_or(0), width)?;
         }
+        if let Some(notice) = self.notice.as_ref() {
+            if self.prompt.is_none() {
+                // the band is the sentence plus one column of air each side, centred, on the row
+                // above the keys: the price of not moving anything is that a short window puts it
+                // over the map's last row, which is what the reference does too
+                let band = (i32::try_from(spoider_core::text_width(&notice.text)).unwrap_or(0) + 2)
+                    .min(width);
+                let row = first.saturating_sub(1).max(1);
+                let x = u16::try_from(((width - band) / 2).max(0)).unwrap_or(0);
+                paint::paint_at(
+                    out,
+                    &[(format!(" {} ", notice.text), notice.style.to_owned())],
+                    x,
+                    row,
+                    band,
+                )?;
+            }
+        }
         if let Some(prompt) = self.prompt.as_ref() {
             let mut row: chrome::Row =
                 vec![(format!(" {} ", prompt.label), chrome::CAP_STYLE.to_owned())];
@@ -693,5 +932,50 @@ pub fn worded_as(number: usize, one: &str, many: &str) -> String {
         format!("{number} {one}")
     } else {
         format!("{number} {many}")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn shell() -> Shell {
+        let document = spoider_core::Document::empty(spoider_core::Node {
+            id: "root".to_owned(),
+            text: "a map".to_owned(),
+            ..spoider_core::Node::default()
+        });
+        Shell::new_buffer(Session::new(document))
+    }
+
+    #[test]
+    fn a_notice_is_one_line_in_the_colour_of_its_meaning() {
+        let mut shell = shell();
+        shell.say("two\nlines\tand a tab", Severity::Warning, NOTE);
+        let notice = shell.notice.as_ref().expect("something was said");
+        assert_eq!(notice.text, "two lines and a tab");
+        assert_eq!(notice.style, "bright_yellow reverse");
+        assert!(notice.until.is_some(), "it is taken back after its time");
+    }
+
+    #[test]
+    fn a_notice_runs_out_and_says_the_screen_must_be_drawn_again() {
+        let mut shell = shell();
+        shell.say("gone in a moment", Severity::Information, 0.0);
+        assert!(shell.notice.is_some());
+        assert!(shell.expire_notice(), "the screen has to be redrawn");
+        assert!(shell.notice.is_none());
+        assert!(!shell.expire_notice(), "nothing left to expire");
+    }
+
+    #[test]
+    fn a_key_that_only_says_something_still_marks_the_screen_dirty() {
+        let mut shell = shell();
+        // `C-u` with nothing on the stack changes no document and says why
+        assert_eq!(shell.press("ctrl+u", None), Outcome::Redraw);
+        assert_eq!(
+            shell.notice.as_ref().map(|n| n.text.as_str()),
+            Some("nothing to paste")
+        );
     }
 }
