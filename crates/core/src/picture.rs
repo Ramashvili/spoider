@@ -416,10 +416,15 @@ pub fn caret_cell(box_: &Placed, node: &Node, editing: Editing, walls: bool) -> 
     let caret = editing.caret.min(text.chars().count());
     let before: String = text.chars().take(caret).collect();
     let line = before.matches('\n').count();
+    // how far into its line the caret sits, in cells: the column the words before it take up
+    let column = match before.rfind('\n') {
+        Some(at) => text_width(&before[at + 1..]),
+        None => text_width(&before),
+    };
     let left = if walls { box_.x + 1 } else { box_.x };
     let top = if walls { box_.y + 1 } else { box_.y };
     Some((
-        left + PAD + mark_cells(node),
+        left + PAD + mark_cells(node) + i32::try_from(column).unwrap_or(0),
         top + i32::try_from(line).unwrap_or(0),
     ))
 }
@@ -842,4 +847,79 @@ fn centre_x(box_: &Placed) -> i32 {
 
 fn centre_y(box_: &Placed) -> i32 {
     box_.y + box_.h / 2
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::layout::{Flow, Placed};
+
+    fn placed(x: i32, y: i32) -> Placed {
+        Placed {
+            id: "cell".to_owned(),
+            x,
+            y,
+            w: 17,
+            h: 3,
+            depth: 0,
+            side: 1,
+            flow: Flow::Right,
+        }
+    }
+
+    fn node(text: &str) -> Node {
+        Node {
+            id: "cell".to_owned(),
+            text: text.to_owned(),
+            ..Node::default()
+        }
+    }
+
+    #[test]
+    fn the_caret_hangs_where_the_words_before_it_end() {
+        let box_ = placed(3, 2);
+        let node = node("hello world");
+        let editing = Editing {
+            id: "cell",
+            text: "hello world",
+            caret: 5,
+            selection: None,
+            overwrite: false,
+        };
+        // the box's text origin, then the words before the caret: `hello`
+        assert_eq!(caret_cell(&box_, &node, editing, true), Some((10, 3)));
+    }
+
+    #[test]
+    fn the_caret_follows_the_line_it_is_on() {
+        let box_ = placed(0, 0);
+        let node = node("ab\ncd");
+        let editing = Editing {
+            id: "cell",
+            text: "ab\ncd",
+            caret: 4,
+            selection: None,
+            overwrite: false,
+        };
+        assert_eq!(
+            caret_cell(&box_, &node, editing, true),
+            Some((1 + PAD + 1, 1 + 1))
+        );
+    }
+
+    #[test]
+    fn a_wide_glyph_counts_for_the_columns_it_takes() {
+        let box_ = placed(0, 0);
+        let node = node("❓ x");
+        let editing = Editing {
+            id: "cell",
+            text: "❓ x",
+            caret: 2,
+            selection: None,
+            overwrite: false,
+        };
+        // the glyph takes two columns and the space after it one: the caret sits past both
+        let (x, _) = caret_cell(&box_, &node, editing, true).expect("a caret");
+        assert_eq!(x, 1 + PAD + mark_cells(&node) + 3);
+    }
 }

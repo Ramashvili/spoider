@@ -5,7 +5,9 @@
 //! key, asks the session what it means, and draws again.
 
 pub mod camera;
+pub mod draw;
 pub mod paint;
 pub mod style;
 
 pub use camera::Camera;
+pub use draw::draw;
