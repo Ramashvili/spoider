@@ -57,11 +57,18 @@ fn a_file_that_is_not_a_map_is_refused_with_a_reason() {
 }
 
 #[test]
-fn no_map_named_says_so() {
+fn a_map_without_a_terminal_says_so() {
+    // no file means a new buffer, which needs a screen: a pipe gets a sentence naming what does work
     let output = Command::new(env!("CARGO_BIN_EXE_spoider"))
         .output()
         .expect("the binary runs");
-    assert_eq!(output.status.code(), Some(2));
-    let complaint = String::from_utf8_lossy(&output.stderr);
-    assert!(complaint.contains("which map"), "{complaint:?}");
+    assert!(
+        !output.status.success(),
+        "it cannot open a buffer in a pipe"
+    );
+    let said = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        said.contains("terminal") && said.contains("--print"),
+        "it says what is wrong and what to use: {said:?}"
+    );
 }

@@ -59,7 +59,7 @@ editing a map without opening it:
 /// What the command line asked for.
 enum Job {
     Open {
-        path: PathBuf,
+        path: Option<PathBuf>,
         at: Option<String>,
     },
     Print {
@@ -110,7 +110,10 @@ fn main() -> ExitCode {
             with_stack,
             force,
         }) => export(&path, &format, &out, with_stack, force),
-        Ok(Job::Open { path, at }) => open(path, at),
+        Ok(Job::Open { path, at }) => match path {
+            Some(path) => open(path, at),
+            None => open_new(at),
+        },
         Err(problem) => {
             eprintln!("spoider: {problem}\n\n{USAGE}");
             ExitCode::from(2)
@@ -192,8 +195,13 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Job, String> {
             other => return Err(format!("{other}: one map at a time")),
         }
     }
+    // reading and editing need a file; opening does not, and a new buffer is what `spoider` with
+    // no argument has always been
+    if path.is_none() && (print || format.is_some() || verb.is_some()) {
+        return Err("reading or editing a map needs one: spoider <map.spoider>".to_owned());
+    }
     let Some(path) = path else {
-        return Err("which map? give it a file: spoider <map.spoider>".to_owned());
+        return Ok(Job::Open { path: None, at });
     };
     if print {
         return Ok(Job::Print { path, at });
@@ -232,7 +240,10 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<Job, String> {
             force,
         });
     }
-    Ok(Job::Open { path, at })
+    Ok(Job::Open {
+        path: Some(path),
+        at,
+    })
 }
 
 /// True when a word can only be an address: child numbers, or an `s` and child numbers.
@@ -520,6 +531,23 @@ fn render(path: &PathBuf) -> ExitCode {
     }
 }
 
+/// A buffer with no file: a root with a name, and `^S` asks where it goes.
+fn open_new(at: Option<String>) -> ExitCode {
+    let document = Document::empty(Node {
+        id: spoider_core::new_id(),
+        text: "Mind map".to_owned(),
+        ..Node::default()
+    });
+    let _ = at;
+    match run(Shell::new_buffer(Session::new(document))) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("spoider: {error}");
+            ExitCode::from(1)
+        }
+    }
+}
+
 fn open(path: PathBuf, at: Option<String>) -> ExitCode {
     let document = match Document::load(&path) {
         Ok(document) => document,
@@ -564,7 +592,12 @@ fn run(mut shell: Shell) -> io::Result<()> {
     shell.autosave = settings.autosave;
     shell.justify_width = settings.justify_width;
     let mut out = io::stdout();
-    terminal::enable_raw_mode()?;
+    terminal::enable_raw_mode().map_err(|error| {
+        io::Error::new(
+            error.kind(),
+            format!("a terminal is needed to open a map ({error}); --print and --render work without one"),
+        )
+    })?;
     execute!(out, terminal::EnterAlternateScreen, cursor::Hide)?;
     // Ask the terminal to say a modified key apart from a plain one. Without this, `shift+enter`
     // arrives as `enter` and finishes the cell instead of starting a line. A terminal that cannot

@@ -76,7 +76,10 @@ every corpus map, and `crates/core/tests/roundtrip.rs` compares the port's bytes
 fixtures under `tests/corpus/maps/` are *inputs*, and some were written before a field existed, so
 they do not match a save — which is the point of keeping the two apart.
 
+A buffer with no file — `spoider` with no argument, the root named `Mind map` and `New Buffer` in the
+bar — asks where to write on the first `^S`, as the old one does.
+
 What this build's command line still does not have, and the old one does: `--export svg` (a drawing
 needs a typeface and a palette and the machinery that lays one out), `--demo`, `--install-desktop`,
-`--palette` and `--font`, and starting a *new* buffer when no path is given. The picture the old build
-never printed is `--render` here, because `--print` means the document in both.
+and `--palette` and `--font`, which only mean something to an svg. The picture the old build never
+printed is `--render` here, because `--print` means the document in both.

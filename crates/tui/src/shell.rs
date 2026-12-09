@@ -95,6 +95,8 @@ impl Prompt {
 /// The map, the file it came from, and whatever is open over it.
 pub struct Shell {
     pub session: Session,
+    /// Where the map lives; empty while it is a buffer with no file yet, which is what `spoider`
+    /// with no argument opens.
     pub path: PathBuf,
     pub prompt: Option<Prompt>,
     pub page: Option<Page>,
@@ -109,6 +111,18 @@ pub struct Shell {
 }
 
 impl Shell {
+    /// A buffer with no file behind it: `spoider` with no argument.
+    #[must_use]
+    pub fn new_buffer(session: Session) -> Self {
+        Self::new(session, PathBuf::new())
+    }
+
+    /// Whether this map has a file yet.
+    #[must_use]
+    pub fn named(&self) -> bool {
+        !self.path.as_os_str().is_empty()
+    }
+
     #[must_use]
     pub fn new(session: Session, path: PathBuf) -> Self {
         Self {
@@ -333,7 +347,11 @@ impl Shell {
                 true
             }
             Some("write") => {
-                let here = self.path.to_string_lossy().into_owned();
+                let here = if self.named() {
+                    self.path.to_string_lossy().into_owned()
+                } else {
+                    String::new()
+                };
                 self.prompt = Some(Prompt::new(PromptKind::Write, "Write to:", &here));
                 true
             }
@@ -389,6 +407,11 @@ impl Shell {
             Some("undo") => self.session.undo(),
             Some("redo") => self.session.redo(),
             Some("save") => {
+                // a buffer with no file asks for one, the way nano does
+                if !self.named() {
+                    self.prompt = Some(Prompt::new(PromptKind::Write, "Write to:", ""));
+                    return Outcome::Redraw;
+                }
                 let wrote = self.save().is_ok();
                 if wrote {
                     self.session.mark_saved();
@@ -449,8 +472,15 @@ impl Shell {
     /// Write the map where the shell says it lives, with the cursor where the reader left it.
     ///
     /// The file carries the cursor, so a map reopened puts the reader back: the live one, which is
-    /// the panel's while the panel has the keys.
+    /// the panel's while the panel has the keys. A buffer with no file yet cannot be written, and
+    /// says so rather than writing a file called nothing.
     pub fn save(&self) -> std::io::Result<()> {
+        if !self.named() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "this map has no file yet",
+            ));
+        }
         let mut document = self.session.document.clone();
         document.cursor = match self.session.panel.as_ref() {
             Some(panel) => panel.selection.selected.clone(),
@@ -503,10 +533,15 @@ impl Shell {
         if !self.session.query.trim().is_empty() {
             counts.push(worded_as(self.session.matches.len(), "match", "matches"));
         }
+        let where_ = if self.named() {
+            self.path.to_string_lossy().into_owned()
+        } else {
+            "New Buffer".to_owned()
+        };
         chrome::top_bar(
             width,
             env!("CARGO_PKG_VERSION"),
-            &self.path.to_string_lossy(),
+            &where_,
             &counts,
             self.session.dirty,
         )
