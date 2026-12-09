@@ -1,0 +1,62 @@
+{
+ "boxes": {
+  "000000000002": [
+   0,
+   1,
+   11,
+   3
+  ],
+  "000000000001": [
+   16,
+   0,
+   48,
+   4
+  ]
+ },
+ "cells": {
+  "000000000002": {
+   "right": {
+    "towards": "000000000001",
+    "nearest": "000000000001",
+    "child": "000000000001"
+   },
+   "left": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "down": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "up": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   }
+  },
+  "000000000001": {
+   "right": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": "000000000002",
+    "nearest": "000000000002",
+    "child": null
+   },
+   "down": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "up": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   }
+  }
+ }
+}

@@ -4,7 +4,10 @@
 //! an action means. Nothing here draws, opens a window or reads the clock at a resolution that
 //! matters, so behaviour can be tested with no screen in the tree.
 
+pub mod canvas;
 pub mod nav;
+pub mod selection;
 pub mod tree;
 
+pub use selection::Selection;
 pub use tree::Tree;
