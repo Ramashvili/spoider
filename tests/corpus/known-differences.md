@@ -86,6 +86,12 @@ and its place on the right. The keys are the same keys and the bar under the pag
 the page itself is written twice. Replacing the table with the old program's words is a piece of work
 of its own, and worth doing before the cut-over.
 
+The properties box says the same things as the old program's, in the same order and the same
+width, with two gaps: its `edited` row always reads `-`, because a step of this build's undo history
+is a whole document rather than a cell and there is no last-changed cell to name yet; and on a
+machine whose terminal draws the marks row with a different width than the box measured, that one
+row's right wall goes missing.
+
 ## The bars
 
 The line above the map and the keys below it are compared with the old program on a terminal at
