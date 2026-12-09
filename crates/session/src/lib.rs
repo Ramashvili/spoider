@@ -6,6 +6,7 @@
 
 pub mod canvas;
 pub mod history;
+pub mod keys;
 pub mod nav;
 pub mod place;
 pub mod selection;
