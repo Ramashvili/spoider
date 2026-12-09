@@ -5,8 +5,10 @@
 
 pub mod canonical;
 pub mod document;
+pub mod export;
 pub mod layout;
 pub mod text;
+pub mod wrap;
 
 pub use document::{Colours, Document, MapError, Node, ParseError, Shape};
 pub use layout::{Gaps, Layout, Placed, compute, compute_with, gaps_for};
