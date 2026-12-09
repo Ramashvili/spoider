@@ -22,6 +22,9 @@ pub struct Session {
     pub editing: Option<Editing>,
     /// Whether this build has something on the text clipboard.
     pub text_copied: bool,
+    /// What a find is looking for, and which cells it found, in the order the map draws them.
+    pub query: String,
+    pub matches: Vec<String>,
     history: History,
 }
 
@@ -38,6 +41,8 @@ impl Session {
             places: Place::default(),
             editing: None,
             text_copied: false,
+            query: String::new(),
+            matches: Vec::new(),
             history: History::new(),
         }
     }
@@ -321,6 +326,92 @@ impl Session {
         self.selection.selected = reached;
         let run = self.selection.run(&self.tree);
         self.selection.hold(run);
+        true
+    }
+
+    /// Cycle the selected cells' marks: none, then each of the map's, then none again.
+    ///
+    /// A run of cells all take the mark the first one was about to show, so one press gives them one
+    /// meaning rather than a spectrum of them.
+    pub fn cycle_mark(&mut self) -> bool {
+        let ids = self.selection.chosen(&self.tree);
+        let Some(first) = ids.first().cloned() else {
+            return false;
+        };
+        let marks = &self.document.marks;
+        let current = self
+            .document
+            .find(&first)
+            .map(|node| node.mark.clone())
+            .unwrap_or_default();
+        let next = if current.is_empty() {
+            marks.first().cloned().unwrap_or_default()
+        } else {
+            match marks.iter().position(|mark| *mark == current) {
+                Some(index) if index + 1 < marks.len() => marks[index + 1].clone(),
+                _ => String::new(),
+            }
+        };
+        self.record();
+        for id in &ids {
+            if let Some(node) = find_mut(&mut self.document.root, id) {
+                node.mark.clone_from(&next);
+            }
+        }
+        true
+    }
+
+    /// Look for words in the cells, and say how many were found.
+    ///
+    /// A cell matches on everything it says, its mark included: a reader who types `❓` is looking
+    /// for the cells that wear it. An empty query matches nothing, because a find that is not
+    /// looking for anything is not a find.
+    pub fn set_query(&mut self, query: &str) -> usize {
+        self.query = query.to_owned();
+        self.matches.clear();
+        let needle = query.trim();
+        if needle.is_empty() {
+            return 0;
+        }
+        let needle = needle.to_lowercase();
+        let order = self.tree.order().to_vec();
+        for id in order {
+            let Some(node) = self.document.find(&id) else {
+                continue;
+            };
+            let mark = node.mark.trim();
+            let mut haystack = String::new();
+            if !mark.is_empty() {
+                haystack.push_str(mark);
+                haystack.push(' ');
+            }
+            haystack.push_str(&node.text);
+            if haystack.to_lowercase().contains(&needle) {
+                self.matches.push(id);
+            }
+        }
+        self.matches.len()
+    }
+
+    /// Walk the matches, wrapping round: the next one, or the one before.
+    pub fn jump_to_match(&mut self, delta: i32) -> bool {
+        if self.matches.is_empty() {
+            return false;
+        }
+        let here = self
+            .matches
+            .iter()
+            .position(|id| *id == self.selection.selected);
+        let count = self.matches.len() as i32;
+        let next = match here {
+            Some(index) if delta > 0 => (index as i32 + delta % count) % count,
+            Some(index) if delta < 0 => (index as i32 + delta % count + count) % count,
+            Some(_) => 0,
+            None if delta < 0 => count - 1,
+            None => 0,
+        };
+        let target = self.matches[next as usize].clone();
+        self.selection.select(&target);
         true
     }
 

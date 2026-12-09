@@ -37,6 +37,7 @@ pub fn draw(session: &Session, width: i32, height: i32) -> (spoider_core::grid::
         selected,
         lead: Some(session.selection.selected.clone()),
         editing,
+        query: &session.query,
         ..Frame::default()
     };
     let grid = spoider_core::picture::build(document, &layout, &frame);

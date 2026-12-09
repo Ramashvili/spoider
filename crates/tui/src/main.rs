@@ -1,4 +1,4 @@
-//! The map, on a terminal, from the first line of it.
+//! The map, on a terminal.
 
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -35,8 +35,7 @@ fn main() -> ExitCode {
     };
     let mut session = Session::new(document);
     if once {
-        let (width, height) = (80, 24);
-        return match standalone(&mut session, width, height) {
+        return match standalone(&mut session, 80, 24) {
             Ok(text) => {
                 println!("{text}");
                 ExitCode::SUCCESS
@@ -47,7 +46,7 @@ fn main() -> ExitCode {
             }
         };
     }
-    match run(&mut session, &path) {
+    match run(&mut session, path) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("spoider: {error}");
@@ -62,13 +61,13 @@ fn standalone(session: &mut Session, width: i32, height: i32) -> io::Result<Stri
     Ok(paint::screen_text(&grid, camera, width, height))
 }
 
-fn run(session: &mut Session, path: &Path) -> io::Result<()> {
+fn run(session: &mut Session, path: PathBuf) -> io::Result<()> {
     let mut out = io::stdout();
     terminal::enable_raw_mode()?;
     execute!(out, terminal::EnterAlternateScreen, cursor::Hide)?;
     // Ask the terminal to say a modified key apart from a plain one. Without this, `shift+enter`
-    // arrives as `enter` and finishes the cell instead of starting a line, and `ctrl+shift+left` is
-    // `ctrl+left`. A terminal that cannot answer simply ignores the request.
+    // arrives as `enter` and finishes the cell instead of starting a line. A terminal that cannot
+    // answer simply ignores the request.
     let enhanced = terminal::supports_keyboard_enhancement().unwrap_or(false);
     if enhanced {
         execute!(
@@ -87,27 +86,72 @@ fn run(session: &mut Session, path: &Path) -> io::Result<()> {
     result
 }
 
-fn loop_there(session: &mut Session, path: &Path, out: &mut impl Write) -> io::Result<()> {
-    let mut dirty = true;
-    loop {
-        let (width, height) = terminal::size()?;
-        // a terminal too small to hold a picture still has to be told something sensible: a size of
-        // zero leaves no room for the bars and puts the cursor past the end of the screen
-        let width = i32::from(width).max(1);
-        let height = height.max(3);
-        if dirty {
-            // the bar is built first: it decides how many rows it needs, and the picture gives
-            // them up rather than being drawn under them
-            let rows = footer_bar(session, width);
-            let bars = u16::try_from(rows.len()).unwrap_or(1) + 1;
-            let picture = i32::from(height.max(bars + 1) - bars);
+/// What a key press asked the loop to do next.
+enum Act {
+    Redraw,
+    Quit,
+    Nothing,
+}
+
+/// The whole screen, once, at the size it was asked for.
+fn frame(
+    session: &Session,
+    path: &Path,
+    prompt: Option<&Prompt>,
+    page: Option<&Page>,
+    out: &mut impl Write,
+    size: (u16, u16),
+) -> io::Result<()> {
+    let width = i32::from(size.0.max(1));
+    let height = size.1.max(3);
+    // the bar is built first: it decides how many rows it needs, and the picture gives them up
+    let mut rows = footer_bar(session, width);
+    if prompt.is_some() {
+        rows.pop();
+    }
+    let bars = u16::try_from(rows.len()).unwrap_or(1) + 1;
+    let picture = i32::from(height.max(bars + 1) - bars);
+    match page {
+        Some(page) => {
+            let rows = chrome::page(width, picture, &page.title, &page.lines);
+            for (index, row) in rows.iter().enumerate() {
+                paint::paint_segments(out, row, 1 + u16::try_from(index).unwrap_or(0), width)?;
+            }
+            // the rows the page did not reach are cleared, so the map is not read through it
+            for index in rows.len()..usize::try_from(picture).unwrap_or(0) {
+                paint::paint_line(out, "", 1 + u16::try_from(index).unwrap_or(0), width, "")?;
+            }
+        }
+        None => {
             let (grid, camera) = draw(session, width, picture);
             paint::paint(out, &grid, camera, width, picture, 1)?;
-            top_bar(session, path, width, out)?;
-            let first = height.saturating_sub(u16::try_from(rows.len()).unwrap_or(1));
-            for (index, row) in rows.iter().enumerate() {
-                paint::paint_segments(out, row, first + u16::try_from(index).unwrap_or(0), width)?;
-            }
+        }
+    }
+    top_bar(session, path, width, out)?;
+    let first = height.saturating_sub(u16::try_from(rows.len()).unwrap_or(1));
+    for (index, row) in rows.iter().enumerate() {
+        paint::paint_segments(out, row, first + u16::try_from(index).unwrap_or(0), width)?;
+    }
+    if let Some(prompt) = prompt {
+        prompt_line(prompt, out, height - 1, width)?;
+    }
+    Ok(())
+}
+
+fn loop_there(session: &mut Session, mut path: PathBuf, out: &mut impl Write) -> io::Result<()> {
+    let mut prompt: Option<Prompt> = None;
+    let mut page: Option<Page> = None;
+    let mut dirty = true;
+    loop {
+        if dirty {
+            frame(
+                session,
+                &path,
+                prompt.as_ref(),
+                page.as_ref(),
+                out,
+                terminal::size()?,
+            )?;
             dirty = false;
         }
         match event::read()? {
@@ -116,7 +160,17 @@ fn loop_there(session: &mut Session, path: &Path, out: &mut impl Write) -> io::R
                 if key.kind != KeyEventKind::Press {
                     continue;
                 }
-                match act(session, key, path) {
+                let outcome = if page.is_some() {
+                    // any key closes a page: a reader who opened it to look at something should
+                    // never be stuck in it
+                    page = None;
+                    Act::Redraw
+                } else if prompt.is_some() {
+                    answer(session, &mut path, &mut prompt, key)
+                } else {
+                    act(session, &mut path, key, &mut prompt, &mut page)
+                };
+                match outcome {
                     Act::Quit => return Ok(()),
                     Act::Redraw => dirty = true,
                     Act::Nothing => {}
@@ -127,13 +181,372 @@ fn loop_there(session: &mut Session, path: &Path, out: &mut impl Write) -> io::R
     }
 }
 
-enum Act {
-    Quit,
-    Redraw,
-    Nothing,
+/// The keys that are live in the place the keys are, as one row or two.
+fn footer_bar(session: &Session, width: i32) -> Vec<chrome::Row> {
+    let mode = if session.editing.is_some() {
+        "input"
+    } else {
+        "command"
+    };
+    let chords = keys::action_chords(&[], mode);
+    let table = if mode == "input" {
+        keys::INPUT
+    } else {
+        keys::COMMAND
+    };
+    let mut hints: Vec<(String, String)> = Vec::new();
+    for binding in table {
+        if !binding.show {
+            continue;
+        }
+        if let Some(first) = chords.get(binding.action).and_then(|listed| listed.first()) {
+            hints.push((first.clone(), binding.label.to_owned()));
+        }
+    }
+    let pinned: Vec<(&str, &str)> = if session.depth() > 0 {
+        vec![("ctrl+s", "save")]
+    } else {
+        Vec::new()
+    };
+    chrome::footer(width, &hints, &pinned)
 }
 
-fn act(session: &mut Session, key: KeyEvent, path: &Path) -> Act {
+/// The line above the map: what this is, where it is, and how much of it there is.
+fn top_bar(session: &Session, path: &Path, width: i32, out: &mut impl Write) -> io::Result<()> {
+    let mut counts = vec![worded(session.document.count(), "cell")];
+    if session.stack_depth() > 0 {
+        counts.push(worded(session.stack_depth(), "cut"));
+    }
+    if session.selection.is_set() {
+        counts.push(format!("{} picked", session.selection.picks.len()));
+    }
+    if !session.query.trim().is_empty() {
+        counts.push(format!(
+            "{} {}",
+            session.matches.len(),
+            if session.matches.len() == 1 {
+                "match"
+            } else {
+                "matches"
+            }
+        ));
+    }
+    let location = path.to_string_lossy().into_owned();
+    let line = chrome::top_bar(
+        width,
+        env!("CARGO_PKG_VERSION"),
+        &location,
+        &counts,
+        session.depth() > 0,
+    );
+    paint::paint_line(out, &line, 0, width, "")
+}
+
+/// `1 cell`, `2 cells`: a count that reads "1 cells" reads like a bug.
+fn worded(number: usize, word: &str) -> String {
+    if number == 1 {
+        format!("{number} {word}")
+    } else {
+        format!("{number} {word}s")
+    }
+}
+
+// -- prompts -------------------------------------------------------------------
+
+/// A page over the map: help, the file's properties, the settings, or the cut stack.
+struct Page {
+    title: String,
+    lines: Vec<(String, String)>,
+}
+
+impl Page {
+    /// The keys that are live, as the help page lists them: one line per action, the chord first.
+    fn help() -> Self {
+        let mut lines = Vec::new();
+        lines.push(("keys".to_owned(), "the map".to_owned()));
+        let chords = keys::action_chords(&[], "command");
+        for binding in keys::COMMAND {
+            if !binding.show {
+                continue;
+            }
+            if let Some(first) = chords.get(binding.action).and_then(|listed| listed.first()) {
+                lines.push((chrome::key_cap(first), binding.label.to_owned()));
+            }
+        }
+        lines.push((String::new(), String::new()));
+        lines.push(("typing".to_owned(), "a cell".to_owned()));
+        let typing = keys::action_chords(&[], "input");
+        for binding in keys::INPUT {
+            if !binding.show {
+                continue;
+            }
+            if let Some(first) = typing.get(binding.action).and_then(|listed| listed.first()) {
+                lines.push((chrome::key_cap(first), binding.label.to_owned()));
+            }
+        }
+        lines.push((String::new(), String::new()));
+        lines.push(("any key".to_owned(), "closes this page".to_owned()));
+        Self {
+            title: "help".to_owned(),
+            lines,
+        }
+    }
+
+    /// What the map is, where the cursor is, and what is picked.
+    fn properties(session: &Session, path: &Path) -> Self {
+        let node = session.document.find(&session.selection.selected);
+        let line = node.map_or(0, |node| node.text.matches('\n').count());
+        let shape = format!("{:?}", session.document.layout).to_lowercase();
+        let colours = match session.document.colours {
+            spoider_core::Colours::Depth => "depth",
+            spoider_core::Colours::Family => "family",
+        };
+        let lines = vec![
+            ("file".to_owned(), path.to_string_lossy().into_owned()),
+            ("cells".to_owned(), worded(session.document.count(), "cell")),
+            ("cursor".to_owned(), session.selection.selected.clone()),
+            (
+                "line".to_owned(),
+                format!("{} ({} lines)", line + 1, line + 1),
+            ),
+            ("place".to_owned(), session.places.words(&session.selection)),
+            (
+                "picked".to_owned(),
+                if session.selection.is_set() {
+                    worded(session.selection.picks.len(), "cell")
+                } else {
+                    "-".to_owned()
+                },
+            ),
+            ("spacing".to_owned(), session.document.spacing.to_string()),
+            ("shape".to_owned(), shape),
+            ("colours".to_owned(), colours.to_owned()),
+            (
+                "marks".to_owned(),
+                worded(session.document.marks.len(), "mark"),
+            ),
+            ("stack".to_owned(), worded(session.stack_depth(), "cut")),
+            (
+                "matches".to_owned(),
+                if session.query.is_empty() {
+                    "-".to_owned()
+                } else {
+                    format!("{} for {:?}", session.matches.len(), session.query)
+                },
+            ),
+            (
+                "saved".to_owned(),
+                if session.depth() > 0 { "no" } else { "yes" }.to_owned(),
+            ),
+            (String::new(), String::new()),
+            ("any key".to_owned(), "closes this page".to_owned()),
+        ];
+        Self {
+            title: "properties".to_owned(),
+            lines,
+        }
+    }
+
+    /// The settings that change the drawing, with the key that changes each.
+    fn settings(session: &Session) -> Self {
+        let shape = format!("{:?}", session.document.layout).to_lowercase();
+        let colours = match session.document.colours {
+            spoider_core::Colours::Depth => "by depth",
+            spoider_core::Colours::Family => "by family",
+        };
+        let lines = vec![
+            (
+                "=  -".to_owned(),
+                format!("spacing  ({})", session.document.spacing),
+            ),
+            ("^L".to_owned(), format!("shape  ({shape})")),
+            ("c".to_owned(), format!("colours  ({colours})")),
+            ("^W".to_owned(), "the marks a cell may wear".to_owned()),
+            (String::new(), String::new()),
+            ("any key".to_owned(), "closes this page".to_owned()),
+        ];
+        Self {
+            title: "settings".to_owned(),
+            lines,
+        }
+    }
+
+    /// The cut stack, newest first, which is the order a paste takes them off.
+    fn stack(session: &Session) -> Self {
+        let mut lines: Vec<(String, String)> = Vec::new();
+        if session.document.cut.is_empty() {
+            lines.push(("empty".to_owned(), "cut a cell with ^K".to_owned()));
+        }
+        for (index, entry) in session.document.cut.iter().rev().enumerate() {
+            let first = entry.text.lines().next().unwrap_or("").to_owned();
+            let name = if first.trim().is_empty() {
+                "(empty)".to_owned()
+            } else {
+                first
+            };
+            let children = entry.children.len();
+            let note = if children == 0 {
+                String::new()
+            } else {
+                format!("  +{children}")
+            };
+            lines.push((format!("{}", index + 1), format!("{name}{note}")));
+        }
+        lines.push((String::new(), String::new()));
+        lines.push(("^U".to_owned(), "pastes the newest".to_owned()));
+        lines.push(("any key".to_owned(), "closes this page".to_owned()));
+        Self {
+            title: "cut stack".to_owned(),
+            lines,
+        }
+    }
+}
+
+/// A one-line prompt: a question on the bottom bar, with the answer typed into it.
+struct Prompt {
+    kind: PromptKind,
+    label: String,
+    text: String,
+}
+
+#[derive(PartialEq, Eq, Clone, Copy)]
+enum PromptKind {
+    Search,
+    Write,
+    Marks,
+    Quit,
+}
+
+impl Prompt {
+    fn new(kind: PromptKind, label: &str, text: &str) -> Self {
+        Self {
+            kind,
+            label: label.to_owned(),
+            text: text.to_owned(),
+        }
+    }
+}
+
+/// The prompt, as a line with the answer and a caret after it.
+fn prompt_line(prompt: &Prompt, out: &mut impl Write, y: u16, width: i32) -> io::Result<()> {
+    let mut row: chrome::Row = vec![(format!(" {} ", prompt.label), chrome::CAP_STYLE.to_owned())];
+    if prompt.text.is_empty() {
+        row.push((" ".to_owned(), "reverse".to_owned()));
+    } else {
+        row.push((prompt.text.clone(), String::new()));
+        row.push((" ".to_owned(), "reverse".to_owned()));
+    }
+    paint::paint_segments(out, &row, y, width)
+}
+
+/// A key pressed while a prompt is open: the answer, the way out, or nothing.
+///
+/// The prompt is taken out of its slot for the length of the call, so an answer that ends it leaves
+/// the slot empty and one that does not puts it back. A find filters as it is typed, which is what
+/// makes the matches count move while the word is still being spelled.
+fn answer(
+    session: &mut Session,
+    path: &mut PathBuf,
+    slot: &mut Option<Prompt>,
+    key: KeyEvent,
+) -> Act {
+    let Some(mut prompt) = slot.take() else {
+        return Act::Nothing;
+    };
+    match key.code {
+        KeyCode::Esc => {
+            if prompt.kind == PromptKind::Search {
+                session.set_query("");
+            }
+        }
+        KeyCode::Enter => {
+            let outcome = submit(session, path, &prompt);
+            if prompt.kind == PromptKind::Quit {
+                return outcome;
+            }
+        }
+        KeyCode::Backspace => {
+            prompt.text.pop();
+            look(session, &prompt);
+            *slot = Some(prompt);
+        }
+        KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+            prompt.text.clear();
+            look(session, &prompt);
+            *slot = Some(prompt);
+        }
+        // a yes/no question is answered by the key itself: there is nothing to type into it
+        KeyCode::Char(ch)
+            if prompt.kind == PromptKind::Quit && matches!(ch, 'y' | 'n' | 'Y' | 'N') =>
+        {
+            prompt.text = ch.to_string();
+            return submit(session, path, &prompt);
+        }
+        KeyCode::Char(ch) if !key.modifiers.contains(KeyModifiers::CONTROL) => {
+            prompt.text.push(ch);
+            look(session, &prompt);
+            *slot = Some(prompt);
+        }
+        _ => *slot = Some(prompt),
+    }
+    Act::Redraw
+}
+
+/// A find looks for the words typed so far, on every keystroke.
+fn look(session: &mut Session, prompt: &Prompt) {
+    if prompt.kind == PromptKind::Search {
+        session.set_query(&prompt.text);
+    }
+}
+
+/// The answer was given: do what the prompt was for.
+fn submit(session: &mut Session, path: &mut PathBuf, prompt: &Prompt) -> Act {
+    match prompt.kind {
+        PromptKind::Search => {
+            let found = session.set_query(&prompt.text);
+            if found > 0 {
+                session.jump_to_match(1);
+            }
+            Act::Redraw
+        }
+        PromptKind::Write => {
+            let target = PathBuf::from(prompt.text.trim());
+            if target.as_os_str().is_empty() {
+                return Act::Redraw;
+            }
+            *path = target;
+            let _ = save(session, path);
+            Act::Redraw
+        }
+        PromptKind::Marks => {
+            let marks: Vec<String> = prompt.text.split_whitespace().map(str::to_owned).collect();
+            if marks.is_empty() {
+                return Act::Redraw;
+            }
+            session.document.marks = marks;
+            Act::Redraw
+        }
+        PromptKind::Quit => {
+            if prompt.text.trim().eq_ignore_ascii_case("y") {
+                let _ = save(session, path);
+            }
+            Act::Quit
+        }
+    }
+}
+
+// -- keys ----------------------------------------------------------------------
+
+// the path is a `PathBuf` rather than a `Path` because one prompt writes the map somewhere else,
+// and a shell that cannot name its file cannot answer "save as"
+#[allow(clippy::ptr_arg)]
+fn act(
+    session: &mut Session,
+    path: &mut PathBuf,
+    key: KeyEvent,
+    prompt: &mut Option<Prompt>,
+    page: &mut Option<Page>,
+) -> Act {
     let chord = chord_of(key);
     if session.editing.is_some() {
         return typing(session, key, &chord);
@@ -141,7 +554,46 @@ fn act(session: &mut Session, key: KeyEvent, path: &Path) -> Act {
     let actions = keys::action_chords(&[], "command");
     let action = keys::action_for(&actions, &chord);
     let moved = match action.as_deref() {
-        Some("quit") | Some("cancel") => return Act::Quit,
+        Some("quit") | Some("cancel") => {
+            if session.depth() > 0 {
+                *prompt = Some(Prompt::new(PromptKind::Quit, "save changes? y/n:", ""));
+                return Act::Redraw;
+            }
+            return Act::Quit;
+        }
+        Some("help") => {
+            *page = Some(Page::help());
+            true
+        }
+        Some("toggle_properties") => {
+            *page = Some(Page::properties(session, path));
+            true
+        }
+        Some("settings") => {
+            *page = Some(Page::settings(session));
+            true
+        }
+        Some("toggle_stack") => {
+            *page = Some(Page::stack(session));
+            true
+        }
+        Some("search") => {
+            *prompt = Some(Prompt::new(PromptKind::Search, "Search:", ""));
+            true
+        }
+        Some("next_match") => session.jump_to_match(1),
+        Some("previous_match") => session.jump_to_match(-1),
+        Some("mark") => session.cycle_mark(),
+        Some("set_marks") => {
+            let marks = session.document.marks.join(" ");
+            *prompt = Some(Prompt::new(PromptKind::Marks, "Marks:", &marks));
+            true
+        }
+        Some("write") => {
+            let here = path.to_string_lossy().into_owned();
+            *prompt = Some(Prompt::new(PromptKind::Write, "Write to:", &here));
+            true
+        }
         Some("go_left") => session.go(-1, 0),
         Some("go_right") => session.go(1, 0),
         Some("go_up") => session.go(0, -1),
@@ -150,7 +602,15 @@ fn act(session: &mut Session, key: KeyEvent, path: &Path) -> Act {
         Some("extend_right") => session.extend(1, 0),
         Some("extend_prev") => session.extend(0, -1),
         Some("extend_next") => session.extend(0, 1),
-        Some("clear_selection") => spare::leave(session),
+        Some("clear_selection") => {
+            // escaping leaves the innermost thing: the find first, then the picks
+            if !session.query.is_empty() {
+                session.set_query("");
+                true
+            } else {
+                spare::leave(session)
+            }
+        }
         Some("go_home") => session.go_home(),
         Some("go_end") => session.go_end(),
         Some("top_sibling") => session.go_sibling_edge(false),
@@ -184,7 +644,13 @@ fn act(session: &mut Session, key: KeyEvent, path: &Path) -> Act {
         Some("redo") => session.redo(),
         Some("save") => save(session, path).is_ok(),
         _ => {
+            // `q` is the key a reader reaches for without being told, and it leaves the same way
+            // the table's quit does: a map with changes nobody saved asks first
             if key.code == KeyCode::Char('q') {
+                if session.depth() > 0 {
+                    *prompt = Some(Prompt::new(PromptKind::Quit, "save changes? y/n:", ""));
+                    return Act::Redraw;
+                }
                 return Act::Quit;
             }
             false
@@ -218,65 +684,6 @@ fn typing(session: &mut Session, key: KeyEvent, chord: &str) -> Act {
             Act::Nothing
         }
     }
-}
-
-/// The line above the map: what this is, where it is, and how much of it there is.
-fn top_bar(session: &Session, path: &Path, width: i32, out: &mut impl Write) -> io::Result<()> {
-    let mut counts = vec![worded(session.document.count(), "cell")];
-    if session.stack_depth() > 0 {
-        counts.push(format!("{} cuts", session.stack_depth()));
-    }
-    if session.selection.is_set() {
-        counts.push(format!("{} picked", session.selection.picks.len()));
-    }
-    let location = path.to_string_lossy().into_owned();
-    let line = chrome::top_bar(
-        width,
-        env!("CARGO_PKG_VERSION"),
-        &location,
-        &counts,
-        session.depth() > 0,
-    );
-    paint::paint_line(out, &line, 0, width, "")
-}
-
-/// `1 cell`, `2 cells`: a count that reads "1 cells" reads like a bug.
-fn worded(number: usize, word: &str) -> String {
-    if number == 1 {
-        format!("{number} {word}")
-    } else {
-        format!("{number} {word}s")
-    }
-}
-
-/// The keys that are live in the place the keys are, as one row or two.
-fn footer_bar(session: &Session, width: i32) -> Vec<chrome::Row> {
-    let mode = if session.editing.is_some() {
-        "input"
-    } else {
-        "command"
-    };
-    let chords = keys::action_chords(&[], mode);
-    let table = if mode == "input" {
-        keys::INPUT
-    } else {
-        keys::COMMAND
-    };
-    let mut hints: Vec<(String, String)> = Vec::new();
-    for binding in table {
-        if !binding.show {
-            continue;
-        }
-        if let Some(first) = chords.get(binding.action).and_then(|listed| listed.first()) {
-            hints.push((first.clone(), binding.label.to_owned()));
-        }
-    }
-    let pinned: Vec<(&str, &str)> = if session.depth() > 0 {
-        vec![("ctrl+s", "save")]
-    } else {
-        Vec::new()
-    };
-    chrome::footer(width, &hints, &pinned)
 }
 
 /// What escaping on the map does: leave the innermost sub-state, if the pane is in one.

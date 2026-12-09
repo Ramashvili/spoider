@@ -490,3 +490,87 @@ mod tests {
         }
     }
 }
+
+/// A page over the map: a title, then lines of text, inside a box.
+///
+/// The same mechanism serves the help, the properties and the settings: each is a list of things to
+/// read, and none of them is a place where the map is edited. A page is drawn where the picture
+/// would be and closed by any key, so it can never trap a reader.
+#[must_use]
+pub fn page(width: i32, height: i32, title: &str, lines: &[(String, String)]) -> Vec<Row> {
+    let mut rows: Vec<Row> = Vec::new();
+    if width < 4 || height < 3 {
+        return rows;
+    }
+    // `clip_head` keeps the tail and puts an ellipsis in front of it, which costs a column of its own
+    let room = (width as usize).saturating_sub(7).max(1);
+    let title = if text_width(title) > room {
+        clip_head(title, room)
+    } else {
+        title.to_owned()
+    };
+    rows.push(vec![
+        ("╭─ ".to_owned(), String::new()),
+        (title.clone(), CAP_STYLE.to_owned()),
+        (
+            format!(
+                " {}",
+                "─".repeat((width as usize).saturating_sub(text_width(&title) + 5))
+            ),
+            String::new(),
+        ),
+        ("╮".to_owned(), String::new()),
+    ]);
+    let inner = (width - 4) as usize;
+    for index in 0..(height - 2) {
+        let row = match lines.get(index as usize) {
+            Some((label, value)) => {
+                let left = format!(" {label}");
+                let pad = inner.saturating_sub(text_width(&left) + text_width(value) + 1);
+                vec![
+                    ("│".to_owned(), String::new()),
+                    (left, String::new()),
+                    (" ".repeat(pad + 1), String::new()),
+                    (value.clone(), String::new()),
+                    (" │".to_owned(), String::new()),
+                ]
+            }
+            None => vec![
+                ("│".to_owned(), String::new()),
+                (" ".repeat(inner + 1), String::new()),
+                ("│".to_owned(), String::new()),
+            ],
+        };
+        rows.push(row);
+    }
+    rows.push(vec![(
+        format!("╰{}╯", "─".repeat((width - 2) as usize)),
+        String::new(),
+    )]);
+    rows
+}
+
+#[cfg(test)]
+mod page_tests {
+    use super::*;
+
+    #[test]
+    fn a_page_is_a_box_with_the_title_on_top() {
+        let rows = page(30, 5, "help", &[("a".to_owned(), "first".to_owned())]);
+        assert_eq!(rows.len(), 5);
+        let first: String = rows[0].iter().map(|(text, _)| text.clone()).collect();
+        assert!(first.contains("help"), "{first:?}");
+        assert!(first.starts_with('╭') && first.ends_with('╮'), "{first:?}");
+        let second: String = rows[1].iter().map(|(text, _)| text.clone()).collect();
+        assert!(second.contains("first"), "{second:?}");
+    }
+
+    #[test]
+    fn a_page_never_draws_wider_than_the_screen() {
+        let rows = page(20, 4, "a long title that will not fit", &[]);
+        for row in &rows {
+            let width: usize = row.iter().map(|(text, _)| text_width(text)).sum();
+            assert!(width <= 20, "{width}: {row:?}");
+        }
+    }
+}
