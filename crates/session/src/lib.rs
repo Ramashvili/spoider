@@ -4,6 +4,7 @@
 //! an action means. Nothing here draws, opens a window or reads the clock at a resolution that
 //! matters, so behaviour can be tested with no screen in the tree.
 
+pub mod buffer;
 pub mod canvas;
 pub mod history;
 pub mod keys;
@@ -13,6 +14,7 @@ pub mod selection;
 pub mod session;
 pub mod tree;
 
+pub use buffer::Buffer;
 pub use history::History;
 pub use place::{Mode, Place};
 pub use selection::Selection;
