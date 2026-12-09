@@ -9,6 +9,54 @@ use spoider_session::Session;
 
 use crate::camera::Camera;
 
+/// How many columns the stack takes: as many as its widest entry needs, up to 62 in a hundred of the
+/// screen, and never so few that the title does not fit.
+///
+/// A narrow window gets the worse of the two rules: 62 in a hundred of 100 columns is 61, and an entry
+/// that needs 80 is cut for no reason a reader chose. So under 130 columns the column may take up to
+/// 80, never more than the window itself. The map keeps the rest: the column is a look at the stack,
+/// and the map it was cut from is still the thing being worked on.
+#[must_use]
+pub fn stack_column(panel_width: i32, width: i32) -> i32 {
+    const TITLE: &str = "LIFO cut/paste stack";
+    if width <= 0 {
+        return 0;
+    }
+    let wanted = (panel_width + 3).max(i32::try_from(TITLE.chars().count()).unwrap_or(0) + 3);
+    let mut share = ((width * 62 - 1) / 100).max(1);
+    if width < 130 {
+        share = width.min(share.max(80));
+    }
+    wanted.min(share).min(width)
+}
+
+/// The panel's picture and the camera that shows its cursor.
+#[must_use]
+pub fn draw_panel(
+    session: &Session,
+    width: i32,
+    height: i32,
+) -> Option<(spoider_core::grid::Grid, Camera)> {
+    let panel = session.panel.as_ref()?;
+    let layout = panel.layout();
+    let frame = Frame {
+        selected: vec![panel.selection.selected.clone()],
+        lead: Some(panel.selection.selected.clone()),
+        ..Frame::default()
+    };
+    let grid = spoider_core::picture::build(&panel.document, &layout, &frame);
+    let camera = match layout.box_of(&panel.selection.selected) {
+        Some(box_) => Camera::centred_on(
+            box_.x + box_.w / 2,
+            box_.y + box_.h / 2,
+            (width, height),
+            (layout.width, layout.height),
+        ),
+        None => Camera::default(),
+    };
+    Some((grid, camera))
+}
+
 /// Build the picture and the camera that shows the cursor's cell in the middle.
 pub fn draw(session: &Session, width: i32, height: i32) -> (spoider_core::grid::Grid, Camera) {
     // while a cell is open the map is drawn from a copy that already has the words typed so far, so

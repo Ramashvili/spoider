@@ -13,5 +13,5 @@ pub mod paint;
 pub mod style;
 
 pub use camera::Camera;
-pub use draw::draw;
+pub use draw::{draw, draw_panel, stack_column};
 pub use keys::chord_of;

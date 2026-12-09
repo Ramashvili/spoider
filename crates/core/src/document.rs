@@ -200,6 +200,23 @@ const fn one() -> u32 {
 }
 
 impl Document {
+    /// A map that has never been written anywhere: a root, the settings a map starts with, and no
+    /// stack. What a panel and a new buffer are built on.
+    #[must_use]
+    pub fn empty(root: Node) -> Self {
+        Self {
+            version: 1,
+            spacing: 0,
+            layout: Shape::default(),
+            colours: Colours::default(),
+            marks: default_marks(),
+            justify: None,
+            cursor: String::new(),
+            root,
+            cut: Vec::new(),
+        }
+    }
+
     /// Read a map from a file.
     pub fn load(path: impl AsRef<Path>) -> Result<Self, MapError> {
         let path = path.as_ref();

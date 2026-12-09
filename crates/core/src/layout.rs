@@ -353,6 +353,57 @@ pub fn compute_with(root: &Node, gaps: Gaps, shape: Shape) -> Layout {
     layout
 }
 
+/// The cut stack as a picture: newest at the top, one blank row between entries, and each entry's
+/// branch hanging to the right of it.
+///
+/// Every entry is laid out on its own — with the branch shape, so its children read left to right —
+/// and then stacked, which is what makes the panel a list of bubbles rather than a tree with an
+/// invisible root.
+#[must_use]
+pub fn compute_stack(entries: &[Node], spacing: i32) -> Layout {
+    let mut boxes: Vec<Placed> = Vec::new();
+    let mut families: HashMap<String, i32> = HashMap::new();
+    let mut width = 0;
+    let mut height = 0;
+    let walls = gaps_for(spacing, Shape::Branch).walls;
+    for entry in entries {
+        let layer = compute(entry, spacing, Shape::Branch);
+        for box_ in &layer.boxes {
+            boxes.push(Placed {
+                id: box_.id.clone(),
+                x: box_.x,
+                y: box_.y + height,
+                w: box_.w,
+                h: box_.h,
+                depth: box_.depth,
+                side: 1,
+                flow: Flow::Right,
+            });
+        }
+        width = width.max(layer.width);
+        height += layer.height + 1;
+        families.extend(
+            layer
+                .families
+                .iter()
+                .map(|(id, family)| (id.clone(), *family)),
+        );
+    }
+    let mut layout = Layout {
+        boxes: Vec::new(),
+        index: HashMap::new(),
+        width,
+        height: (height - 1).max(0),
+        families,
+        walls,
+        bands: HashMap::new(),
+    };
+    for box_ in boxes {
+        layout.insert(box_);
+    }
+    layout
+}
+
 /// Which branch under the root each cell belongs to, by id: the root is -1.
 #[must_use]
 pub fn families_of(root: &Node) -> HashMap<String, i32> {

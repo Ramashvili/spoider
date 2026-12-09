@@ -9,6 +9,7 @@ use spoider_core::{Document, Node, Shape};
 
 use crate::editing::Editing;
 use crate::history::History;
+use crate::panel::Panel;
 use crate::place::Place;
 use crate::selection::Selection;
 use crate::tree::Tree;
@@ -22,6 +23,8 @@ pub struct Session {
     pub editing: Option<Editing>,
     /// Whether this build has something on the text clipboard.
     pub text_copied: bool,
+    /// The cut stack as a pane, when the panel is open.
+    pub panel: Option<Panel>,
     /// What a find is looking for, and which cells it found, in the order the map draws them.
     pub query: String,
     pub matches: Vec<String>,
@@ -47,6 +50,7 @@ impl Session {
             places: Place::default(),
             editing: None,
             text_copied: false,
+            panel: None,
             query: String::new(),
             matches: Vec::new(),
             dirty: false,
@@ -340,6 +344,101 @@ impl Session {
         let run = self.selection.run(&self.tree);
         self.selection.hold(run);
         true
+    }
+
+    /// Open the cut stack as a pane, with its cursor on the newest cut.
+    pub fn open_stack(&mut self) -> bool {
+        if self.panel.is_some() {
+            return false;
+        }
+        self.panel = Some(Panel::new(
+            &self.document.cut,
+            self.document.spacing,
+            self.document.layout,
+            self.document.colours,
+        ));
+        self.panel.is_some()
+    }
+
+    /// Shut the panel, leaving the stack as the panel left it.
+    pub fn close_stack(&mut self) -> bool {
+        let Some(panel) = self.panel.take() else {
+            return false;
+        };
+        self.document.cut = panel.entries();
+        true
+    }
+
+    /// Whether the panel is open, and with it whether the keys are the panel's.
+    #[must_use]
+    pub fn panel_open(&self) -> bool {
+        self.panel.is_some()
+    }
+
+    /// The panel's entries, oldest first: the stack itself, as it stands in the panel.
+    fn panel_entries(&self) -> Vec<spoider_core::Node> {
+        self.panel
+            .as_ref()
+            .map_or_else(Vec::new, crate::panel::Panel::entries)
+    }
+
+    /// Write the panel's list back to the map's stack, and take a step, because the stack is part of
+    /// the document and the step has to hold both.
+    fn commit_panel(&mut self) {
+        let entries = self.panel_entries();
+        self.document.cut = entries.clone();
+        if let Some(panel) = self.panel.as_mut() {
+            panel.document.root.children = entries.into_iter().rev().collect();
+            panel.tree = crate::tree::Tree::build(&panel.document);
+            panel.selection.settle(&panel.tree);
+            if !panel.tree.contains(&panel.selection.selected) {
+                let first = panel.tree.children_of(crate::panel::ROOT).first().cloned();
+                panel.selection.selected = first.unwrap_or_else(|| crate::panel::ROOT.to_owned());
+            }
+        }
+    }
+
+    /// An arrow, a deletion or a cut while the panel has the keys.
+    ///
+    /// The panel is the stack, so these are stack edits: a cell deleted here is gone from the stack,
+    /// and a cell cut here goes back on top of it. Every one of them is a step of the map's history,
+    /// because the stack is part of the document.
+    pub fn panel_action(&mut self, action: &str) -> bool {
+        let Some(panel) = self.panel.as_mut() else {
+            return false;
+        };
+        let moved = match action {
+            "go_left" => panel_nav(panel, -1, 0),
+            "go_right" => panel_nav(panel, 1, 0),
+            "go_up" => panel_nav(panel, 0, -1),
+            "go_down" => panel_nav(panel, 0, 1),
+            "delete" => {
+                let id = panel.selection.selected.clone();
+                panel.document.delete(&id).is_some()
+            }
+            "cut" => {
+                // a cell cut inside the panel leaves it and goes back on the stack as its own entry
+                let id = panel.selection.selected.clone();
+                if panel.tree.parent_of(&id).is_none() {
+                    false
+                } else {
+                    let Some(node) = panel.document.find(&id) else {
+                        return false;
+                    };
+                    let entry = node.clone();
+                    panel.document.delete(&id).is_some() && {
+                        panel.document.root.children.insert(0, entry);
+                        true
+                    }
+                }
+            }
+            _ => false,
+        };
+        if moved {
+            self.record();
+            self.commit_panel();
+        }
+        moved
     }
 
     /// Cycle the selected cells' marks: none, then each of the map's, then none again.
@@ -1215,4 +1314,28 @@ mod edit_tests {
         assert!(editing.buffer.text().starts_with('>'));
         assert_eq!(session.editing.as_ref().expect("open").buffer.caret, 1);
     }
+}
+
+/// Move the panel's cursor by an arrow, in the panel's own picture.
+fn panel_nav(panel: &mut Panel, dx: i32, dy: i32) -> bool {
+    let here = panel.selection.selected.clone();
+    let target = if dy < 0 {
+        crate::nav::to_sibling(&panel.tree, &here, -1)
+    } else if dy > 0 {
+        crate::nav::to_sibling(&panel.tree, &here, 1)
+    } else if dx > 0 {
+        crate::nav::to_child(&panel.tree, &here)
+    } else {
+        let parent = crate::nav::to_parent(&panel.tree, &here);
+        if parent == crate::panel::ROOT {
+            here.clone()
+        } else {
+            parent
+        }
+    };
+    if target == here {
+        return false;
+    }
+    panel.selection.select(&target);
+    true
 }

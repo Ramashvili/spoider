@@ -131,6 +131,90 @@ pub fn paint(
     Ok(())
 }
 
+/// Paint runs of text at a column, not at the left edge: the seam and the panel's title live in the
+/// middle of the screen.
+pub fn paint_at(
+    out: &mut impl Write,
+    segments: &[(String, String)],
+    x: u16,
+    y: u16,
+    width: i32,
+) -> io::Result<()> {
+    crossterm::queue!(out, crossterm::cursor::MoveTo(x, y))?;
+    let mut used = 0;
+    for (text, style) in segments {
+        let paint = style::parse(style);
+        crossterm::queue!(out, ResetColor)?;
+        if let Some(colour) = paint.foreground {
+            crossterm::queue!(out, SetForegroundColor(colour))?;
+        }
+        if let Some(colour) = paint.background {
+            crossterm::queue!(out, SetBackgroundColor(colour))?;
+        }
+        for attribute in &paint.attributes {
+            crossterm::queue!(out, SetAttribute(*attribute))?;
+        }
+        let shown = truncate(text, width - used.max(0));
+        used += i32::try_from(text_width(&shown)).unwrap_or(0);
+        crossterm::queue!(out, Print(shown))?;
+    }
+    crossterm::queue!(out, ResetColor)?;
+    out.flush()
+}
+
+/// Paint a rectangle of the picture: `width` cells from `x0`, `height` rows from `top`.
+pub fn paint_region(
+    out: &mut impl Write,
+    grid: &Grid,
+    camera: Camera,
+    x0: u16,
+    width: i32,
+    top: u16,
+    height: i32,
+) -> io::Result<()> {
+    for row in 0..height {
+        let y = top + u16::try_from(row).unwrap_or(0);
+        crossterm::queue!(out, crossterm::cursor::MoveTo(x0, y))?;
+        let mut current = style::Paint::default();
+        let mut column = 0;
+        while column < width {
+            let (x, y) = camera.at(column, row);
+            let (ch, word) = match grid.at(x, y) {
+                Some((ch, style)) => (ch.as_str(), style.as_str()),
+                None => (" ", ""),
+            };
+            let paint = match grid.caret {
+                Some((caret_x, caret_y, overwrite)) if caret_x == x && caret_y == y => {
+                    style::parse(&format!(
+                        "{word} {}",
+                        if overwrite { "underline" } else { "reverse" }
+                    ))
+                }
+                _ => style::parse(word),
+            };
+            if paint != current {
+                crossterm::queue!(out, ResetColor)?;
+                if let Some(colour) = paint.foreground {
+                    crossterm::queue!(out, SetForegroundColor(colour))?;
+                }
+                if let Some(colour) = paint.background {
+                    crossterm::queue!(out, SetBackgroundColor(colour))?;
+                }
+                for attribute in &paint.attributes {
+                    crossterm::queue!(out, SetAttribute(*attribute))?;
+                }
+                current = paint;
+            }
+            crossterm::queue!(out, Print(ch))?;
+            column += i32::try_from(spoider_core::text::cluster_width(ch))
+                .unwrap_or(1)
+                .max(1);
+        }
+        crossterm::queue!(out, ResetColor)?;
+    }
+    out.flush()
+}
+
 /// Paint one line of chrome, in one style, across the whole width.
 pub fn paint_line(
     out: &mut impl Write,

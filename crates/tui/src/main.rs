@@ -10,7 +10,7 @@ use crossterm::{cursor, execute, terminal};
 use spoider_core::Document;
 use spoider_session::Session;
 use spoider_session::keys;
-use spoider_tui::{chord_of, chrome, config, draw, paint};
+use spoider_tui::{chord_of, chrome, config, draw, draw_panel, paint};
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
@@ -123,10 +123,7 @@ fn frame(
                 paint::paint_line(out, "", 1 + u16::try_from(index).unwrap_or(0), width, "")?;
             }
         }
-        None => {
-            let (grid, camera) = draw(session, width, picture);
-            paint::paint(out, &grid, camera, width, picture, 1)?;
-        }
+        None => picture_of(session, out, width, picture)?,
     }
     top_bar(session, path, width, out)?;
     let first = height.saturating_sub(u16::try_from(rows.len()).unwrap_or(1));
@@ -192,6 +189,49 @@ fn loop_there(
             _ => {}
         }
     }
+}
+
+/// The map, or the map and the stack beside it when the panel is open.
+fn picture_of(session: &Session, out: &mut impl Write, width: i32, height: i32) -> io::Result<()> {
+    let panel_width = session
+        .panel
+        .as_ref()
+        .map_or(0, |panel| draw::stack_column(panel.layout().width, width));
+    if panel_width <= 0 {
+        let (grid, camera) = draw(session, width, height);
+        return paint::paint(out, &grid, camera, width, height, 1);
+    }
+    let Some((panel_grid, panel_camera)) = draw_panel(session, panel_width - 1, height) else {
+        let (grid, camera) = draw(session, width, height);
+        return paint::paint(out, &grid, camera, width, height, 1);
+    };
+    // the map keeps the rest of the columns: the panel is a look at the stack, and the map it was cut
+    // from is still the thing being worked on
+    let wall = width - panel_width - 1;
+    let (grid, camera) = draw(session, wall.max(1), height);
+    paint::paint_region(out, &grid, camera, 0, wall.max(1), 1, height)?;
+    let seam: chrome::Row = vec![("│".to_owned(), "dim".to_owned())];
+    for row in 0..height {
+        let y = u16::try_from(1 + row).unwrap_or(1);
+        paint::paint_at(out, &seam, u16::try_from(wall).unwrap_or(0), y, 1)?;
+    }
+    let title: chrome::Row = vec![("LIFO cut/paste stack".to_owned(), "dim".to_owned())];
+    paint::paint_at(
+        out,
+        &title,
+        u16::try_from(wall + 1).unwrap_or(0),
+        1,
+        panel_width,
+    )?;
+    paint::paint_region(
+        out,
+        &panel_grid,
+        panel_camera,
+        u16::try_from(wall + 1).unwrap_or(0),
+        panel_width,
+        2,
+        height - 1,
+    )
 }
 
 /// The keys that are live in the place the keys are, as one row or two.
@@ -383,36 +423,6 @@ impl Page {
             lines,
         }
     }
-
-    /// The cut stack, newest first, which is the order a paste takes them off.
-    fn stack(session: &Session) -> Self {
-        let mut lines: Vec<(String, String)> = Vec::new();
-        if session.document.cut.is_empty() {
-            lines.push(("empty".to_owned(), "cut a cell with ^K".to_owned()));
-        }
-        for (index, entry) in session.document.cut.iter().rev().enumerate() {
-            let first = entry.text.lines().next().unwrap_or("").to_owned();
-            let name = if first.trim().is_empty() {
-                "(empty)".to_owned()
-            } else {
-                first
-            };
-            let children = entry.children.len();
-            let note = if children == 0 {
-                String::new()
-            } else {
-                format!("  +{children}")
-            };
-            lines.push((format!("{}", index + 1), format!("{name}{note}")));
-        }
-        lines.push((String::new(), String::new()));
-        lines.push(("^U".to_owned(), "pastes the newest".to_owned()));
-        lines.push(("any key".to_owned(), "closes this page".to_owned()));
-        Self {
-            title: "cut stack".to_owned(),
-            lines,
-        }
-    }
 }
 
 /// A one-line prompt: a question on the bottom bar, with the answer typed into it.
@@ -568,6 +578,24 @@ fn act(
     }
     let actions = keys::action_chords(&[], "command");
     let action = keys::action_for(&actions, &chord);
+    // while the panel is open the arrows, the deletion and the cut are the stack's, not the map's
+    if session.panel_open() {
+        match action.as_deref() {
+            Some("toggle_stack") | Some("clear_selection") => {
+                session.close_stack();
+                return Act::Redraw;
+            }
+            Some(name @ ("go_left" | "go_right" | "go_up" | "go_down" | "delete" | "cut")) => {
+                let name = name.to_owned();
+                return if session.panel_action(&name) {
+                    Act::Redraw
+                } else {
+                    Act::Nothing
+                };
+            }
+            _ => {}
+        }
+    }
     let moved = match action.as_deref() {
         Some("quit") | Some("cancel") => {
             if session.dirty {
@@ -588,10 +616,7 @@ fn act(
             *page = Some(Page::settings(session));
             true
         }
-        Some("toggle_stack") => {
-            *page = Some(Page::stack(session));
-            true
-        }
+        Some("toggle_stack") => session.open_stack(),
         Some("search") => {
             *prompt = Some(Prompt::new(PromptKind::Search, "Search:", ""));
             true

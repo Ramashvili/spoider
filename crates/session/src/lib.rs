@@ -10,6 +10,7 @@ pub mod editing;
 pub mod history;
 pub mod keys;
 pub mod nav;
+pub mod panel;
 pub mod place;
 pub mod selection;
 pub mod session;
