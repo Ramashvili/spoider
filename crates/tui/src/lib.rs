@@ -7,6 +7,7 @@
 pub mod camera;
 pub mod chrome;
 pub mod config;
+pub mod desktop;
 pub mod draw;
 pub mod keys;
 pub mod paint;

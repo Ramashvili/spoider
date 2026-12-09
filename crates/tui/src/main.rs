@@ -10,6 +10,7 @@ use crossterm::{cursor, execute, terminal};
 use spoider_core::{Document, Node};
 use spoider_session::Session;
 use spoider_tui::config;
+use spoider_tui::desktop;
 use spoider_tui::shell::{self, Outcome, Shell};
 use spoider_tui::{chord_of, draw, paint};
 
@@ -42,6 +43,8 @@ A mind map in a terminal: one map, one bar of keys, the terminal's own colours.
                         numbers, s2.1 a cell on the cut stack, or the id of a cell
   --render              draw the map as plain text and exit, the way the terminal would show it
   --cursor ADDRESS|ID   open with the cursor on this cell
+  --demo                open the manual as a map, in a buffer of its own
+  --install-desktop     tell the desktop about .spoider: the type, the launcher and the icon
   --version             print the version and exit
   -h, --help            print this and exit
 
@@ -63,6 +66,10 @@ exporting a map:
   --no-stack                  leave the cut stack out
   -f, --force                 write over a file that is already there
 ";
+
+/// The manual, carried inside the binary: `--demo` opens the map it was written as, on a machine
+/// with no package on disk and no network.
+const MANUAL: &str = include_str!("../../../src/spoider/data/manual.spoider");
 
 /// What the command line asked for.
 enum Job {
@@ -91,12 +98,18 @@ enum Job {
         palette: Option<String>,
         font: Option<String>,
     },
+    /// The manual, opened as a map of its own.
+    Demo,
+    /// The MIME type, the launcher and the icons, written where the desktop looks for them.
+    InstallDesktop,
     Version,
     Help,
 }
 
 fn main() -> ExitCode {
     match parse(std::env::args().skip(1)) {
+        Ok(Job::Demo) => open_demo(),
+        Ok(Job::InstallDesktop) => ExitCode::from(u8::try_from(desktop::install()).unwrap_or(1)),
         Ok(Job::Version) => {
             println!("spoider {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
@@ -153,6 +166,8 @@ fn parse(peeking: impl Iterator<Item = String>) -> Result<Job, String> {
     let mut force = false;
     let mut palette: Option<String> = None;
     let mut font: Option<String> = None;
+    let mut demo = false;
+    let mut install = false;
     let mut verb: Option<Verb> = None;
     let mut where_: Option<String> = None;
     let mut edits = Edits::default();
@@ -189,6 +204,8 @@ fn parse(peeking: impl Iterator<Item = String>) -> Result<Job, String> {
                 None => return Err("-o wants a path".to_owned()),
             },
             "--no-stack" => with_stack = false,
+            "--demo" => demo = true,
+            "--install-desktop" => install = true,
             // a bare flag asks which ones there are, so an empty name is the question
             "--palette" => palette = Some(take_name(&mut args)),
             "--font" => font = Some(take_name(&mut args)),
@@ -220,6 +237,24 @@ fn parse(peeking: impl Iterator<Item = String>) -> Result<Job, String> {
             other if print && at.is_none() => at = Some(other.to_owned()),
             other => return Err(format!("{other}: one map at a time")),
         }
+    }
+    if install {
+        // nothing else is installed beside the entry, and a second argument means the reader
+        // expected something else entirely
+        if path.is_some() || print || format.is_some() || verb.is_some() || demo {
+            return Err("--install-desktop is the whole command: it takes nothing else".to_owned());
+        }
+        return Ok(Job::InstallDesktop);
+    }
+    if demo {
+        // the manual is a map like any other, so every other way of naming one is a mistake
+        if path.is_some() || at.is_some() || print || format.is_some() || verb.is_some() {
+            return Err("--demo opens the manual and nothing else: give it no map".to_owned());
+        }
+        if render {
+            return Err("--demo opens the manual; --render draws a file".to_owned());
+        }
+        return Ok(Job::Demo);
     }
     // reading and editing need a file; opening does not, and a new buffer is what `spoider` with
     // no argument has always been
@@ -689,6 +724,25 @@ fn open_new(at: Option<String>) -> ExitCode {
         ..Node::default()
     });
     let _ = at;
+    match run(Shell::new_buffer(Session::new(document))) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("spoider: {error}");
+            ExitCode::from(1)
+        }
+    }
+}
+
+/// The manual as a map, in a buffer with no file: an edit is the reader's, and `^S` asks where to
+/// put it, as it does for a buffer that has never been written.
+fn open_demo() -> ExitCode {
+    let document = match Document::parse(MANUAL) {
+        Ok(document) => document,
+        Err(error) => {
+            eprintln!("spoider: the manual this build carries cannot be read: {error:?}");
+            return ExitCode::from(1);
+        }
+    };
     match run(Shell::new_buffer(Session::new(document))) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
