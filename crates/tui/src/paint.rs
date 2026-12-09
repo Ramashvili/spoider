@@ -4,6 +4,7 @@ use crossterm::style::{
     Attribute, Print, ResetColor, SetAttribute, SetBackgroundColor, SetForegroundColor,
 };
 use spoider_core::grid::Grid;
+use spoider_core::text::cluster_width;
 use std::io::{self, Write};
 
 use crate::camera::Camera;
@@ -16,17 +17,18 @@ pub fn row_text(grid: &Grid, camera: Camera, row: i32, width: i32) -> String {
     let mut column = 0;
     while column < width {
         let (x, y) = camera.at(column, row);
-        // a wide glyph covers the column after it: the terminal draws it across both, so the column
-        // it already covers is not given a character of its own
-        if grid.wide.contains(&(x, y)) && grid.at(x, y).is_none() {
-            column += 1;
-            continue;
-        }
         match grid.at(x, y) {
-            Some((ch, _)) => line.push_str(ch),
-            None => line.push(' '),
+            Some((ch, _)) => {
+                line.push_str(ch);
+                // a wide glyph is drawn across two columns by the terminal, so the column it covers
+                // carries no character of its own — whatever was put there before it was drawn over
+                column += i32::try_from(cluster_width(ch)).unwrap_or(1).max(1);
+            }
+            None => {
+                line.push(' ');
+                column += 1;
+            }
         }
-        column += 1;
     }
     line
 }
@@ -65,11 +67,6 @@ pub fn paint_row(
     let mut column = 0;
     while column < width {
         let (x, y) = camera.at(column, row);
-        if grid.wide.contains(&(x, y)) && grid.at(x, y).is_none() {
-            // the column a wide glyph already covers: skipped, not printed over
-            column += 1;
-            continue;
-        }
         let (ch, word) = match grid.at(x, y) {
             Some((ch, style)) => (ch.as_str(), style.as_str()),
             None => (" ", ""),
@@ -103,7 +100,9 @@ pub fn paint_row(
             current = paint;
         }
         crossterm::queue!(out, Print(ch))?;
-        column += 1;
+        // the terminal advances its own cursor by the glyph's width, so the columns it covered are
+        // not walked over a second time
+        column += i32::try_from(cluster_width(ch)).unwrap_or(1).max(1);
     }
     crossterm::queue!(out, ResetColor)?;
     out.flush()
@@ -154,6 +153,18 @@ mod tests {
         // the camera's corner is (8, 3): the three columns are 8, 9 and 10 of that row
         let text = row_text(&small(), Camera { x: 8, y: 3 }, 0, 3);
         assert_eq!(text, " z ");
+    }
+
+    #[test]
+    fn a_wide_glyph_keeps_the_column_it_covers() {
+        // a mark of two columns, with the space the row was padded with left underneath its second
+        // column: the space is not a column of its own, and printing it would shift the row right
+        // the row is padded by one column and the mark's own three, and the mark stands one column
+        // in, so exactly one space is left between the glyph and the words
+        let mut grid = Grid::new(12, 1);
+        grid.put_text(0, 0, "    text", "", None);
+        grid.put_text(1, 0, "❓", "", None);
+        assert_eq!(row_text(&grid, Camera::default(), 0, 12), " ❓ text    ");
     }
 
     #[test]
