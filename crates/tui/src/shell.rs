@@ -119,6 +119,8 @@ pub enum PromptKind {
     Marks,
     Quit,
     Justify,
+    /// The file under this buffer changed while it was open.
+    Stale,
 }
 
 impl Prompt {
@@ -154,6 +156,9 @@ pub struct Shell {
     /// How many things have been said: a key that only said something still changed the screen, and
     /// the loop redraws on that, because a notice nobody draws is a notice nobody reads.
     pub notice_seq: u64,
+    /// The bytes of the file as this shell last read or wrote them. The comparison before a write is
+    /// exact rather than a hash: a map is small, and "the same bytes" needs no argument.
+    pub seen: Option<Vec<u8>>,
 }
 
 impl Shell {
@@ -171,6 +176,7 @@ impl Shell {
 
     #[must_use]
     pub fn new(session: Session, path: PathBuf) -> Self {
+        let seen = std::fs::read(&path).ok();
         Self {
             session,
             path,
@@ -180,9 +186,43 @@ impl Shell {
             page_top: 0,
             notice: None,
             notice_seq: 0,
+            seen,
             justify_width: 40,
             autosave: false,
         }
+    }
+
+    /// Whether the file under this buffer is not the one it last read or wrote.
+    ///
+    /// A file that went away counts: something else has been at it. A buffer that never had a file
+    /// of its own has nothing to compare, and never asks.
+    #[must_use]
+    pub fn disk_changed(&self) -> bool {
+        if !self.named() {
+            return false;
+        }
+        let Some(seen) = self.seen.as_ref() else {
+            return false;
+        };
+        match std::fs::read(&self.path) {
+            Ok(now) => &now != seen,
+            Err(_) => true,
+        }
+    }
+
+    /// Write the map when autosave is on, unless the file is somebody else's now.
+    pub fn autosave(&mut self) -> bool {
+        if self.disk_changed() {
+            // a silent write would bury whatever wrote that file: said every time it is tried, so
+            // the reader is told on each change rather than once and left to wonder
+            self.say(
+                "autosave failed: the file has been altered by another instance, save it yourself",
+                Severity::Error,
+                FAILURE,
+            );
+            return false;
+        }
+        self.write_here()
     }
 
     /// Say one thing, and take it back after its time.
@@ -288,7 +328,9 @@ impl Shell {
             _ => {
                 if let Some(ch) = character {
                     // a yes/no question is answered by the key itself
-                    if prompt.kind == PromptKind::Quit && matches!(ch, 'y' | 'n' | 'Y' | 'N') {
+                    if matches!(prompt.kind, PromptKind::Quit | PromptKind::Stale)
+                        && matches!(ch, 'y' | 'n' | 'Y' | 'N')
+                    {
                         prompt.text = ch.to_string();
                         return self.submit(&prompt);
                     }
@@ -363,6 +405,15 @@ impl Shell {
                     .parse::<i64>()
                     .unwrap_or(i64::from(self.justify_width));
                 self.session.justify(width);
+                Outcome::Redraw
+            }
+            PromptKind::Stale => {
+                if prompt.text.trim().eq_ignore_ascii_case("y") {
+                    self.write_here();
+                } else {
+                    // the buffer stays dirty, so a later ^S asks again rather than losing the work
+                    self.say("nothing written", Severity::Warning, NOTE);
+                }
                 Outcome::Redraw
             }
             PromptKind::Quit => {
@@ -584,6 +635,19 @@ impl Shell {
                     self.prompt = Some(Prompt::new(PromptKind::Write, "Write to:", ""));
                     return Outcome::Redraw;
                 }
+                if self.disk_changed() {
+                    // writing would bury what somebody else put there, so the reader is asked
+                    let name = self.path.file_name().map_or_else(
+                        || self.path.to_string_lossy().into_owned(),
+                        |name| name.to_string_lossy().into_owned(),
+                    );
+                    self.prompt = Some(Prompt::new(
+                        PromptKind::Stale,
+                        &format!("{name} has changed on disk: overwrite it? y/n:"),
+                        "",
+                    ));
+                    return Outcome::Redraw;
+                }
                 self.write_here()
             }
             _ => {
@@ -695,7 +759,7 @@ impl Shell {
     /// The file carries the cursor, so a map reopened puts the reader back: the live one, which is
     /// the panel's while the panel has the keys. A buffer with no file yet cannot be written, and
     /// says so rather than writing a file called nothing.
-    pub fn save(&self) -> std::io::Result<()> {
+    pub fn save(&mut self) -> std::io::Result<()> {
         if !self.named() {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
@@ -707,7 +771,10 @@ impl Shell {
             Some(panel) => panel.selection.selected.clone(),
             None => self.session.selection.selected.clone(),
         };
-        std::fs::write(&self.path, document.to_json())
+        let text = document.to_json();
+        std::fs::write(&self.path, &text)?;
+        self.seen = Some(text.into_bytes());
+        Ok(())
     }
 
     /// The keys that are live in the place the keys are, as one row or two.
@@ -966,6 +1033,56 @@ mod tests {
         assert!(shell.expire_notice(), "the screen has to be redrawn");
         assert!(shell.notice.is_none());
         assert!(!shell.expire_notice(), "nothing left to expire");
+    }
+
+    /// A file of its own, so a test can change it underneath the shell.
+    fn on_disk(name: &str) -> (Shell, PathBuf) {
+        let path = std::env::temp_dir().join(format!(
+            "spoider-shell-{}-{name}.spoider",
+            std::process::id()
+        ));
+        std::fs::write(
+            &path,
+            "{\"version\":1,\"root\":{\"id\":\"r\",\"text\":\"a map\",\"children\":[]}}",
+        )
+        .unwrap();
+        let document = spoider_core::Document::load(&path).unwrap();
+        (Shell::new(Session::new(document), path.clone()), path)
+    }
+
+    #[test]
+    fn a_file_changed_by_someone_else_is_noticed_and_writing_updates_what_we_saw() {
+        let (mut shell, path) = on_disk("stale");
+        assert!(!shell.disk_changed(), "it is the file we opened");
+        std::fs::write(
+            &path,
+            "{\"version\":1,\"root\":{\"id\":\"r\",\"text\":\"theirs\",\"children\":[]}}",
+        )
+        .unwrap();
+        assert!(shell.disk_changed(), "another instance has been at it");
+        shell.session.dirty = true;
+        assert!(shell.save().is_ok());
+        assert!(!shell.disk_changed(), "what we wrote is what we remember");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn an_autosave_over_someone_elses_file_refuses_and_says_so() {
+        let (mut shell, path) = on_disk("autosave");
+        std::fs::write(
+            &path,
+            "{\"version\":1,\"root\":{\"id\":\"r\",\"text\":\"theirs\",\"children\":[]}}",
+        )
+        .unwrap();
+        shell.session.dirty = true;
+        assert!(!shell.autosave(), "it does not write");
+        let said = shell
+            .notice
+            .as_ref()
+            .map(|notice| notice.text.clone())
+            .unwrap_or_default();
+        assert!(said.starts_with("autosave failed:"), "{said:?}");
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]

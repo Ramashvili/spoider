@@ -731,8 +731,8 @@ fn loop_there(
                     Outcome::Redraw => {
                         // autosave writes straight after the key that changed the map: a reader who
                         // turned it on asked not to think about saving any more
-                        if settings.autosave && shell.session.dirty && shell.save().is_ok() {
-                            shell.session.mark_saved();
+                        if settings.autosave && shell.session.dirty {
+                            shell.autosave();
                         }
                         dirty = true;
                     }
