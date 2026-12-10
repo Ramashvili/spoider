@@ -106,6 +106,28 @@ enum Job {
     Help,
 }
 
+/// Say what this program will not do, the way the reference says it: `spoider: ERROR: …`, the
+/// word red where a terminal can show it, and the colour dropped when stderr is not a terminal or
+/// `NO_COLOR` is set. It is stderr that decides, not stdout: a refusal is read by the shell and by
+/// a log.
+fn refused(message: &str) {
+    use std::io::IsTerminal;
+    let red = io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none();
+    let word = if red {
+        "\u{1b}[31mERROR\u{1b}[39m"
+    } else {
+        "ERROR"
+    };
+    eprintln!("spoider: {word}: {message}");
+}
+
+/// The same, spelled as the line of text that says it.
+macro_rules! refuse {
+    ($($arg:tt)*) => {
+        refused(&format!($($arg)*))
+    };
+}
+
 fn main() -> ExitCode {
     match parse(std::env::args().skip(1)) {
         Ok(Job::Demo) => open_demo(),
@@ -148,7 +170,8 @@ fn main() -> ExitCode {
             None => open_new(at),
         },
         Err(problem) => {
-            eprintln!("spoider: {problem}\n\n{USAGE}");
+            eprintln!("{USAGE}");
+            refuse!("{problem}");
             ExitCode::from(2)
         }
     }
@@ -330,13 +353,13 @@ fn print_map(path: &PathBuf, address: Option<&str>) -> ExitCode {
     let document = match Document::load(path) {
         Ok(document) => document,
         Err(error) => {
-            eprintln!("spoider: {error}");
+            refuse!("{error}");
             return ExitCode::from(1);
         }
     };
     let Some(view) = document.print_view(address.filter(|where_| !where_.trim().is_empty())) else {
-        eprintln!(
-            "spoider: unknown cell; the map has no cell at {:?}",
+        refuse!(
+            "unknown cell; the map has no cell at {:?}",
             address.unwrap_or_default()
         );
         return ExitCode::from(2);
@@ -347,7 +370,7 @@ fn print_map(path: &PathBuf, address: Option<&str>) -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(error) => {
-            eprintln!("spoider: {error}");
+            refuse!("{error}");
             ExitCode::from(1)
         }
     }
@@ -367,7 +390,7 @@ fn export(
     let document = match Document::load(path) {
         Ok(document) => document,
         Err(error) => {
-            eprintln!("spoider: {error}");
+            refuse!("{error}");
             return ExitCode::from(1);
         }
     };
@@ -377,7 +400,7 @@ fn export(
         "mermaid" => "mmd",
         "svg" => "svg",
         other => {
-            eprintln!("spoider: {other} is not a format; markdown, text, mermaid or svg");
+            refuse!("{other} is not a format; markdown, text, mermaid or svg");
             return ExitCode::from(2);
         }
     };
@@ -391,7 +414,7 @@ fn export(
         _ => match drawing(&document, with_stack, palette, font) {
             Ok(body) => body,
             Err(said) => {
-                eprintln!("spoider: {said}");
+                refuse!("{said}");
                 return ExitCode::from(2);
             }
         },
@@ -399,22 +422,22 @@ fn export(
     // a command that writes wherever it is pointed can write over the map it just read, or over a
     // person's notes, and the mistake would be silent
     if same_file(&target, path) {
-        eprintln!(
-            "spoider: unusable destination; {} is the map itself: choose another name",
+        refuse!(
+            "unusable destination; {} is the map itself: choose another name",
             target.to_string_lossy()
         );
         return ExitCode::from(2);
     }
     if target.is_dir() {
-        eprintln!(
-            "spoider: unusable destination; {} is a directory: -o names the file to write, not the folder to put it in",
+        refuse!(
+            "unusable destination; {} is a directory: -o names the file to write, not the folder to put it in",
             target.to_string_lossy()
         );
         return ExitCode::from(2);
     }
     if target.exists() && !force {
-        eprintln!(
-            "spoider: unusable destination; {} already exists: use --force to allow replacing it",
+        refuse!(
+            "unusable destination; {} already exists: use --force to allow replacing it",
             target.to_string_lossy()
         );
         return ExitCode::from(2);
@@ -422,17 +445,14 @@ fn export(
     if let Some(folder) = target.parent() {
         if !folder.as_os_str().is_empty() && !folder.is_dir() {
             // the atomic writer would build the road; an export writes the file and no more
-            eprintln!(
-                "spoider: {}: no such file or directory",
-                target.to_string_lossy()
-            );
+            refuse!("{}: no such file or directory", target.to_string_lossy());
             return ExitCode::from(1);
         }
     }
     match std::fs::write(&target, body) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("spoider: {}: {error}", target.to_string_lossy());
+            refuse!("{}: {error}", target.to_string_lossy());
             ExitCode::from(1)
         }
     }
@@ -556,7 +576,7 @@ fn edit(path: &PathBuf, verb: Verb, where_: &str, edits: &Edits) -> ExitCode {
     let mut document = match Document::load(path) {
         Ok(document) => document,
         Err(error) => {
-            eprintln!("spoider: {error}");
+            refuse!("{error}");
             return ExitCode::from(1);
         }
     };
@@ -566,7 +586,7 @@ fn edit(path: &PathBuf, verb: Verb, where_: &str, edits: &Edits) -> ExitCode {
         _ => match named(&document, where_) {
             Some(node) => Some(node.id.clone()),
             None => {
-                eprintln!("spoider: unknown cell; the map has no cell at {where_:?}");
+                refuse!("unknown cell; the map has no cell at {where_:?}");
                 return ExitCode::from(2);
             }
         },
@@ -576,14 +596,14 @@ fn edit(path: &PathBuf, verb: Verb, where_: &str, edits: &Edits) -> ExitCode {
             let id = match edits.set_id.as_deref() {
                 Some(wanted) => {
                     if wanted.trim().is_empty() || wanted.chars().any(char::is_whitespace) {
-                        eprintln!(
-                            "spoider: wrong id; an id cannot be {wanted:?}: an id is at least one character and holds no spaces"
+                        refuse!(
+                            "wrong id; an id cannot be {wanted:?}: an id is at least one character and holds no spaces"
                         );
                         return ExitCode::from(2);
                     }
                     if document.holds_id(wanted) {
-                        eprintln!(
-                            "spoider: duplicate id; the map already has a cell with id {wanted:?}: choose another value, or use --edit to change the cell that has it"
+                        refuse!(
+                            "duplicate id; the map already has a cell with id {wanted:?}: choose another value, or use --edit to change the cell that has it"
                         );
                         return ExitCode::from(2);
                     }
@@ -594,14 +614,14 @@ fn edit(path: &PathBuf, verb: Verb, where_: &str, edits: &Edits) -> ExitCode {
             let text = match words(edits, "") {
                 Ok(text) => text,
                 Err(problem) => {
-                    eprintln!("spoider: {problem}");
+                    refuse!("{problem}");
                     return ExitCode::from(2);
                 }
             };
             let folded = match edits.collapsed.as_deref().map(folded).transpose() {
                 Ok(folded) => folded.unwrap_or(false),
                 Err(problem) => {
-                    eprintln!("spoider: {problem}");
+                    refuse!("{problem}");
                     return ExitCode::from(2);
                 }
             };
@@ -622,14 +642,14 @@ fn edit(path: &PathBuf, verb: Verb, where_: &str, edits: &Edits) -> ExitCode {
                     .is_some_and(|parent| document.insert(parent, cell)),
             };
             if !placed {
-                eprintln!("spoider: unknown cell; the map has no cell at {where_:?}");
+                refuse!("unknown cell; the map has no cell at {where_:?}");
                 return ExitCode::from(2);
             }
             id
         }
         Verb::Change => {
             let Some(id) = target.clone() else {
-                eprintln!("spoider: unknown cell; the map has no cell at {where_:?}");
+                refuse!("unknown cell; the map has no cell at {where_:?}");
                 return ExitCode::from(2);
             };
             let Some(node) = find_in(&mut document, &id) else {
@@ -639,7 +659,7 @@ fn edit(path: &PathBuf, verb: Verb, where_: &str, edits: &Edits) -> ExitCode {
                 match words(edits, &node.text) {
                     Ok(text) => node.text = text,
                     Err(problem) => {
-                        eprintln!("spoider: {problem}");
+                        refuse!("{problem}");
                         return ExitCode::from(2);
                     }
                 }
@@ -651,7 +671,7 @@ fn edit(path: &PathBuf, verb: Verb, where_: &str, edits: &Edits) -> ExitCode {
                 match folded(flag) {
                     Ok(folded) => node.collapsed = folded,
                     Err(problem) => {
-                        eprintln!("spoider: {problem}");
+                        refuse!("{problem}");
                         return ExitCode::from(2);
                     }
                 }
@@ -660,7 +680,7 @@ fn edit(path: &PathBuf, verb: Verb, where_: &str, edits: &Edits) -> ExitCode {
         }
     };
     if let Err(error) = document.save(path) {
-        eprintln!("spoider: {}: {error}", path.to_string_lossy());
+        refuse!("{}: {error}", path.to_string_lossy());
         return ExitCode::from(1);
     }
     // the id says which cell changed, and a script that asked for an add needs it to name the cell
@@ -697,7 +717,7 @@ fn render(path: &PathBuf) -> ExitCode {
     let document = match Document::load(path) {
         Ok(document) => document,
         Err(error) => {
-            eprintln!("spoider: {error}");
+            refuse!("{error}");
             return ExitCode::from(1);
         }
     };
@@ -707,7 +727,7 @@ fn render(path: &PathBuf) -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(error) => {
-            eprintln!("spoider: {error}");
+            refuse!("{error}");
             ExitCode::from(1)
         }
     }
@@ -724,7 +744,7 @@ fn open_new(at: Option<String>) -> ExitCode {
     match run(Shell::new_buffer(Session::new(document))) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("spoider: {error}");
+            refuse!("{error}");
             ExitCode::from(1)
         }
     }
@@ -736,14 +756,14 @@ fn open_demo() -> ExitCode {
     let document = match Document::parse(MANUAL) {
         Ok(document) => document,
         Err(error) => {
-            eprintln!("spoider: the manual this build carries cannot be read: {error:?}");
+            refuse!("the manual this build carries cannot be read: {error:?}");
             return ExitCode::from(1);
         }
     };
     match run(Shell::new_buffer(Session::new(document))) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("spoider: {error}");
+            refuse!("{error}");
             ExitCode::from(1)
         }
     }
@@ -753,7 +773,7 @@ fn open(path: PathBuf, at: Option<String>) -> ExitCode {
     let document = match Document::load(&path) {
         Ok(document) => document,
         Err(error) => {
-            eprintln!("spoider: {error}");
+            refuse!("{error}");
             return ExitCode::from(1);
         }
     };
@@ -776,7 +796,7 @@ fn open(path: PathBuf, at: Option<String>) -> ExitCode {
     match run(Shell::new(session, path)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
-            eprintln!("spoider: {error}");
+            refuse!("{error}");
             ExitCode::from(1)
         }
     }
@@ -968,7 +988,7 @@ fn edit_config(
     match status {
         Ok(_) => Ok(()),
         Err(error) => {
-            eprintln!("spoider: could not start {editor}: {error}");
+            refuse!("could not start {editor}: {error}");
             Ok(())
         }
     }

@@ -79,18 +79,22 @@ they do not match a save — which is the point of keeping the two apart.
 A buffer with no file — `spoider` with no argument, the root named `Mind map` and `New Buffer` in the
 bar — asks where to write on the first `^S`, as the old one does.
 
-The help page is the one of those that still says something different: the old program prints prose
-under headings — what a chord looks like, what the marks mean, then the keys grouped by where they
-work — and this build draws a table of the key tables, one row per action with its chord on the left
-and its place on the right. The keys are the same keys and the bar under the page is the same bar;
-the page itself is written twice. Replacing the table with the old program's words is a piece of work
-of its own, and worth doing before the cut-over.
+The help page is the old program's page, not a table of this build's keys: the legend, the
+sections under their headings, the key column that folds a long row's keys onto a line of their own,
+and the wrapping that never leaves one word alone on a line. Its words are generated from the old
+program's table by `tools/help_rs.py`, so the two cannot drift apart, and the chords it shows are the
+reader's own, because both programs read the keymap out of the settings file. `tools/page_golden.py`
+writes the page the old program draws at nine widths and `crates/tui/tests/pages.rs` compares ours
+with it line for line, narrow windows and folded columns included.
 
-The properties box says the same things as the old program's, in the same order and the same
-width, with two gaps: its `edited` row always reads `-`, because a step of this build's undo history
-is a whole document rather than a cell and there is no last-changed cell to name yet; and on a
-machine whose terminal draws the marks row with a different width than the box measured, that one
-row's right wall goes missing.
+One row of the drawn page still differs, and only at some window heights: this build gives the page
+every row of the map's area, while the old program's panel keeps its last row for air and scrolls
+within the rest. Both stop on the same line when the reader asks for the end.
+
+The properties box says the same things as the old program's, in the same order, at the same width,
+with its right wall on every row: its padding is measured in cells rather than characters, which is
+what a row of marks needs. The `edited` row names the last cell a change happened in, as the old one
+does.
 
 ## The bars
 
@@ -108,14 +112,12 @@ grows a cell does not jump across the screen; a bigger one is clamped to its own
 being typed into is followed by its caret with a third of the screen of room past the map's right
 edge. That is the old program's rule, and it is what puts the same cells in the same columns.
 
-Three differences are real and deliberate:
+Two differences are real and deliberate:
 
 - the version in the corner. The old program prints its package version with the commit it was built
   from; this build prints its own crate version, so the middle of the bar sits a few columns over.
 - the escape a colour is written in: `38;5;6` here, `36` there. Both are the terminal's own palette,
   which is the point, and a terminal that themes colour 6 themes both.
-- at exactly forty columns, where not even one pair of keys fits, the single key that stays sits one
-  space nearer the divider than the old program's. Every other width is identical.
 
 The picture the old build never printed is `--render` here, because `--print` means the document in
 both. `--demo` and `--install-desktop` are here, and the registration looks away from the rest of
@@ -140,9 +142,24 @@ program unpacks its copy to `$XDG_CACHE_HOME/spoider` so a viewer and a font too
 this one has the bytes already and only needs them as base64. The picture is the same either way,
 which the drawing test proves — the payload it compares is the shipped file, byte for byte.
 
-## The help page's last row
+## The settings file
 
-A page here fills every row of the map's area; the old program leaves the row directly above the
-keys blank and scrolls within the rest. Both stop at the same place when the reader asks for the
-end, so the only difference is one line of the page visible in a window shorter than about thirty
-rows.
+The file is written and read by the old program's rules: a setting the reader has not touched stays
+commented with its default, one they have touched is live, the keys are grouped under the sentence
+that names each run, and `created_by` says which build wrote it. First run is the same three
+sentences in the same order — `wrote <path>`, the plan of desktop files, `Install? [y/N]` or
+`Reinstall? [y/N]` — and the answer is recorded either way.
+
+The settings this build reads and writes but does not yet act on:
+
+- `blink_cursor`: the caret here does not blink.
+- `tab_width`: a tab is drawn to the stop of four cells, whichever width the file names.
+- `page_lines`: `PgUp` and `PgDn` inside a cell move ten lines, whatever the file says.
+- `marks_default`: a new map is made with the eight marks the reference ships, whatever the file
+  names.
+- `mouse_enabled`, `invert_mouse_scroll`, `middle_button_autoscroll`, `autoscroll_speed_multiplier`
+  and `hot_reload`: the pointer and the watching protocol are not in this build at all, so their
+  lines are carried for the file's sake and move nothing.
+
+Of the complaints the old program makes about a settings file, one has no counterpart here: a chord
+Textual answers to itself, which is a fact about that toolkit rather than about the file.
