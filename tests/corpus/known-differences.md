@@ -177,6 +177,16 @@ the top it was showing and moves it only when the selection would leave the wind
 walking down a stack moves against still text. This build centres the selection on every frame, so
 once the selection is past the middle of the window the two show different entries.
 
+## Prompts
+
+A prompt's words are the old program's words, character for character: `Search: `, `File name to
+write: ` with the name offered and the caret just before the suffix, `Justify to width: `,
+`Marks, in the order w cycles: ` with the reader's own key, `Save modified buffer?` and
+`<name> has changed on disk: overwrite it?`. Each label carries the trailing space it has there, so
+the answer begins where the label ends. The bar under a prompt names the same keys with the same
+words, `undo` and `redo` included, taken from the input keymap because that is where a reader
+rebinds them. `tools/prompts.sh` puts each prompt side by side with the old program's.
+
 ## The corner, while a prompt is open
 
 A prompt takes every key while it is up, so `info`, `config` and `help` cannot do anything there.

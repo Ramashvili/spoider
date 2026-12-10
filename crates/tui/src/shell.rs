@@ -100,7 +100,7 @@ pub struct Prompt {
     pub at: Option<usize>,
 }
 
-#[derive(PartialEq, Eq, Clone, Copy)]
+#[derive(PartialEq, Eq, Clone, Copy, Debug)]
 pub enum PromptKind {
     Search,
     Write,
@@ -585,7 +585,7 @@ impl Shell {
         let moved = match action.as_deref() {
             Some("quit" | "cancel") => {
                 if self.session.dirty {
-                    self.prompt = Some(Prompt::new(PromptKind::Quit, "save changes? y/n:", ""));
+                    self.prompt = Some(Prompt::new(PromptKind::Quit, "Save modified buffer?", ""));
                     return Outcome::Redraw;
                 }
                 return Outcome::Quit;
@@ -617,23 +617,24 @@ impl Shell {
             Some("mark") => self.session.cycle_mark(),
             Some("set_marks") => {
                 let marks = self.session.document.marks.join(" ");
-                self.prompt = Some(Prompt::new(PromptKind::Marks, "Marks:", &marks));
+                let cycles = self
+                    .chords("command")
+                    .get("mark")
+                    .and_then(|listed| listed.first())
+                    .map_or_else(|| "?".to_owned(), |chord| chrome::key_cap(chord));
+                let label = format!("Marks, in the order {cycles} cycles: ");
+                self.prompt = Some(Prompt::new(PromptKind::Marks, &label, &marks));
                 true
             }
             Some("write") => {
-                let here = if self.named() {
-                    self.path.to_string_lossy().into_owned()
-                } else {
-                    String::new()
-                };
-                self.prompt = Some(Prompt::new(PromptKind::Write, "Write to:", &here));
+                self.open_write_prompt();
                 true
             }
             Some("justify") => {
                 let width = self.session.document.justify.unwrap_or(self.justify_width);
                 self.prompt = Some(Prompt::new(
                     PromptKind::Justify,
-                    "Justify to width:",
+                    "Justify to width: ",
                     &width.to_string(),
                 ));
                 self.prompt.as_mut().is_some_and(|prompt| {
@@ -755,7 +756,7 @@ impl Shell {
             Some("save") => {
                 // a buffer with no file asks for one, the way nano does
                 if !self.named() {
-                    self.prompt = Some(Prompt::new(PromptKind::Write, "Write to:", ""));
+                    self.open_write_prompt();
                     return Outcome::Redraw;
                 }
                 if self.disk_changed() {
@@ -766,7 +767,7 @@ impl Shell {
                     );
                     self.prompt = Some(Prompt::new(
                         PromptKind::Stale,
-                        &format!("{name} has changed on disk: overwrite it? y/n:"),
+                        &format!("{name} has changed on disk: overwrite it?"),
                         "",
                     ));
                     return Outcome::Redraw;
@@ -778,7 +779,8 @@ impl Shell {
                 // the table's quit does
                 if character == Some('q') {
                     if self.session.dirty {
-                        self.prompt = Some(Prompt::new(PromptKind::Quit, "save changes? y/n:", ""));
+                        self.prompt =
+                            Some(Prompt::new(PromptKind::Quit, "Save modified buffer?", ""));
                         return Outcome::Redraw;
                     }
                     return Outcome::Quit;
@@ -802,8 +804,11 @@ impl Shell {
                 // a width is a question the shell asks, not something the cell can answer
                 if action == "justify" {
                     let width = self.session.document.justify.unwrap_or(self.justify_width);
-                    let mut prompt =
-                        Prompt::new(PromptKind::Justify, "Justify to width:", &width.to_string());
+                    let mut prompt = Prompt::new(
+                        PromptKind::Justify,
+                        "Justify to width: ",
+                        &width.to_string(),
+                    );
                     prompt.preselect = true;
                     self.prompt = Some(prompt);
                     return Outcome::Redraw;
@@ -936,7 +941,17 @@ impl Shell {
     /// The hints for whatever has the keys right now.
     fn hints(&self) -> Vec<(String, String)> {
         if let Some(prompt) = self.prompt.as_ref() {
-            return prompt_hints(prompt.kind);
+            // undo and redo are the ones a reader has while typing, which is the input mode's
+            // keymap rather than the map's
+            let chords = self.chords("input");
+            let chord = |action: &str| {
+                chords
+                    .get(action)
+                    .and_then(|listed| listed.first())
+                    .cloned()
+                    .unwrap_or_default()
+            };
+            return prompt_hints(prompt.kind, &chord("undo"), &chord("redo"));
         }
         if self.page.is_some() {
             return page_hints(self.page_top + 1 < self.page_rows());
@@ -1042,6 +1057,23 @@ impl Shell {
     /// The last place a page may start: where its final line reaches the bottom of the window.
     fn page_max_top(&self) -> usize {
         self.page_rows().saturating_sub(self.page_room.max(1))
+    }
+
+    /// Ask where to write, offering the name with the suffix already on it and the caret just
+    /// before it, so the first keystroke edits the name and the suffix stays put.
+    fn open_write_prompt(&mut self) {
+        let name = if self.named() {
+            self.path.to_string_lossy().into_owned()
+        } else {
+            ".spoider".to_owned()
+        };
+        let caret = name
+            .strip_suffix(".spoider")
+            .map_or(name.chars().count(), |head| head.chars().count());
+        let mut prompt = Prompt::new(PromptKind::Write, "File name to write: ", &name);
+        prompt.buffer.caret = caret;
+        prompt.buffer.goal = None;
+        self.prompt = Some(prompt);
     }
 
     /// The keymap as the tables take it.
@@ -1276,13 +1308,14 @@ impl Shell {
             let before: String = chars[..caret].iter().collect();
             paint::paint_line(
                 out,
-                &format!(" {} {}", prompt.label, text),
+                &format!(" {}{}", prompt.label, text),
                 band_row,
                 width,
                 if prompt.preselect { "" } else { "reverse" },
             )?;
+            // the label carries its own trailing space: the answer begins where the label ends
             let mut column =
-                1 + spoider_core::text_width(&prompt.label) + 1 + spoider_core::text_width(&before);
+                1 + spoider_core::text_width(&prompt.label) + spoider_core::text_width(&before);
             column = column.min(usize::try_from(width.saturating_sub(1)).unwrap_or(0));
             // the hole shows the letter under the caret, or a blank past the last one: a hole
             // that blanked the letter would read as the letter having been deleted
@@ -1547,7 +1580,7 @@ const EDIT_HINTS: [(&[&str], &str); 8] = [
 ];
 
 /// The keys of a prompt, worded the way that prompt asked its question.
-fn prompt_hints(kind: PromptKind) -> Vec<(String, String)> {
+fn prompt_hints(kind: PromptKind, undo: &str, redo: &str) -> Vec<(String, String)> {
     let entry = |cap: &str, label: &str| (cap.to_owned(), label.to_owned());
     match kind {
         PromptKind::Search => vec![
@@ -1555,27 +1588,29 @@ fn prompt_hints(kind: PromptKind) -> Vec<(String, String)> {
             entry("esc/^C", "cancel"),
             entry("↑↓", "earlier searches"),
         ],
-        // a yes/no question is answered by the key itself, so the bar names the answers
-        PromptKind::Quit => vec![entry("y", "save"), entry("esc/n", "discard")],
+        // a yes/no question is answered by the key itself, so the bar names the answers; escaping
+        // the save question means staying, which is not the same as discarding, so the two keys
+        // are named apart here and together on the question where they do the same thing
+        PromptKind::Quit => vec![
+            entry("y", "save"),
+            entry("n", "discard"),
+            entry("esc", "cancel"),
+        ],
         PromptKind::Stale => vec![entry("y", "overwrite"), entry("esc/n", "cancel")],
         PromptKind::Write | PromptKind::Marks | PromptKind::Justify => {
+            // the marks prompt saves a set, so its key says so; a write and a justify name the
+            // thing they do
             let verb = match kind {
                 PromptKind::Write => "write",
-                PromptKind::Marks => "set marks",
+                PromptKind::Marks => "save",
                 _ => "justify",
             };
             let mut hints = vec![entry("⏎", verb), entry("esc/^C", "cancel")];
-            // undo and redo come from the tables, which are the one place either chord is written:
-            // a chord that arrives empty is unbound, and an action with no key gets no cap
-            for action in ["undo", "redo"] {
-                let binding = keys::SHARED
-                    .iter()
-                    .chain(keys::COMMAND.iter())
-                    .find(|binding| binding.action == action);
-                if let Some(chord) = binding.and_then(|found| found.key.split(',').next()) {
-                    if !chord.is_empty() {
-                        hints.push((chrome::key_cap(chord), action.to_owned()));
-                    }
+            // the chords come from the input keymap, which is the one place either is written: an
+            // empty chord is unbound, and an action with no key gets no cap rather than a guess
+            for (chord, name) in [(undo, "undo"), (redo, "redo")] {
+                if !chord.is_empty() {
+                    hints.push((chrome::key_cap(chord), name.to_owned()));
                 }
             }
             hints.push(entry("Sh-←→", "select"));
