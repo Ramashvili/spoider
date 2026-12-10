@@ -271,15 +271,25 @@ pub fn footer(width: i32, hints: &[(String, String)], pinned: &[(String, String)
 /// Each column's cap width and name width: the widest of the two hints in it, plus the spaces
 /// around each — a cap is drawn inside two of them, a name inside one and a trailing one.
 fn column_widths(hints: &[(String, String)], pairs: usize, odd: bool) -> Vec<(usize, usize)> {
+    // The odd hint sits alone under the last column, so that column is a column of its own: a row
+    // drawn with a hint nothing measured comes out wider than the bar was told it would be, and the
+    // width it takes is the width that pushes the corner off the end.
+    let columns = pairs + usize::from(odd);
     let mut widths = Vec::new();
-    for index in 0..pairs {
-        let top = &hints[index];
-        let bottom = hints
-            .get(pairs + index)
-            .or(if odd { hints.last() } else { None });
-        let cap = text_width(&top.0).max(bottom.map_or(0, |(cap, _)| text_width(cap))) + 2;
-        let label = text_width(&top.1).max(bottom.map_or(0, |(_, label)| text_width(label))) + 2;
-        widths.push((cap, label));
+    for index in 0..columns {
+        let mut caps: Vec<usize> = Vec::new();
+        let mut labels: Vec<usize> = Vec::new();
+        for hint in [hints.get(index), hints.get(pairs + index)]
+            .into_iter()
+            .flatten()
+        {
+            caps.push(text_width(&hint.0));
+            labels.push(text_width(&hint.1));
+        }
+        widths.push((
+            caps.into_iter().max().unwrap_or(0) + 2,
+            labels.into_iter().max().unwrap_or(0) + 2,
+        ));
     }
     widths
 }
@@ -369,6 +379,54 @@ mod tests {
         assert_eq!(key_cap("h"), "h", "a bare letter stays a letter");
         assert_eq!(key_cap("comma"), ",");
         assert_eq!(key_cap("f9"), "F9");
+    }
+
+    /// Five hints are two rows and an odd one. The odd hint sits alone under the last column, so
+    /// that column must be measured like the rest: a row that draws a hint it did not measure comes
+    /// out wider than the bar and pushes the corner off the end.
+    #[test]
+    fn an_odd_hint_keeps_the_corner_on_every_width() {
+        let hints: Vec<(String, String)> = [
+            ("⏎", "done"),
+            ("Sh-⏎", "new line"),
+            ("^C", "cancel"),
+            ("^K", "cut"),
+            ("^U", "paste"),
+        ]
+        .iter()
+        .map(|(cap, label)| ((*cap).to_owned(), (*label).to_owned()))
+        .collect();
+        let pinned: Vec<(String, String)> = [(",", "info"), (".", "config"), ("?", "help")]
+            .iter()
+            .map(|(cap, label)| ((*cap).to_owned(), (*label).to_owned()))
+            .collect();
+        // the corner's own width, which is the narrowest bar that can hold it and one key
+        let corner: usize = pinned
+            .iter()
+            .map(|(cap, label)| text_width(cap) + text_width(label) + 3)
+            .sum::<usize>()
+            + 2;
+        for width in 20..160 {
+            let rows = footer(width, &hints, &pinned);
+            for row in &rows {
+                let cells: usize = row.iter().map(|(text, _)| text_width(text)).sum();
+                assert!(
+                    cells <= width as usize,
+                    "width {width}: a row of {cells} cells: {row:?}"
+                );
+            }
+            if width as usize <= corner + 2 {
+                // narrower than the corner itself: something has to give, and what gives is the
+                // corner's own tail rather than a row that runs past the bar
+                continue;
+            }
+            let last = rows.last().expect("a bar");
+            let text: String = last.iter().map(|(text, _)| text.as_str()).collect();
+            assert!(
+                text.contains("info") && text.contains("config") && text.contains("help"),
+                "width {width}: the corner is gone: {text:?}"
+            );
+        }
     }
 
     #[test]

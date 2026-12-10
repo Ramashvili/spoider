@@ -46,15 +46,19 @@ Two things are compared in the old program's vocabulary rather than ours, and bo
   programs and an id is not behaviour.
 
 What the scripts do not reach, and so do not hold this port to anything: the words a prompt shows,
-the pages, the drawing itself, the mouse, hot reload, and the text clipboard inside a cell.
+the drawing itself, the mouse, hot reload, and the text clipboard inside a cell. Two of those are
+held elsewhere — the page and the properties box by goldens of their own, the prompts by a sweep
+that puts each of them beside the old program's — and the rest are the reasons those comparisons
+were built.
 
 ## What the scripts still do not reach
 
-The clipboard, `^J`'s prompt, the properties box, the help page and handing the terminal to the
-editor are the same behaviours on both sides but the scripts cannot see them: they compare the map,
-the cursor, the picks, the stack and the settings, not what a box of words says. They were checked on
-a terminal and by reading the reference's code, and they are the next thing to put under a golden if
-they ever move.
+The clipboard and handing the terminal to the editor are the same behaviours on both sides but the
+scripts cannot see them: they compare the map, the cursor, the picks, the stack and the settings, not
+what a box of words says. The properties box and the help page are held by goldens of their own —
+`tools/box_golden.py` with `crates/tui/tests/box.rs`, and `tools/page_golden.py` with
+`crates/tui/tests/pages.rs` — and every prompt by `tools/prompts.sh`, which puts each one beside the
+old program's.
 
 One thing the scripts *do* hold, and it is the shape of the whole port: in the panel the keys are the
 panel's, and a key the panel does not answer acts on the document that has the keys. `enter` used to
@@ -112,7 +116,8 @@ grows a cell does not jump across the screen; a bigger one is clamped to its own
 being typed into is followed by its caret with a third of the screen of room past the map's right
 edge. That is the old program's rule, and it is what puts the same cells in the same columns.
 
-Two differences are real and deliberate:
+Two differences in what the bar prints are real and deliberate, and a third — the corner's absence
+while a prompt is open — has a section of its own below:
 
 - the version in the corner. The old program prints its package version with the commit it was built
   from; this build prints its own crate version, so the middle of the bar sits a few columns over.
@@ -133,9 +138,10 @@ its three people and draws them in columns that run into the word after them, so
 the one place the two programs have disagreed since the renderer was ported, and this is where it
 shows.
 
-A refusal from the command line reads `spoider: <sentence>` here and `spoider: ERROR: <sentence>`
-there; the sentences themselves are the old ones, including `unknown typeface` for a `--font` that
-names nothing and the list of names it could have meant.
+A refusal from the command line reads `spoider: ERROR: <sentence>` in both, the word red where
+stderr is a terminal and `NO_COLOR` is unset, with the usage above it; the sentences themselves are
+the old ones, including `unknown typeface` for a `--font` that names nothing and the list of names it
+could have meant. The usage block above a refusal is this build's own and shorter than argparse's.
 
 The face itself is carried inside the binary rather than written to a cache folder first: the old
 program unpacks its copy to `$XDG_CACHE_HOME/spoider` so a viewer and a font tool can find it, and

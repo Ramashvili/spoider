@@ -1,7 +1,7 @@
 //! Characters and, underneath them, the geometry that produced them.
 //!
-//! A box border is stored as the set of directions that cell connects to — the bits [`BOX`] is keyed
-//! by — rather than as a finished glyph. Two boxes that share a border row then merge the way walls
+//! A box border is stored as the set of directions that cell connects to — the bits the glyph table
+//! is keyed by — rather than as a finished glyph. Two boxes that share a border row then merge the way walls
 //! really would: `╰` and `╭` in one cell become `├`, instead of one box's rounded corner overwriting
 //! the other's and leaving a notch.
 //!
