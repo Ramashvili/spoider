@@ -4,7 +4,7 @@
 //! replayed with no terminal in the tree — which is what makes the shell comparable with the program
 //! it replaces.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use spoider_session::Session;
@@ -119,6 +119,8 @@ pub enum PromptKind {
     Justify,
     /// The file under this buffer changed while it was open.
     Stale,
+    /// Writing here would replace a map that is not the one being edited.
+    Overwrite,
 }
 
 impl Prompt {
@@ -196,6 +198,8 @@ pub struct Shell {
     /// The row the notice band was last drawn on, so the frame can take it back: the band is a
     /// layer over whatever was there, and the thing underneath is not repainted while it is up.
     pub notice_row: Option<u16>,
+    /// The file a `^O` would have written, held while the overwrite question is up.
+    pending_write: Option<PathBuf>,
     /// The bytes of the file as this shell last read or wrote them. The comparison before a write is
     /// exact rather than a hash: a map is small, and "the same bytes" needs no argument.
     pub seen: Option<Vec<u8>>,
@@ -272,6 +276,7 @@ impl Shell {
             width: 80,
             notice_row: None,
             needs_manual_save: false,
+            pending_write: None,
             seen,
             hot_reload: false,
             base,
@@ -911,11 +916,50 @@ impl Shell {
             }
             PromptKind::Write => {
                 let target = PathBuf::from(prompt.text().trim());
-                if target.as_os_str().is_empty() {
+                // a name with no words in it, and the suffix on its own, are the same mistake: the
+                // reader has named nothing, and the suffix is not a name
+                let bare = target.as_os_str().is_empty()
+                    || target.file_name().is_none_or(|name| name == ".spoider");
+                if bare {
+                    self.say(
+                        "name the file, then the suffix follows it",
+                        Severity::Warning,
+                        NOTE,
+                    );
+                    return Outcome::Redraw;
+                }
+                if target.is_dir() {
+                    self.say(
+                        format!("{} is a directory", target.display()),
+                        Severity::Error,
+                        FAILURE,
+                    );
+                    return Outcome::Redraw;
+                }
+                if self.would_bury(&target) {
+                    self.pending_write = Some(target.clone());
+                    self.prompt = Some(Prompt::new(
+                        PromptKind::Overwrite,
+                        &format!("overwrite {}?", name_of(&target)),
+                        "",
+                    ));
                     return Outcome::Redraw;
                 }
                 self.path = target;
                 self.write_here();
+                Outcome::Redraw
+            }
+            PromptKind::Overwrite => {
+                let target = self.pending_write.take();
+                if prompt.text().trim().eq_ignore_ascii_case("y") {
+                    if let Some(target) = target {
+                        self.path = target;
+                        self.write_here();
+                    }
+                } else {
+                    // nothing written either way, and the buffer keeps the file it had
+                    self.say("nothing written", Severity::Warning, NOTE);
+                }
                 Outcome::Redraw
             }
             PromptKind::Marks => {
@@ -949,8 +993,16 @@ impl Shell {
                 Outcome::Redraw
             }
             PromptKind::Quit => {
-                if prompt.text().trim().eq_ignore_ascii_case("y") && self.save().is_ok() {
-                    self.session.mark_saved();
+                if prompt.text().trim().eq_ignore_ascii_case("y") {
+                    if let Some(refusal) = self.write_refusal() {
+                        // the file stopped being a map while the buffer was open, so quitting
+                        // would leave the work nowhere: said, and the exit called off
+                        self.say(refusal, Severity::Error, FAILURE);
+                        return Outcome::Redraw;
+                    }
+                    if self.save().is_ok() {
+                        self.session.mark_saved();
+                    }
                 }
                 // leaving takes the claim out here, where the exit can no longer be called off: a
                 // lock taken out any earlier would free the cell for an exit that gets cancelled
@@ -1285,6 +1337,12 @@ impl Shell {
 
     /// Write the map and say so, or say why it could not be written.
     fn write_here(&mut self) -> bool {
+        // a file that is not a map is not a question but a refusal: saving over it would replace
+        // whatever the reader has there with a map they never meant to put there
+        if let Some(refusal) = self.write_refusal() {
+            self.say(refusal, Severity::Error, FAILURE);
+            return false;
+        }
         match self.save() {
             Ok(()) => {
                 self.session.mark_saved();
@@ -1334,6 +1392,35 @@ impl Shell {
             Some(panel) => panel.selection.selected == spoider_session::panel::ROOT,
             None => self.session.selection.selected == self.session.document.root.id,
         }
+    }
+
+    /// Why this map cannot be written to the path it names, in the words the bar uses, or `None`.
+    ///
+    /// The check is the reference's: only a file that exists and is a file is examined, so a name
+    /// nothing lives at is written, and a directory is left for the filesystem to refuse.
+    fn write_refusal(&self) -> Option<String> {
+        if !self.named() || !self.path.exists() || !self.path.is_file() {
+            return None;
+        }
+        let reason = not_a_map(&self.path)?;
+        Some(format!(
+            "{} {reason}; write somewhere else",
+            name_of(&self.path)
+        ))
+    }
+
+    /// Whether writing here would replace a map that is not the one being edited.
+    ///
+    /// Saving a map over its own file is what `^S` is for and never asks; replacing somebody's other
+    /// map is a question, because a map is the most valuable file in reach.
+    fn would_bury(&self, target: &Path) -> bool {
+        if self.named() && same_file(&self.path, target) {
+            return false;
+        }
+        if !target.is_file() || not_a_map(target).is_some() {
+            return false;
+        }
+        true
     }
 
     /// Write the map where the shell says it lives, with the cursor where the reader left it.
@@ -2056,7 +2143,9 @@ fn prompt_hints(kind: PromptKind, undo: &str, redo: &str) -> Vec<(String, String
             entry("n", "discard"),
             entry("esc", "cancel"),
         ],
-        PromptKind::Stale => vec![entry("y", "overwrite"), entry("esc/n", "cancel")],
+        PromptKind::Stale | PromptKind::Overwrite => {
+            vec![entry("y", "overwrite"), entry("esc/n", "cancel")]
+        }
         PromptKind::Write | PromptKind::Marks | PromptKind::Justify => {
             // the marks prompt saves a set, so its key says so; a write and a justify name the
             // thing they do
@@ -2231,6 +2320,47 @@ fn same_map(a: &spoider_core::Document, b: &spoider_core::Document) -> bool {
         node.children.iter_mut().for_each(clear_previews);
     }
     bare(a.clone()) == bare(b.clone())
+}
+
+/// The name a path goes by, for a sentence about it.
+fn name_of(path: &Path) -> String {
+    path.file_name().map_or_else(
+        || path.to_string_lossy().into_owned(),
+        |name| name.to_string_lossy().into_owned(),
+    )
+}
+
+/// A file that is too big to be a map: the reference's own ceiling, and its reason is that a file
+/// this size is not one of ours to replace.
+const NOT_A_MAP_LIMIT: u64 = 64 * 1024 * 1024;
+
+/// What is wrong with an existing file, phrased to follow its name, or `None` when it is a map.
+///
+/// One clause, and no parser output: what the reader needs is that this is not a file of theirs to
+/// replace, not what the JSON reader made of its first line.
+fn not_a_map(path: &Path) -> Option<String> {
+    if path.is_dir() {
+        return Some("is a directory".to_owned());
+    }
+    match std::fs::metadata(path) {
+        Ok(meta) if meta.len() > NOT_A_MAP_LIMIT => {
+            Some("already exists and is too large to read".to_owned())
+        }
+        Ok(_) => match spoider_core::Document::load(path) {
+            Ok(_) => None,
+            Err(_) => Some("already exists and is NOT a spoider map".to_owned()),
+        },
+        Err(error) => Some(format!("already exists and cannot be read: {error}")),
+    }
+}
+
+/// Whether two paths name the same file, as the filesystem decides it rather than as they are
+/// spelled: a link and the file it names are one file.
+fn same_file(one: &Path, other: &Path) -> bool {
+    match (std::fs::canonicalize(one), std::fs::canonicalize(other)) {
+        (Ok(one), Ok(other)) => one == other,
+        _ => false,
+    }
 }
 
 #[cfg(test)]
@@ -2446,6 +2576,69 @@ mod tests {
             .unwrap_or_default();
         assert!(said.starts_with("reloaded "), "{said:?}");
         let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_file_that_stopped_being_a_map_is_not_written_over() {
+        let (mut shell, path) = on_disk("notamap");
+        std::fs::write(&path, "this is not a map\n").unwrap();
+        let refusal = shell.write_refusal().expect("a refusal");
+        assert!(
+            refusal.ends_with("already exists and is NOT a spoider map; write somewhere else"),
+            "{refusal:?}"
+        );
+        assert!(!shell.write_here(), "nothing is written");
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "this is not a map\n",
+            "the file is left as it was"
+        );
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_map_is_a_file_this_build_writes_without_asking() {
+        let (shell, path) = on_disk("isamap");
+        assert!(shell.write_refusal().is_none(), "a map is ours to write");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn writing_over_another_map_is_a_question_and_over_a_stranger_is_a_refusal() {
+        let (shell, path) = on_disk("bury");
+        let other = path.with_file_name("another-map.spoider");
+        std::fs::copy(&path, &other).unwrap();
+        let stranger = path.with_file_name("another.txt");
+        std::fs::write(&stranger, "not a map at all").unwrap();
+
+        assert!(
+            shell.would_bury(&other),
+            "a map that is not ours is a question"
+        );
+        assert!(!shell.would_bury(&path), "our own file is what ^S is for");
+        assert!(
+            !shell.would_bury(&stranger),
+            "a file that is not a map is a refusal, not a question"
+        );
+        let fresh = path.with_file_name("nothing-here.spoider");
+        assert!(
+            !shell.would_bury(&fresh),
+            "a name nothing lives at is written"
+        );
+        let _ = std::fs::remove_file(&other);
+        let _ = std::fs::remove_file(&stranger);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_directory_is_not_a_file_to_write() {
+        let (shell, path) = on_disk("dir");
+        let folder = path.with_file_name(format!("folder-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        assert_eq!(not_a_map(&folder).as_deref(), Some("is a directory"));
+        let _ = std::fs::remove_dir_all(&folder);
+        let _ = std::fs::remove_file(&path);
+        let _ = shell;
     }
 
     #[test]

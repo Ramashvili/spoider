@@ -27,7 +27,8 @@ line() {
 }
 
 echo "== search"
-run; both C-f; line
+# a query typed in: the label's trailing space only shows when an answer follows it
+run; both C-f; both a; both a; line
 echo "== marks"
 run; both C-w; line
 echo "== justify"

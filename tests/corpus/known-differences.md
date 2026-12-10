@@ -45,20 +45,21 @@ Two things are compared in the old program's vocabulary rather than ours, and bo
 - Cells are recorded by their path from the root (`1.2`), because a new cell's id is random in both
   programs and an id is not behaviour.
 
-What the scripts do not reach, and so do not hold this port to anything: the words a prompt shows,
-the drawing itself, the mouse, hot reload, and the text clipboard inside a cell. Two of those are
-held elsewhere — the page and the properties box by goldens of their own, the prompts by a sweep
-that puts each of them beside the old program's — and the rest are the reasons those comparisons
-were built.
+What the scripts do not reach, and so do not hold this port to anything: the drawing itself, the text
+clipboard inside a cell, the pointer, and two instances sharing one map. The first three are the same
+behaviour on both sides, read out of the reference and checked on a terminal; sharing has a script of
+its own, because a lock is a file that appears, a glyph that blinks and a sentence in the bar rather
+than a state a key leaves behind.
 
 ## What the scripts still do not reach
 
 The clipboard and handing the terminal to the editor are the same behaviours on both sides but the
 scripts cannot see them: they compare the map, the cursor, the picks, the stack and the settings, not
-what a box of words says. The properties box and the help page are held by goldens of their own —
-`tools/box_golden.py` with `crates/tui/tests/box.rs`, and `tools/page_golden.py` with
-`crates/tui/tests/pages.rs` — and every prompt by `tools/prompts.sh`, which puts each one beside the
-old program's.
+what a box of words says. The three things that say words are held elsewhere: the properties box and
+the help page by goldens of their own — `tools/box_golden.py` with `crates/tui/tests/box.rs`, and
+`tools/page_golden.py` with `crates/tui/tests/pages.rs` — and every prompt by `tools/prompts.sh`,
+which puts each one beside the old program's, answer typed in, because a label's trailing space only
+shows when something follows it.
 
 One thing the scripts *do* hold, and it is the shape of the whole port: in the panel the keys are the
 panel's, and a key the panel does not answer acts on the document that has the keys. `enter` used to
@@ -183,11 +184,9 @@ by the kernel's own record of the process on this host and by the file's time fo
 another instance has open wears the same blinker lock, refuses the first press with the same words,
 and is taken by a second press within five seconds.
 
-Two things differ. A reload keeps the panel open and its cell where it can, but it does not walk the
+One thing differs. A reload keeps the panel open and its cell where it can, but it does not walk the
 old stack to put the cursor on the cell that now stands where the old one stood: a cell that survived
-keeps the cursor, anything else puts it on the last entry. And the write-back after a merge does not
-refuse a file that stopped being a map the way `^S` does; it writes, because the merge has already
-read the file and found a map.
+keeps the cursor, anything else puts it on the last entry.
 
 `tools/sharing.py` drives the same keys at the same moments through both programs — a lock taken and
 released, a refused press, a reload followed, a merge, a conflict, the lock's blink — and compares the
