@@ -361,7 +361,9 @@ impl Shell {
                 if !self.session.dirty {
                     return true;
                 }
-                // the merge left work of ours that the file does not have, and the adopt wrote it
+                // the adopt has read the file, merged it and written the result back; work left
+                // dirty means it could not read the file at all, so the reader is asked to save
+                self.needs_manual_save = true;
                 return false;
             }
             // a silent write would bury whatever wrote that file: said every time it is tried, so
@@ -426,7 +428,10 @@ impl Shell {
             return false;
         }
         let cursor = merged.cursor.clone();
-        let dirty = !same_map(&merged, &theirs);
+        // the comparison is the whole document, the cursor included, taken before the cursor is put
+        // where the reader is: the reference decides this the same way, and a buffer whose merge
+        // differs from the file even by its remembered cursor is one the file does not hold
+        let dirty = merged != theirs;
         self.session.adopt(merged, &cursor);
         self.session.dirty = dirty;
         self.remember_disk();
@@ -947,6 +952,9 @@ impl Shell {
                 if prompt.text().trim().eq_ignore_ascii_case("y") && self.save().is_ok() {
                     self.session.mark_saved();
                 }
+                // leaving takes the claim out here, where the exit can no longer be called off: a
+                // lock taken out any earlier would free the cell for an exit that gets cancelled
+                self.release_claim();
                 Outcome::Quit
             }
         }
@@ -2360,6 +2368,83 @@ mod tests {
         shell.session.dirty = true;
         assert!(shell.save().is_ok());
         assert!(!shell.disk_changed(), "what we wrote is what we remember");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    /// A map whose file says `on_disk`, with the buffer holding `in_buffer`: both sides changed it
+    /// since the base they share, which is what a merge is for.
+    fn both_sides_changed(name: &str, in_buffer: &str, on_disk: &str) -> (Shell, PathBuf) {
+        let path = std::env::temp_dir().join(format!(
+            "spoider-merge-{}-{name}.spoider",
+            std::process::id()
+        ));
+        let map = |text: &str| {
+            let mut json = String::from(
+                "{\"version\":1,\"root\":{\"id\":\"r\",\"text\":\"root\",\"children\":[",
+            );
+            json.push_str("{\"id\":\"one\",\"text\":\"first\"},");
+            json.push_str(&format!("{{\"id\":\"two\",\"text\":\"{text}\"}}"));
+            json.push_str("]}}");
+            json
+        };
+        std::fs::write(&path, map("plain")).unwrap();
+        let document = spoider_core::Document::load(&path).unwrap();
+        let mut shell = Shell::new(Session::new(document), path.clone());
+        shell.base = Some(spoider_core::Document::load(&path).unwrap());
+        // our side: the second cell, changed in the buffer
+        if let Some(cell) = shell.session.document.root.children.get_mut(1) {
+            cell.text = in_buffer.to_owned();
+        }
+        shell.session.dirty = true;
+        // their side: the same file, with the second cell changed there instead
+        std::fs::write(&path, map(on_disk)).unwrap();
+        (shell, path)
+    }
+
+    #[test]
+    fn a_reload_keeps_what_both_sides_changed() {
+        let (mut shell, path) = both_sides_changed("merge", "second, ours", "second, theirs");
+        shell.hot_reload = true;
+        assert!(shell.adopt(), "the screen changes");
+
+        let texts: Vec<&str> = shell
+            .session
+            .document
+            .root
+            .children
+            .iter()
+            .map(|child| child.text.as_str())
+            .collect();
+        assert_eq!(texts, vec!["first", "second, ours"], "ours is kept");
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            written.contains("second, ours"),
+            "and written back: {written}"
+        );
+        assert!(!shell.session.dirty, "the file holds what the buffer holds");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn a_reload_of_a_file_only_the_peer_changed_keeps_the_peers_work() {
+        let (mut shell, path) = both_sides_changed("reload", "second, ours", "second, theirs");
+        // our side made no change at all, so there is nothing of ours to keep
+        shell.session.dirty = false;
+        if let Some(cell) = shell.session.document.root.children.get_mut(1) {
+            cell.text = "plain".to_owned();
+        }
+        shell.hot_reload = true;
+        assert!(shell.adopt(), "the screen changes");
+        assert_eq!(
+            shell.session.document.root.children[1].text,
+            "second, theirs"
+        );
+        let said = shell
+            .notice
+            .as_ref()
+            .map(|notice| notice.text.clone())
+            .unwrap_or_default();
+        assert!(said.starts_with("reloaded "), "{said:?}");
         let _ = std::fs::remove_file(&path);
     }
 
