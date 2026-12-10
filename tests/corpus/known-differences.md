@@ -166,8 +166,8 @@ Textual answers to itself, which is a fact about that toolkit rather than about 
 ## A long stack, scrolled
 
 The panel shows as much of the stack as its column holds, with a bar down the last column when the
-stack is taller: a track for the whole of it and a thumb for the part on the screen. Both draw that
-bar the same way.
+stack is taller: a track for the whole of it, and a thumb as long a share of that track as the list
+is of the stack, standing where the list stands between the stack's first row and its last.
 
 Where the two part company is which part of the stack is on the screen. The old program remembers
 the top it was showing and moves it only when the selection would leave the window, so a caret

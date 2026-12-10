@@ -1353,6 +1353,7 @@ impl Shell {
             .map(|panel| panel.layout().height);
         if let Some(stacked) = stacked.filter(|stacked| *stacked > height - 1) {
             let track = height - 1;
+
             let column = u16::try_from(width - 1).unwrap_or(0);
             for row in 1..height {
                 paint::paint_at(
@@ -1363,16 +1364,18 @@ impl Shell {
                     1,
                 )?;
             }
-            let length = (f64::from(track) * f64::from(track) / f64::from(stacked))
+            // the thumb is as long a share of the track as the list is of the stack, and it stands
+            // where the list stands: the first row on the screen over the last row the stack can
+            // start on. Both are measured in the list's own rows, which is what the picture shows.
+            let visible = (height - 2 - air).max(1);
+            let length = (f64::from(track) * f64::from(visible) / f64::from(stacked))
                 .round()
                 .max(1.0) as i32;
-            // how far the stack may go, start to end, and how far it has gone from the top
-            let travel = 2 - (height - 1 - stacked);
-            let moved = 2 - panel_camera.y;
+            let span = (stacked - visible).max(1);
+            let first_row = panel_camera.y.clamp(0, span);
             let at = 1
-                + ((f64::from(track - length) * f64::from(moved.clamp(0, travel.max(1)))
-                    / f64::from(travel.max(1)))
-                .round()) as i32;
+                + ((f64::from(track - length) * f64::from(first_row) / f64::from(span)).round()
+                    as i32);
             for row in at..(at + length).min(height) {
                 paint::paint_at(
                     out,
