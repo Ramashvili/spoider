@@ -101,7 +101,8 @@ The line above the map and the keys below it are compared with the old program o
 widths from 20 to 160, and they say the same thing in the same order: the same keys, ranked so that
 making cells comes first and the layout keys last, the same rows with the names lined up under one
 another, one column of air at each edge, and `info`, `config` and `help` in the corner whatever else
-is showing. A count is lit while its own place has the keys: the cells while the map does, the cuts
+is showing — except a prompt, which takes every key and so has no corner, as the last section here
+says. A count is lit while its own place has the keys: the cells while the map does, the cuts
 while the panel does, the matches while the find does. The bar keeps the height the map's own keys
 need, so a mode with one row of keys does not make the map jump, and the rows it does not use are
 cleared rather than left showing the keys of the mode before.
@@ -176,10 +177,13 @@ the top it was showing and moves it only when the selection would leave the wind
 walking down a stack moves against still text. This build centres the selection on every frame, so
 once the selection is past the middle of the window the two show different entries.
 
-## The bar at narrow widths
+## The corner, while a prompt is open
 
-The bar packs its keys into one row, and into two rows of columns when one will not hold them, with
-`info`, `config` and `help` always in the corner. At about seventy columns with a prompt open the
-corner is dropped here: the row is measured one column wider per column than the reference measures
-it, so the last hint is kept and the corner pushed past the edge. Every other width and every other
-mode agrees.
+A prompt takes every key while it is up, so `info`, `config` and `help` cannot do anything there.
+This build does not draw them beside a prompt: the three words would be three keys promising
+something they cannot do, and the room they take is the room the prompt's own keys need. The old
+program keeps them in the corner and drops a hint instead, which at about seventy columns leaves a
+bar with a corner and without the key the prompt is asking for.
+
+The bar keeps the height the map's own keys need, corner and all, so nothing moves when a prompt
+opens or closes; the corner comes back when the prompt does.

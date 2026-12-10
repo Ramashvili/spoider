@@ -912,7 +912,14 @@ impl Shell {
     #[must_use]
     pub fn footer(&self, width: i32) -> Vec<chrome::Row> {
         let hints = self.hints();
-        let pinned = self.pinned();
+        // A prompt takes every key while it is up, so `info`, `config` and `help` would be three
+        // keys promising something they cannot do; they are not drawn beside it. The bar keeps the
+        // height the map's own keys need, corner and all, so nothing moves when the prompt closes.
+        let pinned = if self.prompt.is_some() {
+            Vec::new()
+        } else {
+            self.pinned()
+        };
         // the bar keeps a column of air at each edge, as the reference does: the keys are packed
         // from the left of the column after it, not from the edge of the screen
         let rows = chrome::footer((width - 2).max(1), &hints, &pinned);

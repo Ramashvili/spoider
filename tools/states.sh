@@ -28,10 +28,15 @@ say() { for t in py rs; do tmux send-keys -t "$t" "$@"; done; sleep 0.55; }
 
 check() {
   step=$1
+  note=${2:-}
   for t in py rs; do tmux capture-pane -p -t "$t" > "/tmp/spoider-state-${t}_$step.txt"; done
   n=$(diff "/tmp/spoider-state-py_$step.txt" "/tmp/spoider-state-rs_$step.txt" \
         | grep -v "spoider 1\.0\.0\|spoider 0\.7\." | grep -c '^[<>]')
-  echo "$step: $n differing lines"
+  if [ -n "$note" ]; then
+    echo "$step: $n differing lines ($note)"
+  else
+    echo "$step: $n differing lines"
+  fi
 }
 
 say c; check "01-notice"                       # a notice over the map
@@ -59,12 +64,12 @@ for t in py rs; do tmux resize-window -t "$t" -x 84 -y 16; done; sleep 1.1; chec
 for t in py rs; do tmux resize-window -t "$t" -x 120 -y 32; done; sleep 1.1; check "23-panel-grown"
 say Escape; check "24-panel-closed"
 # a prompt, at three widths: the bar names the same keys wherever it has to wrap
-say C-f; say s; say p; check "25-search-prompt"
-for t in py rs; do tmux resize-window -t "$t" -x 70 -y 20; done; sleep 1.1; check "26-search-narrow"
-for t in py rs; do tmux resize-window -t "$t" -x 140 -y 26; done; sleep 1.1; check "27-search-wide"
+say C-f; say s; say p; check "25-search-prompt" "no corner during a prompt"
+for t in py rs; do tmux resize-window -t "$t" -x 70 -y 20; done; sleep 1.1; check "26-search-narrow" "no corner during a prompt"
+for t in py rs; do tmux resize-window -t "$t" -x 140 -y 26; done; sleep 1.1; check "27-search-wide" "no corner during a prompt"
 say Escape; check "28-search-gone"
 # the question about unsaved work, and its answers
-say Tab; say Q; check "29-ask"
-for t in py rs; do tmux resize-window -t "$t" -x 80 -y 18; done; sleep 1.1; check "30-ask-narrow"
-for t in py rs; do tmux resize-window -t "$t" -x 120 -y 32; done; sleep 1.1; check "31-ask-wide"
+say Tab; say Q; check "29-ask" "no corner during a prompt"
+for t in py rs; do tmux resize-window -t "$t" -x 80 -y 18; done; sleep 1.1; check "30-ask-narrow" "no corner during a prompt"
+for t in py rs; do tmux resize-window -t "$t" -x 120 -y 32; done; sleep 1.1; check "31-ask-wide" "no corner during a prompt"
 say Escape; check "32-ask-gone"
