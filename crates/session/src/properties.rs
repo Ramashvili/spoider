@@ -191,9 +191,20 @@ pub fn sections(session: &Session, path: &Path, autosave: bool) -> Vec<Section> 
         cursor.push_str(&format!("  run of {}", live.picks.len() + 1));
     }
     editor.push(("cursor".to_owned(), cursor));
-    // the old program names the cell it last changed here; this build keeps the document's steps
-    // whole rather than by cell, so there is no last-changed cell to name yet
-    editor.push(("edited".to_owned(), "-".to_owned()));
+    // the cell a change last happened in: its address, and as much of its words as fits
+    let edited = session
+        .last_edited
+        .as_ref()
+        .and_then(|id| session.document.find(id).map(|node| (id, node)))
+        .map_or_else(
+            || "-".to_owned(),
+            |(id, node)| {
+                let words: String = node.text.lines().next().unwrap_or_default().to_owned();
+                let short: String = words.chars().take(22).collect();
+                format!("{}  {short:?}", session.document.address_of(id))
+            },
+        );
+    editor.push(("edited".to_owned(), edited));
     editor.push((
         "autosave".to_owned(),
         if autosave { "on" } else { "off" }.to_owned(),

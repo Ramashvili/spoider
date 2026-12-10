@@ -195,10 +195,16 @@ pub fn paint_box(
         if rows.len() + 2 > usize::try_from(height).unwrap_or(0) {
             break;
         }
-        let room = usize::try_from(across - 3).unwrap_or(0);
-        let shown: String = line.chars().take(room).collect();
-        let fill = room.saturating_sub(shown.chars().count());
-        rows.push(format!("│ {shown}{}│", " ".repeat(fill)));
+        // the room a line has is measured in cells, not characters: a mark is one character and two
+        // columns, and a fill counted in characters leaves the row wider than the box and its right
+        // wall off the end of it
+        let room = across - 3;
+        let shown = truncate(line, room);
+        let fill = room - i32::try_from(text_width(&shown)).unwrap_or(0);
+        rows.push(format!(
+            "│ {shown}{}│",
+            " ".repeat(usize::try_from(fill.max(0)).unwrap_or(0))
+        ));
     }
     rows.push(format!(
         "╰{}╯",

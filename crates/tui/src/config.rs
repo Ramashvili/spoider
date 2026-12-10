@@ -21,6 +21,12 @@ pub struct Settings {
     pub path: Option<PathBuf>,
     /// What `^J` offers before the map has a width of its own.
     pub justify_width: u32,
+    /// The chords the reader gave an action, as (id, `ctrl+z alt+u`).
+    ///
+    /// An id is the action *and* the place it acts on, which is how one file can bind the same word
+    /// twice; a line naming an id the tables do not have is ignored, because the same file is read
+    /// by the first shell, which may know more.
+    pub keymap: Vec<(String, String)>,
 }
 
 impl Default for Settings {
@@ -29,6 +35,7 @@ impl Default for Settings {
             autosave: false,
             path: None,
             justify_width: 40,
+            keymap: Vec::new(),
         }
     }
 }
@@ -72,9 +79,21 @@ pub fn load() -> Settings {
             if let Ok(width) = value.parse::<u32>() {
                 settings.justify_width = width.clamp(10, 400);
             }
+        } else if is_an_action(name) {
+            // the chords arrive space separated and stay that way: the tables split them when the
+            // key is pressed, and joining them back is the one shape both sides agree on
+            settings.keymap.push((name.to_owned(), value.to_owned()));
         }
     }
     settings
+}
+
+/// Whether a name in the file is an action the key tables know, which is what makes a line a
+/// keymap line rather than a setting.
+fn is_an_action(name: &str) -> bool {
+    ["command", "input"]
+        .iter()
+        .any(|mode| spoider_session::keys::chords_by_id(&[], mode).contains_key(name))
 }
 
 fn truthy(value: &str) -> bool {

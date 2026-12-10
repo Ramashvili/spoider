@@ -34,6 +34,9 @@ pub struct Session {
     /// a new one: the first may land on the cell the cursor is already on, the second walks on.
     pub last_query: String,
     pub matches: Vec<String>,
+    /// The cell a change last happened in, which is what the properties box names: a cell, not a
+    /// step of the history, because the box is describing the map and not the undo stack.
+    pub last_edited: Option<String>,
     /// Whether the map has changes nobody has written to its file yet.
     ///
     /// The history's depth is not this: a step taken and undone still counts as a step, and a map
@@ -77,6 +80,7 @@ impl Session {
             find_mode: false,
             last_query: String::new(),
             matches: Vec::new(),
+            last_edited: None,
             dirty: false,
             history: History::new(),
         };
@@ -934,6 +938,7 @@ impl Session {
                 node.mark.clone_from(&next);
             }
         }
+        self.last_edited = Some(first);
         true
     }
 
@@ -1419,6 +1424,7 @@ impl Session {
         if let Some(node) = find_mut(&mut self.document.root, &id) {
             node.text = filled;
         }
+        self.last_edited = Some(id);
         true
     }
 
@@ -1461,6 +1467,7 @@ impl Session {
                     panel.tree = crate::tree::Tree::build(&panel.document);
                 }
                 self.commit_panel();
+                self.last_edited = Some(id);
             }
             return true;
         }
@@ -1504,6 +1511,7 @@ impl Session {
             if let Some(node) = find_mut(&mut self.document.root, &id) {
                 node.text = typed;
             }
+            self.last_edited = Some(id.clone());
         }
         self.rebuild();
         self.selection.select(&id);

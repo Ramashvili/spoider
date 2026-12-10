@@ -62,43 +62,25 @@ pub fn one_line(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// A page over the map: help, the file's properties, the settings.
+/// A page over the map: the help, which is a list of lines rather than a box, the way the
+/// reference draws it.
 pub struct Page {
-    pub title: String,
-    pub lines: Vec<(String, String)>,
+    pub rows: Vec<crate::help::Line>,
+    /// The width the rows were laid out for: a resize lays them out again.
+    pub width: i32,
 }
 
 impl Page {
-    /// The keys that are live, as the help page lists them: one line per action, the chord first.
+    /// The help page, laid out for the width it will be drawn at.
     #[must_use]
-    pub fn help() -> Self {
-        let mut lines = Vec::new();
-        lines.push(("keys".to_owned(), "the map".to_owned()));
-        let chords = keys::action_chords(&[], "command");
-        for binding in keys::COMMAND {
-            if !binding.show {
-                continue;
-            }
-            if let Some(first) = chords.get(binding.action).and_then(|listed| listed.first()) {
-                lines.push((chrome::key_cap(first), binding.label.to_owned()));
-            }
-        }
-        lines.push((String::new(), String::new()));
-        lines.push(("typing".to_owned(), "a cell".to_owned()));
-        let typing = keys::action_chords(&[], "input");
-        for binding in keys::INPUT {
-            if !binding.show {
-                continue;
-            }
-            if let Some(first) = typing.get(binding.action).and_then(|listed| listed.first()) {
-                lines.push((chrome::key_cap(first), binding.label.to_owned()));
-            }
-        }
-        lines.push((String::new(), String::new()));
-        lines.push(("any key".to_owned(), "closes this page".to_owned()));
+    pub fn help(width: i32, keymap: &[(String, String)]) -> Self {
+        let pairs: Vec<(&str, &str)> = keymap
+            .iter()
+            .map(|(id, chords)| (id.as_str(), chords.as_str()))
+            .collect();
         Self {
-            title: "help".to_owned(),
-            lines,
+            rows: crate::help::page(usize::try_from(width).unwrap_or(80), &pairs),
+            width,
         }
     }
 }
@@ -107,9 +89,15 @@ impl Page {
 pub struct Prompt {
     pub kind: PromptKind,
     pub label: String,
-    pub text: String,
+    /// The answer, as the cell editor holds text: a caret, a selection, and the same undo steps, so
+    /// a word jump or a deletion behaves here exactly as it does in a cell.
+    pub buffer: spoider_session::buffer::Buffer,
     /// True when the answer offered is already chosen, so the first key typed replaces it.
     pub preselect: bool,
+    /// Earlier answers this prompt may be walked through with the up and down keys.
+    pub recall: Vec<String>,
+    /// Where in `recall` the line came from, or None while it is being typed.
+    pub at: Option<usize>,
 }
 
 #[derive(PartialEq, Eq, Clone, Copy)]
@@ -129,9 +117,28 @@ impl Prompt {
         Self {
             kind,
             label: label.to_owned(),
-            text: text.to_owned(),
+            buffer: spoider_session::buffer::Buffer::new(text),
             preselect: false,
+            recall: Vec::new(),
+            at: None,
         }
+    }
+
+    /// The answer as it stands.
+    #[must_use]
+    pub fn text(&self) -> String {
+        self.buffer.text()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.buffer.text().is_empty()
+    }
+
+    /// Replace the answer, as when a recalled line is put on the line.
+    pub fn set_text(&mut self, text: &str) {
+        self.buffer = spoider_session::buffer::Buffer::new(text);
+        self.buffer.document_end(false);
     }
 }
 
@@ -159,6 +166,14 @@ pub struct Shell {
     /// Whether autosave refused and the reader has to save by hand: the bar keeps `^S` while it
     /// is true, because a reader who is told to save by hand then has to be able to see where.
     pub needs_manual_save: bool,
+    /// The chords the reader gave an action, as the config file spells them. Empty is the tables
+    /// as they are written.
+    pub keymap: Vec<(String, String)>,
+    /// The width of the last frame, which is what a page opened now is laid out for.
+    pub width: i32,
+    /// The row the notice band was last drawn on, so the frame can take it back: the band is a
+    /// layer over whatever was there, and the thing underneath is not repainted while it is up.
+    pub notice_row: Option<u16>,
     /// The bytes of the file as this shell last read or wrote them. The comparison before a write is
     /// exact rather than a hash: a map is small, and "the same bytes" needs no argument.
     pub seen: Option<Vec<u8>>,
@@ -189,6 +204,9 @@ impl Shell {
             page_top: 0,
             notice: None,
             notice_seq: 0,
+            keymap: Vec::new(),
+            width: 80,
+            notice_row: None,
             needs_manual_save: false,
             seen,
             justify_width: 40,
@@ -302,51 +320,38 @@ impl Shell {
 
     // -- prompts ---------------------------------------------------------------
 
-    /// A key pressed while a prompt is open: the answer, the way out, or nothing.
+    /// A key pressed while a prompt is open: the answer, the way out, or an edit of the line.
+    ///
+    /// The editing is the cell editor's: a prompt holds a buffer, so a word jump, a deletion, a run
+    /// of text taken with shift, or an undo behaves here exactly as it does in a cell. Every other
+    /// key is swallowed rather than passed on: a stray `^D` must not delete the cell behind the
+    /// prompt, and a stray `^X` must not quit the program.
     fn answer(&mut self, chord: &str, character: Option<char>) -> Outcome {
         let Some(mut prompt) = self.prompt.take() else {
             return Outcome::Nothing;
         };
         match chord {
-            "escape" => {
-                if prompt.kind == PromptKind::Search {
-                    self.session.leave_search();
-                }
-            }
             "enter" => {
                 let outcome = self.submit(&prompt);
                 if prompt.kind == PromptKind::Quit {
                     return outcome;
                 }
             }
-            "backspace" => {
-                prompt.preselect = false;
-                prompt.text.pop();
-                self.look(&prompt);
-                self.prompt = Some(prompt);
+            "escape" | "ctrl+c" => {
+                if prompt.kind == PromptKind::Search {
+                    self.session.leave_search();
+                }
             }
-            "ctrl+u" => {
-                prompt.text.clear();
-                self.look(&prompt);
-                self.prompt = Some(prompt);
+            // a yes/no question is answered by the key itself
+            "y" | "Y" | "n" | "N"
+                if matches!(prompt.kind, PromptKind::Quit | PromptKind::Stale) =>
+            {
+                prompt.set_text(&chord.to_lowercase());
+                return self.submit(&prompt);
             }
             _ => {
-                if let Some(ch) = character {
-                    // a yes/no question is answered by the key itself
-                    if matches!(prompt.kind, PromptKind::Quit | PromptKind::Stale)
-                        && matches!(ch, 'y' | 'n' | 'Y' | 'N')
-                    {
-                        prompt.text = ch.to_string();
-                        return self.submit(&prompt);
-                    }
-                    // the value offered was drawn selected: typing replaces it
-                    if prompt.preselect {
-                        prompt.text.clear();
-                        prompt.preselect = false;
-                    }
-                    prompt.text.push(ch);
-                    self.look(&prompt);
-                }
+                edit_prompt(&mut prompt, chord, character);
+                self.look(&prompt);
                 self.prompt = Some(prompt);
             }
         }
@@ -357,18 +362,18 @@ impl Shell {
     /// the count in the bar follows them.
     fn look(&mut self, prompt: &Prompt) {
         if prompt.kind == PromptKind::Search {
-            self.session.set_query(&prompt.text);
+            self.session.set_query(&prompt.text());
         }
     }
 
-    /// The answer was given: do what the prompt was for.
     fn submit(&mut self, prompt: &Prompt) -> Outcome {
         match prompt.kind {
             PromptKind::Search => {
                 let repeat = !self.session.matches.is_empty()
-                    && prompt.text.eq_ignore_ascii_case(&self.session.last_query);
-                self.session.last_query.clone_from(&prompt.text);
-                self.session.set_query(&prompt.text);
+                    && prompt.text().eq_ignore_ascii_case(&self.session.last_query);
+                let typed = prompt.text();
+                self.session.last_query.clone_from(&typed);
+                self.session.set_query(&prompt.text());
                 if self.session.enter_search() > 0 {
                     // a search the reader asked for again walks on; a new one may land on the cell
                     // the cursor is already on
@@ -377,16 +382,16 @@ impl Shell {
                     } else {
                         self.session.find_matches();
                     }
-                } else if prompt.text.trim().is_empty() {
+                } else if prompt.text().trim().is_empty() {
                     self.say("nothing to find", Severity::Warning, NOTE);
                 } else {
-                    let query = prompt.text.clone();
+                    let query = prompt.text();
                     self.say(format!("no match for '{query}'"), Severity::Warning, NOTE);
                 }
                 Outcome::Redraw
             }
             PromptKind::Write => {
-                let target = PathBuf::from(prompt.text.trim());
+                let target = PathBuf::from(prompt.text().trim());
                 if target.as_os_str().is_empty() {
                     return Outcome::Redraw;
                 }
@@ -395,8 +400,11 @@ impl Shell {
                 Outcome::Redraw
             }
             PromptKind::Marks => {
-                let marks: Vec<String> =
-                    prompt.text.split_whitespace().map(str::to_owned).collect();
+                let marks: Vec<String> = prompt
+                    .text()
+                    .split_whitespace()
+                    .map(str::to_owned)
+                    .collect();
                 if marks.is_empty() {
                     return Outcome::Redraw;
                 }
@@ -405,7 +413,7 @@ impl Shell {
             }
             PromptKind::Justify => {
                 let width = prompt
-                    .text
+                    .text()
                     .trim()
                     .parse::<i64>()
                     .unwrap_or(i64::from(self.justify_width));
@@ -413,7 +421,7 @@ impl Shell {
                 Outcome::Redraw
             }
             PromptKind::Stale => {
-                if prompt.text.trim().eq_ignore_ascii_case("y") {
+                if prompt.text().trim().eq_ignore_ascii_case("y") {
                     self.write_here();
                 } else {
                     // the buffer stays dirty, so a later ^S asks again rather than losing the work
@@ -422,7 +430,7 @@ impl Shell {
                 Outcome::Redraw
             }
             PromptKind::Quit => {
-                if prompt.text.trim().eq_ignore_ascii_case("y") && self.save().is_ok() {
+                if prompt.text().trim().eq_ignore_ascii_case("y") && self.save().is_ok() {
                     self.session.mark_saved();
                 }
                 Outcome::Quit
@@ -436,7 +444,8 @@ impl Shell {
         if self.session.editing.is_some() {
             return self.typing(chord, character);
         }
-        let actions = keys::action_chords(&[], "command");
+        let pairs = self.pairs();
+        let actions = keys::action_chords(&pairs, "command");
         let action = keys::action_for(&actions, chord);
         // while the panel is open the arrows, the deletion and the cut are the stack's, not the map's
         if self.session.panel_open() {
@@ -475,7 +484,9 @@ impl Shell {
                 return Outcome::Quit;
             }
             Some("help") => {
-                self.page = Some(Page::help());
+                // the page is laid out for the width it will be drawn at, which is the screen now:
+                // a resize while it is open is a redraw, not a reflow
+                self.page = Some(Page::help(self.width, &self.keymap));
                 true
             }
             Some("toggle_properties") => {
@@ -677,7 +688,8 @@ impl Shell {
 
     /// A key pressed while a cell is open: the cell's own keys, and nothing else.
     fn typing(&mut self, chord: &str, character: Option<char>) -> Outcome {
-        let actions = keys::action_chords(&[], "input");
+        let pairs = self.pairs();
+        let actions = keys::action_chords(&pairs, "input");
         match keys::action_for(&actions, chord) {
             Some(action) => {
                 // a width is a question the shell asks, not something the cell can answer
@@ -838,7 +850,12 @@ impl Shell {
             if binding.action == "save" && self.autosave && !self.needs_manual_save {
                 continue;
             }
-            let Some(chord) = binding.key.split(',').next() else {
+            let Some(chord) = self
+                .chords("command")
+                .get(binding.action)
+                .and_then(|listed| listed.first())
+                .cloned()
+            else {
                 continue;
             };
             if chord.is_empty() {
@@ -853,7 +870,7 @@ impl Shell {
                 .iter()
                 .position(|known| *known == binding.id)
                 .unwrap_or(BAR_ORDER.len());
-            listed.push((rank, order, chrome::key_cap(chord), label.to_owned()));
+            listed.push((rank, order, chrome::key_cap(&chord), label.to_owned()));
             order += 1;
         }
         listed.sort_by_key(|(rank, order, _, _)| (*rank, *order));
@@ -861,6 +878,19 @@ impl Shell {
             .into_iter()
             .map(|(_, _, cap, label)| (cap, label))
             .collect()
+    }
+
+    /// The keymap as the tables take it.
+    fn pairs(&self) -> Vec<(&str, &str)> {
+        self.keymap
+            .iter()
+            .map(|(id, chords)| (id.as_str(), chords.as_str()))
+            .collect()
+    }
+
+    /// Every chord an action answers to in one mode, the reader's own first.
+    fn chords(&self, mode: &str) -> keys::Chords {
+        keys::chords_by_id(&self.pairs(), mode)
     }
 
     /// The two keys that are always in the corner: what the map is made of, and how to leave.
@@ -890,7 +920,7 @@ impl Shell {
 
     /// How many rows the page holds, which is what tells the bar whether to name the page keys.
     fn page_rows(&self) -> usize {
-        self.page.as_ref().map_or(0, |page| page.lines.len())
+        self.page.as_ref().map_or(0, |page| page.rows.len())
     }
 
     /// The line above the map: what this is, where it is, and how much of it there is.
@@ -943,6 +973,16 @@ impl Shell {
     ) -> std::io::Result<()> {
         let width = i32::from(size.0.max(1));
         let height = i32::from(size.1.max(3));
+        self.width = width;
+        // a page is laid out for the width it is drawn at: a resize lays it out again
+        if self.page.as_ref().is_some_and(|page| page.width != width) {
+            self.page = Some(Page::help(width, &self.keymap));
+        }
+        // the row the last frame left a band or a prompt on is blanked first, so what is drawn
+        // under it this time is what the reader sees rather than what was there before
+        if let Some(row) = self.notice_row.take() {
+            paint::paint_line(out, "", row, width, "")?;
+        }
         let rows = self.footer(width);
         // The bar keeps the height the map's own keys need, whatever it is showing: a mode with one
         // row of keys does not push the map down and up again every time it opens, and a bar that
@@ -957,26 +997,30 @@ impl Shell {
         let picture = (first_footer - air - map_top).max(1);
         match self.page.as_ref() {
             Some(page) => {
-                let top = self.page_top.min(page.lines.len().saturating_sub(1));
-                let shown: Vec<(String, String)> = page.lines[top..].to_vec();
-                let page_rows = chrome::page(width, picture, &page.title, &shown);
-                let first = u16::try_from(map_top).unwrap_or(1);
-                for (index, row) in page_rows.iter().enumerate() {
-                    paint::paint_segments(
-                        out,
-                        row,
-                        first + u16::try_from(index).unwrap_or(0),
-                        width,
-                    )?;
-                }
-                for index in page_rows.len()..usize::try_from(picture).unwrap_or(0) {
-                    paint::paint_line(
-                        out,
-                        "",
-                        first + u16::try_from(index).unwrap_or(0),
-                        width,
-                        "",
-                    )?;
+                // a page is its own lines, the way the reference draws it: no frame, and the words
+                // start at the top left of the map's own area
+                let top = self.page_top.min(page.rows.len().saturating_sub(1));
+                // a page is not a map: it starts on the row of air the map keeps above its cells,
+                // which is where the reference's page starts
+                let first = u16::try_from(map_top - air).unwrap_or(1);
+                let height = usize::try_from(picture + air).unwrap_or(0);
+                for index in 0..height {
+                    let row = page.rows.get(top + index);
+                    match row {
+                        Some(row) => paint::paint_segments(
+                            out,
+                            row,
+                            first + u16::try_from(index).unwrap_or(0),
+                            width,
+                        )?,
+                        None => paint::paint_line(
+                            out,
+                            "",
+                            first + u16::try_from(index).unwrap_or(0),
+                            width,
+                            "",
+                        )?,
+                    }
                 }
             }
             None => self.picture(out, width, picture, map_top)?,
@@ -1005,37 +1049,57 @@ impl Shell {
                 "",
             )?;
         }
-        if let Some(notice) = self.notice.as_ref() {
-            if self.prompt.is_none() {
-                // the band is the sentence plus one column of air each side, centred, on the row
-                // above the keys: the price of not moving anything is that a short window puts it
-                // over the map's last row, which is what the reference does too
-                let band = (i32::try_from(spoider_core::text_width(&notice.text)).unwrap_or(0) + 2)
-                    .min(width);
-                let row = first.saturating_sub(1).max(1);
-                let x = u16::try_from(((width - band) / 2).max(0)).unwrap_or(0);
-                paint::paint_at(
-                    out,
-                    &[(format!(" {} ", notice.text), notice.style.to_owned())],
-                    x,
-                    row,
-                    band,
-                )?;
-            }
+        // the row above the keys, which a notice or a prompt borrows for one line at a time
+        let band_row = u16::try_from((first_footer - 1).max(1)).unwrap_or(0);
+        if let Some(notice) = self
+            .notice
+            .as_ref()
+            .filter(|_| self.prompt.is_none())
+            .cloned()
+        {
+            let band =
+                (i32::try_from(spoider_core::text_width(&notice.text)).unwrap_or(0) + 2).min(width);
+            let x = u16::try_from(((width - band) / 2).max(0)).unwrap_or(0);
+            paint::paint_at(
+                out,
+                &[(format!(" {} ", notice.text), notice.style.to_owned())],
+                x,
+                band_row,
+                band,
+            )?;
+            self.notice_row = Some(band_row);
         }
         if let Some(prompt) = self.prompt.as_ref() {
-            let mut row: chrome::Row =
-                vec![(format!(" {} ", prompt.label), chrome::CAP_STYLE.to_owned())];
-            if prompt.text.is_empty() {
-                row.push((" ".to_owned(), "reverse".to_owned()));
-            } else {
-                row.push((prompt.text.clone(), String::new()));
-                row.push((" ".to_owned(), "reverse".to_owned()));
-            }
-            // the prompt takes the row of air above the keys when the window is tall enough to
-            // keep one, and the map's last row when it is not: either way it moves nothing
-            let at = u16::try_from(first_footer - 1).unwrap_or(0);
-            paint::paint_segments(out, &row, at, width)?;
+            // The whole line is a band, so the question stands out against the map above it, and
+            // the caret is the one cell of the band left plain: a hole you can see, where a
+            // reversed caret on a reversed background would vanish.
+            let text = prompt.text();
+            let chars: Vec<char> = text.chars().collect();
+            let caret = prompt.buffer.caret.min(chars.len());
+            let before: String = chars[..caret].iter().collect();
+            paint::paint_line(
+                out,
+                &format!(" {} {}", prompt.label, text),
+                band_row,
+                width,
+                if prompt.preselect { "" } else { "reverse" },
+            )?;
+            let mut column =
+                1 + spoider_core::text_width(&prompt.label) + 1 + spoider_core::text_width(&before);
+            column = column.min(usize::try_from(width.saturating_sub(1)).unwrap_or(0));
+            // the hole shows the letter under the caret, or a blank past the last one: a hole
+            // that blanked the letter would read as the letter having been deleted
+            let under: String = chars
+                .get(caret)
+                .map_or_else(String::new, |ch| ch.to_string());
+            paint::paint_at(
+                out,
+                &[(format!("{under} "), String::new())],
+                u16::try_from(column).unwrap_or(0),
+                band_row,
+                1,
+            )?;
+            self.notice_row = Some(band_row);
         }
         Ok(())
     }
@@ -1300,6 +1364,87 @@ fn edit_hints() -> Vec<(String, String)> {
         }
     }
     hints
+}
+
+/// What a chord means to a prompt's line: the same verbs a cell's buffer answers.
+///
+/// The chords come from the tables, so a chord the reader rebound works in a prompt as it does in a
+/// cell, rather than in the one spelling this file happens to carry.
+fn prompt_action(chord: &str) -> Option<&'static str> {
+    for binding in keys::SHARED.iter().chain(keys::INPUT.iter()) {
+        if binding.key.split(',').any(|written| written == chord) {
+            return Some(binding.action);
+        }
+    }
+    None
+}
+
+/// One key against a prompt's line. Returns nothing: the caller redraws either way.
+fn edit_prompt(prompt: &mut Prompt, chord: &str, character: Option<char>) {
+    let buffer = &mut prompt.buffer;
+    let extend = chord.starts_with("shift+");
+    let bare = chord.strip_prefix("shift+").unwrap_or(chord);
+    match chord {
+        "backspace" => buffer.backspace(),
+        "alt+backspace" => buffer.delete_word_before(),
+        "delete" | "alt+d" | "alt+delete" => {
+            if chord == "delete" {
+                buffer.delete();
+            } else {
+                buffer.delete_word_after();
+            }
+        }
+        "left" | "ctrl+b" => buffer.left(extend),
+        "right" | "ctrl+f" => buffer.right(extend),
+        "ctrl+left" => buffer.word_left(extend),
+        "ctrl+right" => buffer.word_right(extend),
+        "home" | "ctrl+a" | "ctrl+home" => buffer.home(extend),
+        "end" | "ctrl+e" | "ctrl+end" => buffer.end(extend),
+        "pageup" => buffer.page_up(extend),
+        "pagedown" => buffer.page_down(extend),
+        "up" | "down" => recall(prompt, chord == "up"),
+        _ if extend && matches!(bare, "left" | "right" | "home" | "end") => {}
+        _ => match prompt_action(chord) {
+            Some("undo") => {
+                buffer.undo();
+            }
+            Some("redo") => {
+                buffer.redo();
+            }
+            _ => {
+                if let Some(ch) = character {
+                    if ch.is_control() {
+                        return;
+                    }
+                    // the value offered was drawn selected: typing replaces it
+                    if prompt.preselect {
+                        buffer.select_all();
+                        prompt.preselect = false;
+                    }
+                    buffer.insert(&ch.to_string());
+                }
+            }
+        },
+    }
+}
+
+/// Step through the earlier answers this prompt keeps, newest first, then back to a blank line.
+fn recall(prompt: &mut Prompt, older: bool) {
+    if prompt.recall.is_empty() {
+        return;
+    }
+    let next = match (prompt.at, older) {
+        (None, true) => Some(0),
+        (Some(at), true) => Some((at + 1).min(prompt.recall.len() - 1)),
+        (Some(at), false) => at.checked_sub(1),
+        (None, false) => None,
+    };
+    prompt.at = next;
+    let line = next
+        .and_then(|at| prompt.recall.get(at).cloned())
+        .unwrap_or_default();
+    prompt.set_text(&line);
+    prompt.buffer.document_end(false);
 }
 
 #[cfg(test)]

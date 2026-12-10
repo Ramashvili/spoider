@@ -795,6 +795,7 @@ fn run(mut shell: Shell) -> io::Result<()> {
     let mut settings = config::load();
     shell.autosave = settings.autosave;
     shell.justify_width = settings.justify_width;
+    shell.keymap.clone_from(&settings.keymap);
     let mut out = io::stdout();
     terminal::enable_raw_mode().map_err(|error| {
         io::Error::new(
@@ -929,6 +930,7 @@ fn loop_there(
                         *settings = config::load();
                         shell.autosave = settings.autosave;
                         shell.justify_width = settings.justify_width;
+                        shell.keymap.clone_from(&settings.keymap);
                         shell.say("config reloaded", shell::Severity::Information, shell::NOTE);
                         dirty = true;
                     }
