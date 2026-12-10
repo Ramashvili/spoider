@@ -171,6 +171,9 @@ pub struct Shell {
     pub keymap: Vec<(String, String)>,
     /// The width of the last frame, which is what a page opened now is laid out for.
     pub width: i32,
+    /// The notice that does not fade, kept while a temporary one is in front of it: a confirmation
+    /// lasts two seconds, and the warning it covered has to come back after it.
+    pub standing: Option<Notice>,
     /// The row the notice band was last drawn on, so the frame can take it back: the band is a
     /// layer over whatever was there, and the thing underneath is not repainted while it is up.
     pub notice_row: Option<u16>,
@@ -204,6 +207,7 @@ impl Shell {
             page_top: 0,
             notice: None,
             notice_seq: 0,
+            standing: None,
             keymap: Vec::new(),
             width: 80,
             notice_row: None,
@@ -249,6 +253,55 @@ impl Shell {
     }
 
     /// Say one thing, and take it back after its time.
+    /// Say something that does not fade: a warning the reader has to act on, kept on the line
+    /// until the thing that caused it is gone. A notice with a lifetime is read once; a config that
+    /// fights itself is the reader's to fix, and a warning that expires is a warning nobody read.
+    pub fn say_standing(&mut self, text: impl AsRef<str>, severity: Severity) {
+        let text = one_line(text.as_ref());
+        if text.is_empty() {
+            return;
+        }
+        self.notice_seq = self.notice_seq.wrapping_add(1);
+        let notice = Notice {
+            text,
+            style: severity.style(),
+            until: None,
+        };
+        self.standing = Some(notice.clone());
+        self.notice = Some(notice);
+    }
+
+    /// Take the line back, whatever is on it: what the reference does when the config is re-read,
+    /// because a complaint about the old file must go with the file it was about.
+    pub fn forget_notice(&mut self) {
+        self.standing = None;
+        if self.notice.take().is_some() {
+            self.notice_seq = self.notice_seq.wrapping_add(1);
+        }
+    }
+
+    /// Say what the keymap had to refuse, as one standing line.
+    ///
+    /// A chord bound to two actions is the one thing this build can tell a reader about their own
+    /// config: the tables are checked when the keymap is resolved, and a clash leaves one of the two
+    /// unreachable, which is exactly the kind of thing that looks like a broken program.
+    pub fn check_keymap(&mut self) {
+        self.forget_notice();
+        let pairs = self.pairs();
+        let mut said: Vec<String> = Vec::new();
+        for mode in ["command", "input"] {
+            let (_, clashes) = keys::resolve(&pairs, mode);
+            for (_, sentence) in clashes {
+                if !said.contains(&sentence) {
+                    said.push(sentence);
+                }
+            }
+        }
+        if !said.is_empty() {
+            self.say_standing(said.join("; "), Severity::Error);
+        }
+    }
+
     pub fn say(&mut self, text: impl AsRef<str>, severity: Severity, seconds: f64) {
         let text = one_line(text.as_ref());
         if text.is_empty() {
@@ -276,7 +329,8 @@ impl Shell {
             .and_then(|notice| notice.until)
             .is_some_and(|until| Instant::now() >= until);
         if run_out {
-            self.notice = None;
+            // the line goes back to what was standing under it, if anything was
+            self.notice = self.standing.clone();
         }
         run_out
     }

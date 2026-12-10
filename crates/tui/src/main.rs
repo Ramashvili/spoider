@@ -239,11 +239,8 @@ fn parse(peeking: impl Iterator<Item = String>) -> Result<Job, String> {
         }
     }
     if install {
-        // nothing else is installed beside the entry, and a second argument means the reader
-        // expected something else entirely
-        if path.is_some() || print || format.is_some() || verb.is_some() || demo {
-            return Err("--install-desktop is the whole command: it takes nothing else".to_owned());
-        }
+        // the registration is the whole command: the rest of the line is not looked at, as it is
+        // not in the reference, where a flag that has no meaning here cannot stop the install
         return Ok(Job::InstallDesktop);
     }
     if demo {
@@ -796,6 +793,7 @@ fn run(mut shell: Shell) -> io::Result<()> {
     shell.autosave = settings.autosave;
     shell.justify_width = settings.justify_width;
     shell.keymap.clone_from(&settings.keymap);
+    shell.check_keymap();
     let mut out = io::stdout();
     terminal::enable_raw_mode().map_err(|error| {
         io::Error::new(
@@ -931,6 +929,7 @@ fn loop_there(
                         shell.autosave = settings.autosave;
                         shell.justify_width = settings.justify_width;
                         shell.keymap.clone_from(&settings.keymap);
+                        shell.check_keymap();
                         shell.say("config reloaded", shell::Severity::Information, shell::NOTE);
                         dirty = true;
                     }

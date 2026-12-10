@@ -117,9 +117,10 @@ Three differences are real and deliberate:
 - at exactly forty columns, where not even one pair of keys fits, the single key that stays sits one
   space nearer the divider than the old program's. Every other width is identical.
 
-What this build's command line still does not have, and the old one does: `--demo` and
-`--install-desktop`. The picture the old build never printed is `--render` here, because `--print`
-means the document in both.
+The picture the old build never printed is `--render` here, because `--print` means the document in
+both. `--demo` and `--install-desktop` are here, and the registration looks away from the rest of
+the line as the old one does: `--install-desktop --force` installs, and `--force` has no meaning
+there — its help names `-o`, which is where it belongs.
 
 `--export svg`, `--palette` and `--font` are here, and the drawing is compared byte for byte:
 `crates/core/tests/svg.rs` reads every fixture's `svg.svg` golden. Two things differ on purpose.
