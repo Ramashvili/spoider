@@ -44,10 +44,10 @@ pub fn page(width: usize, keymap: &[(&str, &str)]) -> Vec<Line> {
 
     // the drawer keeps a row of air above its words and a column of air beside them, and the page
     // opens with its own name: both are part of the page the reader sees
-    let mut page: Vec<Line> = vec![
-        Vec::new(),
-        vec![("spoider — keys and options".to_owned(), String::new())],
-    ];
+    let mut page: Vec<Line> = vec![vec![(
+        "spoider — keys and options".to_owned(),
+        String::new(),
+    )]];
     for paragraph in wrapped(LEGEND, paragraph_width(width)) {
         page.push(legend_line(&paragraph));
     }
@@ -114,6 +114,11 @@ pub fn page(width: usize, keymap: &[(&str, &str)]) -> Vec<Line> {
     for line in &mut page {
         line.insert(0, (" ".to_owned(), String::new()));
     }
+    // the page's own text ends with the newline that closes its last row, and the window's last
+    // line is still a line: both count when the reader asks for the end, so the page ends with the
+    // same air the reference ends with
+    page.push(Vec::new());
+    page.push(Vec::new());
     page
 }
 
@@ -306,11 +311,10 @@ mod tests {
     }
 
     #[test]
-    fn the_page_starts_with_a_row_of_air_its_name_and_the_legend() {
+    fn the_page_starts_with_its_name_and_the_legend() {
         let page = plain(&page(100, &[]));
-        assert_eq!(page[0].trim(), "");
-        assert_eq!(page[1].trim_start(), "spoider — keys and options");
-        assert!(page[2].trim_start().starts_with("'^' stands for Ctrl"));
+        assert_eq!(page[0].trim_start(), "spoider — keys and options");
+        assert!(page[1].trim_start().starts_with("'^' stands for Ctrl"));
         assert!(
             page.iter().any(|line| line.contains("this help")),
             "{:?}",

@@ -139,3 +139,10 @@ The face itself is carried inside the binary rather than written to a cache fold
 program unpacks its copy to `$XDG_CACHE_HOME/spoider` so a viewer and a font tool can find it, and
 this one has the bytes already and only needs them as base64. The picture is the same either way,
 which the drawing test proves — the payload it compares is the shipped file, byte for byte.
+
+## The help page's last row
+
+A page here fills every row of the map's area; the old program leaves the row directly above the
+keys blank and scrolls within the rest. Both stop at the same place when the reader asks for the
+end, so the only difference is one line of the page visible in a window shorter than about thirty
+rows.

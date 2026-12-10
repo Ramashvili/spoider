@@ -169,6 +169,9 @@ pub struct Shell {
     /// The chords the reader gave an action, as the config file spells them. Empty is the tables
     /// as they are written.
     pub keymap: Vec<(String, String)>,
+    /// How many rows the last frame gave a page. A page's scrolling stops when its last row is on
+    /// screen, so it needs to know the room it has rather than the lines it holds.
+    pub page_room: usize,
     /// The width of the last frame, which is what a page opened now is laid out for.
     pub width: i32,
     /// The notice that does not fade, kept while a temporary one is in front of it: a confirmation
@@ -209,6 +212,7 @@ impl Shell {
             notice_seq: 0,
             standing: None,
             keymap: Vec::new(),
+            page_room: 1,
             width: 80,
             notice_row: None,
             needs_manual_save: false,
@@ -353,11 +357,17 @@ impl Shell {
             // the page scrolls like a pager; any other key closes it, so a reader who opened it to
             // look is never stuck in it
             match chord {
-                "pagedown" | "ctrl+f" => self.page_top += 8,
+                "pagedown" | "ctrl+f" => {
+                    self.page_top = self.page_top.saturating_add(8).min(self.page_max_top())
+                }
                 "pageup" => self.page_top = self.page_top.saturating_sub(8),
-                "down" | "j" => self.page_top += 1,
+                "down" | "j" => {
+                    self.page_top = self.page_top.saturating_add(1).min(self.page_max_top())
+                }
                 "up" | "k" => self.page_top = self.page_top.saturating_sub(1),
-                "end" => self.page_top = usize::MAX,
+                // the end of the page is the last line at the bottom of the window, not at its top:
+                // the window is one screenful, and scrolling past the end shows nothing at all
+                "end" => self.page_top = self.page_max_top(),
                 "home" => self.page_top = 0,
                 _ => {
                     self.page = None;
@@ -934,6 +944,11 @@ impl Shell {
             .collect()
     }
 
+    /// The last place a page may start: where its final line reaches the bottom of the window.
+    fn page_max_top(&self) -> usize {
+        self.page_rows().saturating_sub(self.page_room.max(1))
+    }
+
     /// The keymap as the tables take it.
     fn pairs(&self) -> Vec<(&str, &str)> {
         self.keymap
@@ -1054,10 +1069,13 @@ impl Shell {
                 // a page is its own lines, the way the reference draws it: no frame, and the words
                 // start at the top left of the map's own area
                 let top = self.page_top.min(page.rows.len().saturating_sub(1));
-                // a page is not a map: it starts on the row of air the map keeps above its cells,
-                // which is where the reference's page starts
-                let first = u16::try_from(map_top - air).unwrap_or(1);
+                // a page starts where the map's cells start, which is below the row of air a tall
+                // window keeps; the air stays, the page does not spend a line on it
+                let first = u16::try_from(map_top).unwrap_or(1);
+                // the page's room is the map's rows plus the air above them: the reference's page
+                // takes the row of air into its own count, which is where its last line sits
                 let height = usize::try_from(picture + air).unwrap_or(0);
+                self.page_room = height;
                 for index in 0..height {
                     let row = page.rows.get(top + index);
                     match row {
