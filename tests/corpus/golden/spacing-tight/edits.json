@@ -1,0 +1,497 @@
+{
+ "steps": [
+  {
+   "op": "add_child",
+   "shape": {
+    "text": "spoider",
+    "mark": "",
+    "folded": false,
+    "children": [
+     {
+      "text": "a mind map in a terminal",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "efficient keyboard navigation",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "hierarchical structure",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "every colour is inherited",
+        "mark": "",
+        "folded": true,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "making cells",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "tab makes a child",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "return makes a sibling",
+        "mark": "💡",
+        "folded": false,
+        "children": [
+         {
+          "text": "shift+return starts a line",
+          "mark": "",
+          "folded": false,
+          "children": []
+         }
+        ]
+       },
+       {
+        "text": "^J justifies the text",
+        "mark": "✅",
+        "folded": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "the cut stack",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "made on the root",
+      "mark": "",
+      "folded": false,
+      "children": []
+     }
+    ]
+   },
+   "cursor": [
+    3
+   ]
+  },
+  {
+   "op": "add_sibling",
+   "shape": {
+    "text": "spoider",
+    "mark": "",
+    "folded": false,
+    "children": [
+     {
+      "text": "a mind map in a terminal",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "efficient keyboard navigation",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "made beside a grandchild",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "hierarchical structure",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "every colour is inherited",
+        "mark": "",
+        "folded": true,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "making cells",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "tab makes a child",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "return makes a sibling",
+        "mark": "💡",
+        "folded": false,
+        "children": [
+         {
+          "text": "shift+return starts a line",
+          "mark": "",
+          "folded": false,
+          "children": []
+         }
+        ]
+       },
+       {
+        "text": "^J justifies the text",
+        "mark": "✅",
+        "folded": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "the cut stack",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "made on the root",
+      "mark": "",
+      "folded": false,
+      "children": []
+     }
+    ]
+   },
+   "cursor": [
+    0,
+    1
+   ]
+  },
+  {
+   "op": "delete",
+   "shape": {
+    "text": "spoider",
+    "mark": "",
+    "folded": false,
+    "children": [
+     {
+      "text": "a mind map in a terminal",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "efficient keyboard navigation",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "hierarchical structure",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "every colour is inherited",
+        "mark": "",
+        "folded": true,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "making cells",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "tab makes a child",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "return makes a sibling",
+        "mark": "💡",
+        "folded": false,
+        "children": [
+         {
+          "text": "shift+return starts a line",
+          "mark": "",
+          "folded": false,
+          "children": []
+         }
+        ]
+       },
+       {
+        "text": "^J justifies the text",
+        "mark": "✅",
+        "folded": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "the cut stack",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "made on the root",
+      "mark": "",
+      "folded": false,
+      "children": []
+     }
+    ]
+   },
+   "cursor": [
+    0,
+    1
+   ]
+  },
+  {
+   "op": "reparent",
+   "shape": {
+    "text": "spoider",
+    "mark": "",
+    "folded": false,
+    "children": [
+     {
+      "text": "a mind map in a terminal",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "efficient keyboard navigation",
+        "mark": "",
+        "folded": false,
+        "children": [
+         {
+          "text": "making cells",
+          "mark": "",
+          "folded": false,
+          "children": [
+           {
+            "text": "tab makes a child",
+            "mark": "",
+            "folded": false,
+            "children": []
+           },
+           {
+            "text": "return makes a sibling",
+            "mark": "💡",
+            "folded": false,
+            "children": [
+             {
+              "text": "shift+return starts a line",
+              "mark": "",
+              "folded": false,
+              "children": []
+             }
+            ]
+           },
+           {
+            "text": "^J justifies the text",
+            "mark": "✅",
+            "folded": false,
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "text": "hierarchical structure",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "every colour is inherited",
+        "mark": "",
+        "folded": true,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "the cut stack",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "made on the root",
+      "mark": "",
+      "folded": false,
+      "children": []
+     }
+    ]
+   },
+   "moved": true
+  },
+  {
+   "op": "move_sibling",
+   "shape": {
+    "text": "spoider",
+    "mark": "",
+    "folded": false,
+    "children": [
+     {
+      "text": "the cut stack",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "a mind map in a terminal",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "efficient keyboard navigation",
+        "mark": "",
+        "folded": false,
+        "children": [
+         {
+          "text": "making cells",
+          "mark": "",
+          "folded": false,
+          "children": [
+           {
+            "text": "tab makes a child",
+            "mark": "",
+            "folded": false,
+            "children": []
+           },
+           {
+            "text": "return makes a sibling",
+            "mark": "💡",
+            "folded": false,
+            "children": [
+             {
+              "text": "shift+return starts a line",
+              "mark": "",
+              "folded": false,
+              "children": []
+             }
+            ]
+           },
+           {
+            "text": "^J justifies the text",
+            "mark": "✅",
+            "folded": false,
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "text": "hierarchical structure",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "every colour is inherited",
+        "mark": "",
+        "folded": true,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "made on the root",
+      "mark": "",
+      "folded": false,
+      "children": []
+     }
+    ]
+   },
+   "moved": true
+  },
+  {
+   "op": "delete_middle",
+   "shape": {
+    "text": "spoider",
+    "mark": "",
+    "folded": false,
+    "children": [
+     {
+      "text": "a mind map in a terminal",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "efficient keyboard navigation",
+        "mark": "",
+        "folded": false,
+        "children": [
+         {
+          "text": "making cells",
+          "mark": "",
+          "folded": false,
+          "children": [
+           {
+            "text": "tab makes a child",
+            "mark": "",
+            "folded": false,
+            "children": []
+           },
+           {
+            "text": "return makes a sibling",
+            "mark": "💡",
+            "folded": false,
+            "children": [
+             {
+              "text": "shift+return starts a line",
+              "mark": "",
+              "folded": false,
+              "children": []
+             }
+            ]
+           },
+           {
+            "text": "^J justifies the text",
+            "mark": "✅",
+            "folded": false,
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "text": "hierarchical structure",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "every colour is inherited",
+        "mark": "",
+        "folded": true,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "made on the root",
+      "mark": "",
+      "folded": false,
+      "children": []
+     }
+    ]
+   },
+   "cursor": [
+    0
+   ]
+  }
+ ]
+}

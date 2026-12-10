@@ -1,0 +1,1366 @@
+{
+ "steps": [
+  {
+   "op": "add_child",
+   "shape": {
+    "text": "spoider development",
+    "mark": "",
+    "folded": false,
+    "children": [
+     {
+      "text": "README",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "write about hot_reload in README",
+        "mark": "",
+        "folded": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "fix bugs",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "when wide glyphs are covered by another item\n(cross, widget, off the edge), the rest of the\nlayout does not account for their width. Some line\nbecome off by that width difference.",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "app opened from desktop launcher\nautomatically saves files directly to home\nfolder without saying it",
+        "mark": "❓",
+        "folded": false,
+        "children": [
+         {
+          "text": "some minimal file manager-like function for\nthose who launch it as an app from desktop\nlauncher",
+          "mark": "❓",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "or just have the full path prefilled in save prompt",
+          "mark": "❓",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "or make it spawn systems file browser",
+          "mark": "❌",
+          "folded": false,
+          "children": [
+           {
+            "text": "does not fit a TUI app",
+            "mark": "",
+            "folded": false,
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "text": "add features",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "implement export options into UI",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "export as characters",
+        "mark": "",
+        "folded": true,
+        "children": [
+         {
+          "text": "rich",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "ascii",
+          "mark": "",
+          "folded": false,
+          "children": []
+         }
+        ]
+       },
+       {
+        "text": "ability to have links in cell",
+        "mark": "",
+        "folded": true,
+        "children": [
+         {
+          "text": "to files and even websites",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "syntax same as in markdown",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "this would open a new instance",
+          "mark": "",
+          "folded": false,
+          "children": [
+           {
+            "text": "ideally on kitty tab, or a new termianl\nwindow, or whatever else is needed",
+            "mark": "",
+            "folded": false,
+            "children": []
+           },
+           {
+            "text": "I do not want to make tabs in spoider when that\nfunction can be done by kitty or window manager",
+            "mark": "",
+            "folded": false,
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "text": "make a way to import from other common mindmap formats",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "allow to pipe svgs into other linux commands",
+        "mark": "❓",
+        "folded": true,
+        "children": [
+         {
+          "text": "why not",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "now it is mandatory to give a --output",
+          "mark": "",
+          "folded": false,
+          "children": []
+         }
+        ]
+       },
+       {
+        "text": "a different cell content types",
+        "mark": "❓",
+        "folded": true,
+        "children": [
+         {
+          "text": "text (like now)",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "table",
+          "mark": "",
+          "folded": false,
+          "children": [
+           {
+            "text": "similar to spreadsheet tables but simple",
+            "mark": "",
+            "folded": false,
+            "children": []
+           }
+          ]
+         },
+         {
+          "text": "mermaid graphs",
+          "mark": "❓",
+          "folded": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "text": "improve UI",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "security",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "do a brief audit and sanity checks after major changes",
+        "mark": "📌",
+        "folded": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "performance",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "behavior improvements",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "to test",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "tangential",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "made on the root",
+      "mark": "",
+      "folded": false,
+      "children": []
+     }
+    ]
+   },
+   "cursor": [
+    9
+   ]
+  },
+  {
+   "op": "add_sibling",
+   "shape": {
+    "text": "spoider development",
+    "mark": "",
+    "folded": false,
+    "children": [
+     {
+      "text": "README",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "write about hot_reload in README",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "made beside a grandchild",
+        "mark": "",
+        "folded": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "fix bugs",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "when wide glyphs are covered by another item\n(cross, widget, off the edge), the rest of the\nlayout does not account for their width. Some line\nbecome off by that width difference.",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "app opened from desktop launcher\nautomatically saves files directly to home\nfolder without saying it",
+        "mark": "❓",
+        "folded": false,
+        "children": [
+         {
+          "text": "some minimal file manager-like function for\nthose who launch it as an app from desktop\nlauncher",
+          "mark": "❓",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "or just have the full path prefilled in save prompt",
+          "mark": "❓",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "or make it spawn systems file browser",
+          "mark": "❌",
+          "folded": false,
+          "children": [
+           {
+            "text": "does not fit a TUI app",
+            "mark": "",
+            "folded": false,
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "text": "add features",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "implement export options into UI",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "export as characters",
+        "mark": "",
+        "folded": true,
+        "children": [
+         {
+          "text": "rich",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "ascii",
+          "mark": "",
+          "folded": false,
+          "children": []
+         }
+        ]
+       },
+       {
+        "text": "ability to have links in cell",
+        "mark": "",
+        "folded": true,
+        "children": [
+         {
+          "text": "to files and even websites",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "syntax same as in markdown",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "this would open a new instance",
+          "mark": "",
+          "folded": false,
+          "children": [
+           {
+            "text": "ideally on kitty tab, or a new termianl\nwindow, or whatever else is needed",
+            "mark": "",
+            "folded": false,
+            "children": []
+           },
+           {
+            "text": "I do not want to make tabs in spoider when that\nfunction can be done by kitty or window manager",
+            "mark": "",
+            "folded": false,
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "text": "make a way to import from other common mindmap formats",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "allow to pipe svgs into other linux commands",
+        "mark": "❓",
+        "folded": true,
+        "children": [
+         {
+          "text": "why not",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "now it is mandatory to give a --output",
+          "mark": "",
+          "folded": false,
+          "children": []
+         }
+        ]
+       },
+       {
+        "text": "a different cell content types",
+        "mark": "❓",
+        "folded": true,
+        "children": [
+         {
+          "text": "text (like now)",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "table",
+          "mark": "",
+          "folded": false,
+          "children": [
+           {
+            "text": "similar to spreadsheet tables but simple",
+            "mark": "",
+            "folded": false,
+            "children": []
+           }
+          ]
+         },
+         {
+          "text": "mermaid graphs",
+          "mark": "❓",
+          "folded": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "text": "improve UI",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "security",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "do a brief audit and sanity checks after major changes",
+        "mark": "📌",
+        "folded": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "performance",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "behavior improvements",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "to test",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "tangential",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "made on the root",
+      "mark": "",
+      "folded": false,
+      "children": []
+     }
+    ]
+   },
+   "cursor": [
+    0,
+    1
+   ]
+  },
+  {
+   "op": "delete",
+   "shape": {
+    "text": "spoider development",
+    "mark": "",
+    "folded": false,
+    "children": [
+     {
+      "text": "README",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "write about hot_reload in README",
+        "mark": "",
+        "folded": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "fix bugs",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "when wide glyphs are covered by another item\n(cross, widget, off the edge), the rest of the\nlayout does not account for their width. Some line\nbecome off by that width difference.",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "app opened from desktop launcher\nautomatically saves files directly to home\nfolder without saying it",
+        "mark": "❓",
+        "folded": false,
+        "children": [
+         {
+          "text": "some minimal file manager-like function for\nthose who launch it as an app from desktop\nlauncher",
+          "mark": "❓",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "or just have the full path prefilled in save prompt",
+          "mark": "❓",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "or make it spawn systems file browser",
+          "mark": "❌",
+          "folded": false,
+          "children": [
+           {
+            "text": "does not fit a TUI app",
+            "mark": "",
+            "folded": false,
+            "children": []
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "text": "add features",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "implement export options into UI",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "export as characters",
+        "mark": "",
+        "folded": true,
+        "children": [
+         {
+          "text": "rich",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "ascii",
+          "mark": "",
+          "folded": false,
+          "children": []
+         }
+        ]
+       },
+       {
+        "text": "ability to have links in cell",
+        "mark": "",
+        "folded": true,
+        "children": [
+         {
+          "text": "to files and even websites",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "syntax same as in markdown",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "this would open a new instance",
+          "mark": "",
+          "folded": false,
+          "children": [
+           {
+            "text": "ideally on kitty tab, or a new termianl\nwindow, or whatever else is needed",
+            "mark": "",
+            "folded": false,
+            "children": []
+           },
+           {
+            "text": "I do not want to make tabs in spoider when that\nfunction can be done by kitty or window manager",
+            "mark": "",
+            "folded": false,
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "text": "make a way to import from other common mindmap formats",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "allow to pipe svgs into other linux commands",
+        "mark": "❓",
+        "folded": true,
+        "children": [
+         {
+          "text": "why not",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "now it is mandatory to give a --output",
+          "mark": "",
+          "folded": false,
+          "children": []
+         }
+        ]
+       },
+       {
+        "text": "a different cell content types",
+        "mark": "❓",
+        "folded": true,
+        "children": [
+         {
+          "text": "text (like now)",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "table",
+          "mark": "",
+          "folded": false,
+          "children": [
+           {
+            "text": "similar to spreadsheet tables but simple",
+            "mark": "",
+            "folded": false,
+            "children": []
+           }
+          ]
+         },
+         {
+          "text": "mermaid graphs",
+          "mark": "❓",
+          "folded": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "text": "improve UI",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "security",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "do a brief audit and sanity checks after major changes",
+        "mark": "📌",
+        "folded": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "performance",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "behavior improvements",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "to test",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "tangential",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "made on the root",
+      "mark": "",
+      "folded": false,
+      "children": []
+     }
+    ]
+   },
+   "cursor": [
+    0,
+    0
+   ]
+  },
+  {
+   "op": "reparent",
+   "shape": {
+    "text": "spoider development",
+    "mark": "",
+    "folded": false,
+    "children": [
+     {
+      "text": "README",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "write about hot_reload in README",
+        "mark": "",
+        "folded": false,
+        "children": [
+         {
+          "text": "fix bugs",
+          "mark": "",
+          "folded": false,
+          "children": [
+           {
+            "text": "when wide glyphs are covered by another item\n(cross, widget, off the edge), the rest of the\nlayout does not account for their width. Some line\nbecome off by that width difference.",
+            "mark": "",
+            "folded": false,
+            "children": []
+           },
+           {
+            "text": "app opened from desktop launcher\nautomatically saves files directly to home\nfolder without saying it",
+            "mark": "❓",
+            "folded": false,
+            "children": [
+             {
+              "text": "some minimal file manager-like function for\nthose who launch it as an app from desktop\nlauncher",
+              "mark": "❓",
+              "folded": false,
+              "children": []
+             },
+             {
+              "text": "or just have the full path prefilled in save prompt",
+              "mark": "❓",
+              "folded": false,
+              "children": []
+             },
+             {
+              "text": "or make it spawn systems file browser",
+              "mark": "❌",
+              "folded": false,
+              "children": [
+               {
+                "text": "does not fit a TUI app",
+                "mark": "",
+                "folded": false,
+                "children": []
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "text": "add features",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "implement export options into UI",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "export as characters",
+        "mark": "",
+        "folded": true,
+        "children": [
+         {
+          "text": "rich",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "ascii",
+          "mark": "",
+          "folded": false,
+          "children": []
+         }
+        ]
+       },
+       {
+        "text": "ability to have links in cell",
+        "mark": "",
+        "folded": true,
+        "children": [
+         {
+          "text": "to files and even websites",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "syntax same as in markdown",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "this would open a new instance",
+          "mark": "",
+          "folded": false,
+          "children": [
+           {
+            "text": "ideally on kitty tab, or a new termianl\nwindow, or whatever else is needed",
+            "mark": "",
+            "folded": false,
+            "children": []
+           },
+           {
+            "text": "I do not want to make tabs in spoider when that\nfunction can be done by kitty or window manager",
+            "mark": "",
+            "folded": false,
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "text": "make a way to import from other common mindmap formats",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "allow to pipe svgs into other linux commands",
+        "mark": "❓",
+        "folded": true,
+        "children": [
+         {
+          "text": "why not",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "now it is mandatory to give a --output",
+          "mark": "",
+          "folded": false,
+          "children": []
+         }
+        ]
+       },
+       {
+        "text": "a different cell content types",
+        "mark": "❓",
+        "folded": true,
+        "children": [
+         {
+          "text": "text (like now)",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "table",
+          "mark": "",
+          "folded": false,
+          "children": [
+           {
+            "text": "similar to spreadsheet tables but simple",
+            "mark": "",
+            "folded": false,
+            "children": []
+           }
+          ]
+         },
+         {
+          "text": "mermaid graphs",
+          "mark": "❓",
+          "folded": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "text": "improve UI",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "security",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "do a brief audit and sanity checks after major changes",
+        "mark": "📌",
+        "folded": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "performance",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "behavior improvements",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "to test",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "tangential",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "made on the root",
+      "mark": "",
+      "folded": false,
+      "children": []
+     }
+    ]
+   },
+   "moved": true
+  },
+  {
+   "op": "move_sibling",
+   "shape": {
+    "text": "spoider development",
+    "mark": "",
+    "folded": false,
+    "children": [
+     {
+      "text": "add features",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "implement export options into UI",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "export as characters",
+        "mark": "",
+        "folded": true,
+        "children": [
+         {
+          "text": "rich",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "ascii",
+          "mark": "",
+          "folded": false,
+          "children": []
+         }
+        ]
+       },
+       {
+        "text": "ability to have links in cell",
+        "mark": "",
+        "folded": true,
+        "children": [
+         {
+          "text": "to files and even websites",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "syntax same as in markdown",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "this would open a new instance",
+          "mark": "",
+          "folded": false,
+          "children": [
+           {
+            "text": "ideally on kitty tab, or a new termianl\nwindow, or whatever else is needed",
+            "mark": "",
+            "folded": false,
+            "children": []
+           },
+           {
+            "text": "I do not want to make tabs in spoider when that\nfunction can be done by kitty or window manager",
+            "mark": "",
+            "folded": false,
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "text": "make a way to import from other common mindmap formats",
+        "mark": "",
+        "folded": false,
+        "children": []
+       },
+       {
+        "text": "allow to pipe svgs into other linux commands",
+        "mark": "❓",
+        "folded": true,
+        "children": [
+         {
+          "text": "why not",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "now it is mandatory to give a --output",
+          "mark": "",
+          "folded": false,
+          "children": []
+         }
+        ]
+       },
+       {
+        "text": "a different cell content types",
+        "mark": "❓",
+        "folded": true,
+        "children": [
+         {
+          "text": "text (like now)",
+          "mark": "",
+          "folded": false,
+          "children": []
+         },
+         {
+          "text": "table",
+          "mark": "",
+          "folded": false,
+          "children": [
+           {
+            "text": "similar to spreadsheet tables but simple",
+            "mark": "",
+            "folded": false,
+            "children": []
+           }
+          ]
+         },
+         {
+          "text": "mermaid graphs",
+          "mark": "❓",
+          "folded": false,
+          "children": []
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "text": "README",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "write about hot_reload in README",
+        "mark": "",
+        "folded": false,
+        "children": [
+         {
+          "text": "fix bugs",
+          "mark": "",
+          "folded": false,
+          "children": [
+           {
+            "text": "when wide glyphs are covered by another item\n(cross, widget, off the edge), the rest of the\nlayout does not account for their width. Some line\nbecome off by that width difference.",
+            "mark": "",
+            "folded": false,
+            "children": []
+           },
+           {
+            "text": "app opened from desktop launcher\nautomatically saves files directly to home\nfolder without saying it",
+            "mark": "❓",
+            "folded": false,
+            "children": [
+             {
+              "text": "some minimal file manager-like function for\nthose who launch it as an app from desktop\nlauncher",
+              "mark": "❓",
+              "folded": false,
+              "children": []
+             },
+             {
+              "text": "or just have the full path prefilled in save prompt",
+              "mark": "❓",
+              "folded": false,
+              "children": []
+             },
+             {
+              "text": "or make it spawn systems file browser",
+              "mark": "❌",
+              "folded": false,
+              "children": [
+               {
+                "text": "does not fit a TUI app",
+                "mark": "",
+                "folded": false,
+                "children": []
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "text": "improve UI",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "security",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "do a brief audit and sanity checks after major changes",
+        "mark": "📌",
+        "folded": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "performance",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "behavior improvements",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "to test",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "tangential",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "made on the root",
+      "mark": "",
+      "folded": false,
+      "children": []
+     }
+    ]
+   },
+   "moved": true
+  },
+  {
+   "op": "delete_middle",
+   "shape": {
+    "text": "spoider development",
+    "mark": "",
+    "folded": false,
+    "children": [
+     {
+      "text": "README",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "write about hot_reload in README",
+        "mark": "",
+        "folded": false,
+        "children": [
+         {
+          "text": "fix bugs",
+          "mark": "",
+          "folded": false,
+          "children": [
+           {
+            "text": "when wide glyphs are covered by another item\n(cross, widget, off the edge), the rest of the\nlayout does not account for their width. Some line\nbecome off by that width difference.",
+            "mark": "",
+            "folded": false,
+            "children": []
+           },
+           {
+            "text": "app opened from desktop launcher\nautomatically saves files directly to home\nfolder without saying it",
+            "mark": "❓",
+            "folded": false,
+            "children": [
+             {
+              "text": "some minimal file manager-like function for\nthose who launch it as an app from desktop\nlauncher",
+              "mark": "❓",
+              "folded": false,
+              "children": []
+             },
+             {
+              "text": "or just have the full path prefilled in save prompt",
+              "mark": "❓",
+              "folded": false,
+              "children": []
+             },
+             {
+              "text": "or make it spawn systems file browser",
+              "mark": "❌",
+              "folded": false,
+              "children": [
+               {
+                "text": "does not fit a TUI app",
+                "mark": "",
+                "folded": false,
+                "children": []
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "text": "improve UI",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "security",
+      "mark": "",
+      "folded": false,
+      "children": [
+       {
+        "text": "do a brief audit and sanity checks after major changes",
+        "mark": "📌",
+        "folded": false,
+        "children": []
+       }
+      ]
+     },
+     {
+      "text": "performance",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "behavior improvements",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "to test",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "tangential",
+      "mark": "",
+      "folded": false,
+      "children": []
+     },
+     {
+      "text": "made on the root",
+      "mark": "",
+      "folded": false,
+      "children": []
+     }
+    ]
+   },
+   "cursor": [
+    0
+   ]
+  }
+ ]
+}

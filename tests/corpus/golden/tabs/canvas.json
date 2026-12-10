@@ -1,0 +1,146 @@
+{
+ "boxes": {
+  "000000000005": [
+   0,
+   6,
+   8,
+   3
+  ],
+  "000000000001": [
+   13,
+   0,
+   17,
+   3
+  ],
+  "000000000002": [
+   13,
+   4,
+   13,
+   3
+  ],
+  "000000000003": [
+   13,
+   8,
+   33,
+   3
+  ],
+  "000000000004": [
+   13,
+   12,
+   19,
+   3
+  ]
+ },
+ "cells": {
+  "000000000005": {
+   "right": {
+    "towards": "000000000002",
+    "nearest": "000000000002",
+    "child": "000000000002"
+   },
+   "left": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "down": {
+    "towards": "000000000003",
+    "nearest": "000000000003",
+    "child": "000000000003"
+   },
+   "up": {
+    "towards": "000000000002",
+    "nearest": "000000000002",
+    "child": "000000000002"
+   }
+  },
+  "000000000001": {
+   "right": {
+    "towards": "000000000003",
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": "000000000002",
+    "nearest": "000000000005",
+    "child": null
+   },
+   "down": {
+    "towards": "000000000002",
+    "nearest": "000000000002",
+    "child": null
+   },
+   "up": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   }
+  },
+  "000000000002": {
+   "right": {
+    "towards": "000000000001",
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": "000000000005",
+    "nearest": "000000000005",
+    "child": null
+   },
+   "down": {
+    "towards": "000000000003",
+    "nearest": "000000000003",
+    "child": null
+   },
+   "up": {
+    "towards": "000000000001",
+    "nearest": "000000000001",
+    "child": null
+   }
+  },
+  "000000000003": {
+   "right": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": "000000000002",
+    "nearest": "000000000005",
+    "child": null
+   },
+   "down": {
+    "towards": "000000000004",
+    "nearest": "000000000004",
+    "child": null
+   },
+   "up": {
+    "towards": "000000000002",
+    "nearest": "000000000002",
+    "child": null
+   }
+  },
+  "000000000004": {
+   "right": {
+    "towards": "000000000003",
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": "000000000002",
+    "nearest": "000000000005",
+    "child": null
+   },
+   "down": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "up": {
+    "towards": "000000000003",
+    "nearest": "000000000003",
+    "child": null
+   }
+  }
+ }
+}

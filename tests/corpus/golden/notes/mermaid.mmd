@@ -1,0 +1,42 @@
+---
+config:
+  layout: tidy-tree
+---
+mindmap
+  root(("spoider development"))
+    README
+      write about hot_reload in README
+    fix bugs
+      n4["when wide glyphs are covered by another item (cross, widget, off the edge), the rest of the layout does not account for their width. Some line become off by that width difference."]
+      ❓ app opened from desktop launcher automatically saves files directly to home folder without saying it
+        ❓ some minimal file manager-like function for those who launch it as an app from desktop launcher
+        ❓ or just have the full path prefilled in save prompt
+        ❌ or make it spawn systems file browser
+          does not fit a TUI app
+    add features
+      implement export options into UI
+      export as characters
+        rich
+        ascii
+      ability to have links in cell
+        to files and even websites
+        syntax same as in markdown
+        this would open a new instance
+          ideally on kitty tab, or a new termianl window, or whatever else is needed
+          I do not want to make tabs in spoider when that function can be done by kitty or window manager
+      make a way to import from other common mindmap formats
+      ❓ allow to pipe svgs into other linux commands
+        why not
+        now it is mandatory to give a --output
+      ❓ a different cell content types
+        n26["text (like now)"]
+        table
+          similar to spreadsheet tables but simple
+        ❓ mermaid graphs
+    improve UI
+    security
+      📌 do a brief audit and sanity checks after major changes
+    performance
+    behavior improvements
+    to test
+    tangential

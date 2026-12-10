@@ -1,0 +1,35 @@
+{
+ "layout": "branch",
+ "nodes": {
+  "000000000002": {
+   "parent": "000000000002",
+   "first_child": "000000000001",
+   "child_on_right": "000000000001",
+   "child_on_left": "000000000002",
+   "next": "000000000002",
+   "previous": "000000000002",
+   "home": "000000000002",
+   "end": "000000000001",
+   "first_sibling": "000000000002",
+   "last_sibling": "000000000002",
+   "side": 1,
+   "level_index": 0,
+   "level_size": 1
+  },
+  "000000000001": {
+   "parent": "000000000002",
+   "first_child": "000000000001",
+   "child_on_right": "000000000001",
+   "child_on_left": "000000000001",
+   "next": "000000000001",
+   "previous": "000000000001",
+   "home": "000000000002",
+   "end": "000000000001",
+   "first_sibling": "000000000001",
+   "last_sibling": "000000000001",
+   "side": 1,
+   "level_index": 0,
+   "level_size": 1
+  }
+ }
+}

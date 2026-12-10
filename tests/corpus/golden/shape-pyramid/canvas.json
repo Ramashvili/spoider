@@ -1,0 +1,314 @@
+{
+ "boxes": {
+  "00000000000b": [
+   93,
+   0,
+   11,
+   3
+  ],
+  "00000000000a": [
+   143,
+   4,
+   17,
+   3
+  ],
+  "000000000009": [
+   125,
+   4,
+   16,
+   3
+  ],
+  "000000000008": [
+   148,
+   8,
+   28,
+   3
+  ],
+  "000000000007": [
+   117,
+   8,
+   29,
+   3
+  ],
+  "000000000006": [
+   116,
+   12,
+   30,
+   3
+  ],
+  "000000000005": [
+   94,
+   8,
+   21,
+   3
+  ],
+  "000000000004": [
+   32,
+   4,
+   28,
+   3
+  ],
+  "000000000003": [
+   63,
+   8,
+   29,
+   3
+  ],
+  "000000000002": [
+   35,
+   8,
+   26,
+   3
+  ],
+  "000000000001": [
+   0,
+   8,
+   33,
+   3
+  ]
+ },
+ "cells": {
+  "00000000000b": {
+   "right": {
+    "towards": "000000000005",
+    "nearest": "000000000009",
+    "child": "000000000009"
+   },
+   "left": {
+    "towards": "000000000003",
+    "nearest": "000000000004",
+    "child": "000000000004"
+   },
+   "down": {
+    "towards": "000000000005",
+    "nearest": "000000000005",
+    "child": "000000000009"
+   },
+   "up": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   }
+  },
+  "000000000004": {
+   "right": {
+    "towards": "000000000009",
+    "nearest": "000000000009",
+    "child": "000000000002"
+   },
+   "left": {
+    "towards": "000000000001",
+    "nearest": "000000000001",
+    "child": "000000000001"
+   },
+   "down": {
+    "towards": "000000000002",
+    "nearest": "000000000002",
+    "child": "000000000002"
+   },
+   "up": {
+    "towards": "00000000000b",
+    "nearest": "00000000000b",
+    "child": null
+   }
+  },
+  "000000000001": {
+   "right": {
+    "towards": "000000000005",
+    "nearest": "000000000002",
+    "child": null
+   },
+   "left": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "down": {
+    "towards": "000000000006",
+    "nearest": "000000000006",
+    "child": null
+   },
+   "up": {
+    "towards": "000000000004",
+    "nearest": "000000000004",
+    "child": null
+   }
+  },
+  "000000000002": {
+   "right": {
+    "towards": "000000000005",
+    "nearest": "000000000003",
+    "child": null
+   },
+   "left": {
+    "towards": "000000000001",
+    "nearest": "000000000001",
+    "child": null
+   },
+   "down": {
+    "towards": "000000000006",
+    "nearest": "000000000006",
+    "child": null
+   },
+   "up": {
+    "towards": "000000000004",
+    "nearest": "000000000004",
+    "child": null
+   }
+  },
+  "000000000003": {
+   "right": {
+    "towards": "000000000005",
+    "nearest": "000000000005",
+    "child": null
+   },
+   "left": {
+    "towards": "000000000002",
+    "nearest": "000000000002",
+    "child": null
+   },
+   "down": {
+    "towards": "000000000006",
+    "nearest": "000000000006",
+    "child": null
+   },
+   "up": {
+    "towards": "000000000004",
+    "nearest": "00000000000b",
+    "child": null
+   }
+  },
+  "000000000009": {
+   "right": {
+    "towards": "00000000000a",
+    "nearest": "00000000000a",
+    "child": "000000000008"
+   },
+   "left": {
+    "towards": "000000000004",
+    "nearest": "000000000004",
+    "child": "000000000007"
+   },
+   "down": {
+    "towards": "000000000007",
+    "nearest": "000000000007",
+    "child": "000000000007"
+   },
+   "up": {
+    "towards": "00000000000b",
+    "nearest": "00000000000b",
+    "child": null
+   }
+  },
+  "000000000005": {
+   "right": {
+    "towards": "000000000007",
+    "nearest": "000000000007",
+    "child": null
+   },
+   "left": {
+    "towards": "000000000003",
+    "nearest": "000000000003",
+    "child": null
+   },
+   "down": {
+    "towards": "000000000006",
+    "nearest": "000000000006",
+    "child": null
+   },
+   "up": {
+    "towards": "00000000000b",
+    "nearest": "00000000000b",
+    "child": null
+   }
+  },
+  "000000000007": {
+   "right": {
+    "towards": "000000000008",
+    "nearest": "000000000008",
+    "child": null
+   },
+   "left": {
+    "towards": "000000000003",
+    "nearest": "000000000005",
+    "child": null
+   },
+   "down": {
+    "towards": "000000000006",
+    "nearest": "000000000006",
+    "child": "000000000006"
+   },
+   "up": {
+    "towards": "00000000000a",
+    "nearest": "00000000000a",
+    "child": null
+   }
+  },
+  "000000000006": {
+   "right": {
+    "towards": "000000000008",
+    "nearest": "000000000008",
+    "child": null
+   },
+   "left": {
+    "towards": "000000000005",
+    "nearest": "000000000005",
+    "child": null
+   },
+   "down": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "up": {
+    "towards": "000000000007",
+    "nearest": "000000000007",
+    "child": null
+   }
+  },
+  "000000000008": {
+   "right": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": "000000000003",
+    "nearest": "000000000007",
+    "child": null
+   },
+   "down": {
+    "towards": "000000000006",
+    "nearest": "000000000006",
+    "child": null
+   },
+   "up": {
+    "towards": "00000000000a",
+    "nearest": "00000000000a",
+    "child": null
+   }
+  },
+  "00000000000a": {
+   "right": {
+    "towards": "000000000008",
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": "000000000009",
+    "nearest": "000000000009",
+    "child": null
+   },
+   "down": {
+    "towards": "000000000008",
+    "nearest": "000000000008",
+    "child": null
+   },
+   "up": {
+    "towards": "00000000000b",
+    "nearest": "00000000000b",
+    "child": null
+   }
+  }
+ }
+}

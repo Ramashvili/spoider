@@ -1,0 +1,964 @@
+{
+ "boxes": {
+  "08048bdbb41d": [
+   0,
+   27,
+   23,
+   3
+  ],
+  "12a106e7c43e": [
+   27,
+   0,
+   10,
+   3
+  ],
+  "d27d57654285": [
+   41,
+   0,
+   36,
+   3
+  ],
+  "e58cc8120b6d": [
+   27,
+   10,
+   12,
+   3
+  ],
+  "9cb7f1f3de7a": [
+   43,
+   3,
+   54,
+   6
+  ],
+  "a72f659b6e4e": [
+   43,
+   12,
+   49,
+   5
+  ],
+  "3118ae02735e": [
+   96,
+   9,
+   50,
+   5
+  ],
+  "9b55dd70956b": [
+   96,
+   14,
+   58,
+   3
+  ],
+  "f3b3a36e2071": [
+   96,
+   17,
+   44,
+   3
+  ],
+  "ca51c2a0419a": [
+   144,
+   17,
+   26,
+   3
+  ],
+  "f5103208ce96": [
+   27,
+   28,
+   16,
+   3
+  ],
+  "8cd6f26420fe": [
+   47,
+   20,
+   36,
+   3
+  ],
+  "0b5865bb809a": [
+   47,
+   23,
+   27,
+   3
+  ],
+  "7b2d92fa3776": [
+   47,
+   26,
+   36,
+   3
+  ],
+  "3f7692c35d74": [
+   47,
+   29,
+   58,
+   3
+  ],
+  "28bd4c40fe32": [
+   47,
+   32,
+   54,
+   3
+  ],
+  "433a126d2f9b": [
+   47,
+   35,
+   40,
+   3
+  ],
+  "0756737968d6": [
+   27,
+   38,
+   14,
+   3
+  ],
+  "720dbd712035": [
+   27,
+   41,
+   12,
+   3
+  ],
+  "4d87f98a1997": [
+   43,
+   41,
+   61,
+   3
+  ],
+  "cc3cf4dce67c": [
+   27,
+   44,
+   15,
+   3
+  ],
+  "c7fada474760": [
+   27,
+   47,
+   25,
+   3
+  ],
+  "fbccd14539f2": [
+   27,
+   50,
+   11,
+   3
+  ],
+  "8a49611a965a": [
+   27,
+   53,
+   14,
+   3
+  ]
+ },
+ "cells": {
+  "08048bdbb41d": {
+   "right": {
+    "towards": "f5103208ce96",
+    "nearest": "f5103208ce96",
+    "child": "f5103208ce96"
+   },
+   "left": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "down": {
+    "towards": "f5103208ce96",
+    "nearest": "0756737968d6",
+    "child": "f5103208ce96"
+   },
+   "up": {
+    "towards": "e58cc8120b6d",
+    "nearest": "e58cc8120b6d",
+    "child": "e58cc8120b6d"
+   }
+  },
+  "12a106e7c43e": {
+   "right": {
+    "towards": "e58cc8120b6d",
+    "nearest": "d27d57654285",
+    "child": "d27d57654285"
+   },
+   "left": {
+    "towards": "08048bdbb41d",
+    "nearest": "08048bdbb41d",
+    "child": null
+   },
+   "down": {
+    "towards": "e58cc8120b6d",
+    "nearest": "e58cc8120b6d",
+    "child": null
+   },
+   "up": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   }
+  },
+  "d27d57654285": {
+   "right": {
+    "towards": "9cb7f1f3de7a",
+    "nearest": "3118ae02735e",
+    "child": null
+   },
+   "left": {
+    "towards": "12a106e7c43e",
+    "nearest": "12a106e7c43e",
+    "child": null
+   },
+   "down": {
+    "towards": "9cb7f1f3de7a",
+    "nearest": "9cb7f1f3de7a",
+    "child": null
+   },
+   "up": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   }
+  },
+  "e58cc8120b6d": {
+   "right": {
+    "towards": "f5103208ce96",
+    "nearest": "a72f659b6e4e",
+    "child": "a72f659b6e4e"
+   },
+   "left": {
+    "towards": "12a106e7c43e",
+    "nearest": "08048bdbb41d",
+    "child": null
+   },
+   "down": {
+    "towards": "f5103208ce96",
+    "nearest": "f5103208ce96",
+    "child": "a72f659b6e4e"
+   },
+   "up": {
+    "towards": "12a106e7c43e",
+    "nearest": "12a106e7c43e",
+    "child": "9cb7f1f3de7a"
+   }
+  },
+  "9cb7f1f3de7a": {
+   "right": {
+    "towards": "3f7692c35d74",
+    "nearest": "3118ae02735e",
+    "child": null
+   },
+   "left": {
+    "towards": "d27d57654285",
+    "nearest": "12a106e7c43e",
+    "child": null
+   },
+   "down": {
+    "towards": "8cd6f26420fe",
+    "nearest": "3118ae02735e",
+    "child": null
+   },
+   "up": {
+    "towards": "d27d57654285",
+    "nearest": "d27d57654285",
+    "child": null
+   }
+  },
+  "a72f659b6e4e": {
+   "right": {
+    "towards": "3f7692c35d74",
+    "nearest": "3118ae02735e",
+    "child": "9b55dd70956b"
+   },
+   "left": {
+    "towards": "8cd6f26420fe",
+    "nearest": "e58cc8120b6d",
+    "child": null
+   },
+   "down": {
+    "towards": "8cd6f26420fe",
+    "nearest": "8cd6f26420fe",
+    "child": "9b55dd70956b"
+   },
+   "up": {
+    "towards": "d27d57654285",
+    "nearest": "9cb7f1f3de7a",
+    "child": "3118ae02735e"
+   }
+  },
+  "3118ae02735e": {
+   "right": {
+    "towards": "9b55dd70956b",
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": "f3b3a36e2071",
+    "nearest": "a72f659b6e4e",
+    "child": null
+   },
+   "down": {
+    "towards": "9b55dd70956b",
+    "nearest": "9b55dd70956b",
+    "child": null
+   },
+   "up": {
+    "towards": "9cb7f1f3de7a",
+    "nearest": "9cb7f1f3de7a",
+    "child": null
+   }
+  },
+  "9b55dd70956b": {
+   "right": {
+    "towards": "ca51c2a0419a",
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": "3118ae02735e",
+    "nearest": "a72f659b6e4e",
+    "child": null
+   },
+   "down": {
+    "towards": "f3b3a36e2071",
+    "nearest": "f3b3a36e2071",
+    "child": null
+   },
+   "up": {
+    "towards": "3118ae02735e",
+    "nearest": "3118ae02735e",
+    "child": null
+   }
+  },
+  "f3b3a36e2071": {
+   "right": {
+    "towards": "9b55dd70956b",
+    "nearest": "ca51c2a0419a",
+    "child": "ca51c2a0419a"
+   },
+   "left": {
+    "towards": "a72f659b6e4e",
+    "nearest": "a72f659b6e4e",
+    "child": null
+   },
+   "down": {
+    "towards": "3f7692c35d74",
+    "nearest": "3f7692c35d74",
+    "child": null
+   },
+   "up": {
+    "towards": "9b55dd70956b",
+    "nearest": "9b55dd70956b",
+    "child": null
+   }
+  },
+  "ca51c2a0419a": {
+   "right": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": "9b55dd70956b",
+    "nearest": "f3b3a36e2071",
+    "child": null
+   },
+   "down": {
+    "towards": "3f7692c35d74",
+    "nearest": "3f7692c35d74",
+    "child": null
+   },
+   "up": {
+    "towards": "9b55dd70956b",
+    "nearest": "9b55dd70956b",
+    "child": null
+   }
+  },
+  "f5103208ce96": {
+   "right": {
+    "towards": "c7fada474760",
+    "nearest": "7b2d92fa3776",
+    "child": "3f7692c35d74"
+   },
+   "left": {
+    "towards": "0756737968d6",
+    "nearest": "08048bdbb41d",
+    "child": null
+   },
+   "down": {
+    "towards": "0756737968d6",
+    "nearest": "0756737968d6",
+    "child": "3f7692c35d74"
+   },
+   "up": {
+    "towards": "e58cc8120b6d",
+    "nearest": "e58cc8120b6d",
+    "child": "7b2d92fa3776"
+   }
+  },
+  "8cd6f26420fe": {
+   "right": {
+    "towards": "a72f659b6e4e",
+    "nearest": "f3b3a36e2071",
+    "child": null
+   },
+   "left": {
+    "towards": "d27d57654285",
+    "nearest": "08048bdbb41d",
+    "child": null
+   },
+   "down": {
+    "towards": "4d87f98a1997",
+    "nearest": "0b5865bb809a",
+    "child": null
+   },
+   "up": {
+    "towards": "a72f659b6e4e",
+    "nearest": "a72f659b6e4e",
+    "child": null
+   }
+  },
+  "0b5865bb809a": {
+   "right": {
+    "towards": "a72f659b6e4e",
+    "nearest": "f3b3a36e2071",
+    "child": null
+   },
+   "left": {
+    "towards": "d27d57654285",
+    "nearest": "08048bdbb41d",
+    "child": null
+   },
+   "down": {
+    "towards": "4d87f98a1997",
+    "nearest": "7b2d92fa3776",
+    "child": null
+   },
+   "up": {
+    "towards": "a72f659b6e4e",
+    "nearest": "8cd6f26420fe",
+    "child": null
+   }
+  },
+  "91bb9e91bef0": {
+   "right": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "down": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "up": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   }
+  },
+  "9733986f8272": {
+   "right": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "down": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "up": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   }
+  },
+  "7b2d92fa3776": {
+   "right": {
+    "towards": "a72f659b6e4e",
+    "nearest": "f3b3a36e2071",
+    "child": null
+   },
+   "left": {
+    "towards": "d27d57654285",
+    "nearest": "f5103208ce96",
+    "child": null
+   },
+   "down": {
+    "towards": "4d87f98a1997",
+    "nearest": "3f7692c35d74",
+    "child": null
+   },
+   "up": {
+    "towards": "a72f659b6e4e",
+    "nearest": "0b5865bb809a",
+    "child": null
+   }
+  },
+  "b5da18e44484": {
+   "right": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "down": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "up": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   }
+  },
+  "c2f2b7433369": {
+   "right": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "down": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "up": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   }
+  },
+  "430ad524544e": {
+   "right": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "down": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "up": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   }
+  },
+  "7d1c6da2fe94": {
+   "right": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "down": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "up": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   }
+  },
+  "6ed906580032": {
+   "right": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "down": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "up": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   }
+  },
+  "3f7692c35d74": {
+   "right": {
+    "towards": "f3b3a36e2071",
+    "nearest": "ca51c2a0419a",
+    "child": null
+   },
+   "left": {
+    "towards": "4d87f98a1997",
+    "nearest": "f5103208ce96",
+    "child": null
+   },
+   "down": {
+    "towards": "4d87f98a1997",
+    "nearest": "28bd4c40fe32",
+    "child": null
+   },
+   "up": {
+    "towards": "a72f659b6e4e",
+    "nearest": "7b2d92fa3776",
+    "child": null
+   }
+  },
+  "28bd4c40fe32": {
+   "right": {
+    "towards": "3f7692c35d74",
+    "nearest": "ca51c2a0419a",
+    "child": null
+   },
+   "left": {
+    "towards": "4d87f98a1997",
+    "nearest": "f5103208ce96",
+    "child": null
+   },
+   "down": {
+    "towards": "4d87f98a1997",
+    "nearest": "433a126d2f9b",
+    "child": null
+   },
+   "up": {
+    "towards": "a72f659b6e4e",
+    "nearest": "3f7692c35d74",
+    "child": null
+   }
+  },
+  "b783a340ede7": {
+   "right": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "down": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "up": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   }
+  },
+  "38ac35f5bfe4": {
+   "right": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "down": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "up": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   }
+  },
+  "433a126d2f9b": {
+   "right": {
+    "towards": "4d87f98a1997",
+    "nearest": "f3b3a36e2071",
+    "child": null
+   },
+   "left": {
+    "towards": "d27d57654285",
+    "nearest": "0756737968d6",
+    "child": null
+   },
+   "down": {
+    "towards": "4d87f98a1997",
+    "nearest": "4d87f98a1997",
+    "child": null
+   },
+   "up": {
+    "towards": "a72f659b6e4e",
+    "nearest": "28bd4c40fe32",
+    "child": null
+   }
+  },
+  "c81a18efb944": {
+   "right": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "down": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "up": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   }
+  },
+  "0e8c49d8e08e": {
+   "right": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "down": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "up": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   }
+  },
+  "ca867a2683d7": {
+   "right": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "down": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "up": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   }
+  },
+  "aabe5cd12b8c": {
+   "right": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "left": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "down": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "up": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   }
+  },
+  "0756737968d6": {
+   "right": {
+    "towards": "c7fada474760",
+    "nearest": "4d87f98a1997",
+    "child": null
+   },
+   "left": {
+    "towards": "720dbd712035",
+    "nearest": "08048bdbb41d",
+    "child": null
+   },
+   "down": {
+    "towards": "720dbd712035",
+    "nearest": "720dbd712035",
+    "child": null
+   },
+   "up": {
+    "towards": "f5103208ce96",
+    "nearest": "f5103208ce96",
+    "child": null
+   }
+  },
+  "720dbd712035": {
+   "right": {
+    "towards": "0756737968d6",
+    "nearest": "4d87f98a1997",
+    "child": "4d87f98a1997"
+   },
+   "left": {
+    "towards": "fbccd14539f2",
+    "nearest": "08048bdbb41d",
+    "child": null
+   },
+   "down": {
+    "towards": "cc3cf4dce67c",
+    "nearest": "cc3cf4dce67c",
+    "child": null
+   },
+   "up": {
+    "towards": "0756737968d6",
+    "nearest": "0756737968d6",
+    "child": null
+   }
+  },
+  "4d87f98a1997": {
+   "right": {
+    "towards": "28bd4c40fe32",
+    "nearest": "ca51c2a0419a",
+    "child": null
+   },
+   "left": {
+    "towards": "433a126d2f9b",
+    "nearest": "720dbd712035",
+    "child": null
+   },
+   "down": {
+    "towards": "cc3cf4dce67c",
+    "nearest": "c7fada474760",
+    "child": null
+   },
+   "up": {
+    "towards": "433a126d2f9b",
+    "nearest": "433a126d2f9b",
+    "child": null
+   }
+  },
+  "cc3cf4dce67c": {
+   "right": {
+    "towards": "c7fada474760",
+    "nearest": "4d87f98a1997",
+    "child": null
+   },
+   "left": {
+    "towards": "720dbd712035",
+    "nearest": "08048bdbb41d",
+    "child": null
+   },
+   "down": {
+    "towards": "c7fada474760",
+    "nearest": "c7fada474760",
+    "child": null
+   },
+   "up": {
+    "towards": "720dbd712035",
+    "nearest": "720dbd712035",
+    "child": null
+   }
+  },
+  "c7fada474760": {
+   "right": {
+    "towards": "4d87f98a1997",
+    "nearest": "f3b3a36e2071",
+    "child": null
+   },
+   "left": {
+    "towards": "cc3cf4dce67c",
+    "nearest": "08048bdbb41d",
+    "child": null
+   },
+   "down": {
+    "towards": "fbccd14539f2",
+    "nearest": "fbccd14539f2",
+    "child": null
+   },
+   "up": {
+    "towards": "cc3cf4dce67c",
+    "nearest": "cc3cf4dce67c",
+    "child": null
+   }
+  },
+  "fbccd14539f2": {
+   "right": {
+    "towards": "c7fada474760",
+    "nearest": "4d87f98a1997",
+    "child": null
+   },
+   "left": {
+    "towards": "08048bdbb41d",
+    "nearest": "08048bdbb41d",
+    "child": null
+   },
+   "down": {
+    "towards": "8a49611a965a",
+    "nearest": "8a49611a965a",
+    "child": null
+   },
+   "up": {
+    "towards": "c7fada474760",
+    "nearest": "c7fada474760",
+    "child": null
+   }
+  },
+  "8a49611a965a": {
+   "right": {
+    "towards": "c7fada474760",
+    "nearest": "4d87f98a1997",
+    "child": null
+   },
+   "left": {
+    "towards": "fbccd14539f2",
+    "nearest": "08048bdbb41d",
+    "child": null
+   },
+   "down": {
+    "towards": null,
+    "nearest": null,
+    "child": null
+   },
+   "up": {
+    "towards": "fbccd14539f2",
+    "nearest": "fbccd14539f2",
+    "child": null
+   }
+  }
+ }
+}

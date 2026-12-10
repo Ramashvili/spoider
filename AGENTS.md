@@ -1271,3 +1271,55 @@ file the reader moves or replaces. `--install-desktop` still registers when aske
 - No file locking, but no silent burying either: `_seen` holds a 16-byte blake2b of the file as the buffer
   last read or wrote it, so a ^S over a file another instance wrote asks before overwriting, and an
   autosave over one refuses and says so. Two editors can still take turns; the second one is told.
+
+## The Rust port
+
+`crates/core` is the document, the layout, the picture and the exports, and the palettes and the
+face an SVG is drawn in; `crates/session` is where the keys are (cursor, runs, the panel, undo);
+`crates/tui` is the shell and the loop, and the `spoider` binary.
+
+The face travels inside the binary (`include_bytes!` of the same
+`src/spoider/data/DejaVuSansMono.ttf` the Python package ships: one copy in the repository, so the
+two programs cannot drift into two pictures). Everything a drawing needs is therefore always
+present, and `--font` is the only reason to ask fontconfig anything.
+`unsafe_code` is forbidden in all three, and a change is not done until
+`cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` and
+`cargo fmt --all --check` are clean.
+
+The old program is the specification. Every golden under `tests/corpus/golden/` is written by a
+script in `tools/` that runs the Python code, and the Rust tests compare against it: layout for all
+twenty-one fixtures, the key tables, the text buffer's sixty-six steps, the canvas walks, and
+`scenarios.json`, which is sixteen scripts of keys replayed through both shells and compared after
+every key. To regenerate, in this order, since each takes the map files as they are:
+
+```bash
+uv run python tools/corpus.py           # the fixtures themselves
+uv run python tools/golden.py           # layout, pictures and the four exports, svg included
+uv run python tools/keys_golden.py
+uv run python tools/buffer_golden.py
+uv run python tools/canvas_golden.py
+uv run python tools/print_golden.py      # what --print says, whole maps and addresses
+uv run python tools/saved_golden.py      # what a save writes, byte for byte
+uv run python tools/verbs_golden.py      # the three scripting edits, with their files
+uv run python tools/scenario_golden.py
+uv run python tools/page_golden.py       # the help page itself, at nine widths
+uv run python tools/box_golden.py        # the properties box, rows and all
+```
+
+A red comparison is a bug in the port or a decision to write down in
+`tests/corpus/known-differences.md`. It is never a reason to regenerate: the golden is what the old
+program did.
+
+## A frame owns every row it draws
+
+The screen is not a canvas that takes care of itself: a row painted last frame keeps what it had
+until something paints over it. Every row between the header and the bar belongs to the frame, and
+the frame clears or paints each of them — the rows of air included, and the column the panel is
+not using. A row left alone is a ghost waiting for the window to change shape, which is exactly
+what resizing a window does: the air rows appear and disappear with the height, so a frame that
+only paints what it has something for leaves the map showing through the air.
+
+`tools/resize.sh` and `tools/states.sh` put both programs through the same sizes and the same
+thirty-two state changes in tmux and diff every screen — the panel, the page, the box, the find, the
+prompts at three widths, and the questions about unsaved work. Run them after touching the frame, the panel or
+the page; the only line that should ever differ is the version in the corner.

@@ -1,0 +1,540 @@
+{
+ "typing": {
+  "start": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+  "steps": [
+   {
+    "op": "insert",
+    "argument": "one",
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\none",
+    "caret": 118,
+    "selection": null
+   },
+   {
+    "op": "insert",
+    "argument": " two",
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\none two",
+    "caret": 122,
+    "selection": null
+   },
+   {
+    "op": "backspace",
+    "argument": null,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\none tw",
+    "caret": 121,
+    "selection": null
+   },
+   {
+    "op": "insert",
+    "argument": "\nthree",
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\none tw\nthree",
+    "caret": 127,
+    "selection": null
+   },
+   {
+    "op": "home",
+    "argument": false,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\none tw\nthree",
+    "caret": 122,
+    "selection": null
+   },
+   {
+    "op": "insert",
+    "argument": "X",
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\none tw\nXthree",
+    "caret": 123,
+    "selection": null
+   },
+   {
+    "op": "end",
+    "argument": false,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\none tw\nXthree",
+    "caret": 128,
+    "selection": null
+   },
+   {
+    "op": "delete",
+    "argument": null,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\none tw\nXthree",
+    "caret": 128,
+    "selection": null
+   },
+   {
+    "op": "undo",
+    "argument": null,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\none tw\nthree",
+    "caret": 122,
+    "selection": null
+   },
+   {
+    "op": "undo",
+    "argument": null,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\none tw",
+    "caret": 121,
+    "selection": null
+   },
+   {
+    "op": "redo",
+    "argument": null,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\none tw\nthree",
+    "caret": 122,
+    "selection": null
+   }
+  ]
+ },
+ "words": {
+  "start": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+  "steps": [
+   {
+    "op": "word_left",
+    "argument": false,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 104,
+    "selection": null
+   },
+   {
+    "op": "word_left",
+    "argument": false,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 101,
+    "selection": null
+   },
+   {
+    "op": "delete_word_after",
+    "argument": null,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and  ellipsis …\n",
+    "caret": 101,
+    "selection": null
+   },
+   {
+    "op": "word_right",
+    "argument": true,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and  ellipsis …\n",
+    "caret": 110,
+    "selection": [
+     101,
+     110
+    ]
+   },
+   {
+    "op": "word_right",
+    "argument": true,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and  ellipsis …\n",
+    "caret": 113,
+    "selection": [
+     101,
+     113
+    ]
+   },
+   {
+    "op": "delete_word_before",
+    "argument": null,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and ",
+    "caret": 101,
+    "selection": null
+   },
+   {
+    "op": "select_word",
+    "argument": 5,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and ",
+    "caret": 9,
+    "selection": [
+     4,
+     9
+    ]
+   },
+   {
+    "op": "insert",
+    "argument": "replaced",
+    "text": "the replaced brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and ",
+    "caret": 12,
+    "selection": null
+   },
+   {
+    "op": "undo",
+    "argument": null,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and ",
+    "caret": 9,
+    "selection": null
+   }
+  ]
+ },
+ "columns": {
+  "start": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+  "steps": [
+   {
+    "op": "down",
+    "argument": false,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 115,
+    "selection": null
+   },
+   {
+    "op": "down",
+    "argument": false,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 115,
+    "selection": null
+   },
+   {
+    "op": "down",
+    "argument": false,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 115,
+    "selection": null
+   },
+   {
+    "op": "up",
+    "argument": false,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 46,
+    "selection": null
+   },
+   {
+    "op": "set_caret_from",
+    "argument": [
+     1,
+     10
+    ],
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 27,
+    "selection": null
+   },
+   {
+    "op": "down",
+    "argument": false,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 45,
+    "selection": null
+   },
+   {
+    "op": "up",
+    "argument": false,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 27,
+    "selection": null
+   },
+   {
+    "op": "page_down",
+    "argument": false,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 115,
+    "selection": null
+   },
+   {
+    "op": "page_up",
+    "argument": true,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 12,
+    "selection": [
+     12,
+     115
+    ]
+   },
+   {
+    "op": "left",
+    "argument": false,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 12,
+    "selection": null
+   },
+   {
+    "op": "right",
+    "argument": false,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 13,
+    "selection": null
+   }
+  ]
+ },
+ "selection": {
+  "start": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+  "steps": [
+   {
+    "op": "select_all",
+    "argument": null,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 115,
+    "selection": [
+     0,
+     115
+    ]
+   },
+   {
+    "op": "insert",
+    "argument": "gone",
+    "text": "gone",
+    "caret": 4,
+    "selection": null
+   },
+   {
+    "op": "undo",
+    "argument": null,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 115,
+    "selection": null
+   },
+   {
+    "op": "select_word",
+    "argument": 0,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 3,
+    "selection": [
+     0,
+     3
+    ]
+   },
+   {
+    "op": "left",
+    "argument": true,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 2,
+    "selection": [
+     0,
+     2
+    ]
+   },
+   {
+    "op": "right",
+    "argument": false,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 2,
+    "selection": null
+   },
+   {
+    "op": "right",
+    "argument": true,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 3,
+    "selection": [
+     2,
+     3
+    ]
+   },
+   {
+    "op": "document_end",
+    "argument": true,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 115,
+    "selection": [
+     2,
+     115
+    ]
+   },
+   {
+    "op": "home",
+    "argument": false,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 115,
+    "selection": null
+   },
+   {
+    "op": "drop_selection",
+    "argument": null,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 115,
+    "selection": null
+   }
+  ]
+ },
+ "overwrite": {
+  "start": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+  "steps": [
+   {
+    "op": "set_caret",
+    "argument": 0,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 0,
+    "selection": null
+   },
+   {
+    "op": "overwrite",
+    "argument": true,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 0,
+    "selection": null
+   },
+   {
+    "op": "insert",
+    "argument": "THE",
+    "text": "THEhe quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 3,
+    "selection": null
+   },
+   {
+    "op": "overwrite",
+    "argument": false,
+    "text": "THEhe quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 3,
+    "selection": null
+   },
+   {
+    "op": "insert",
+    "argument": "!",
+    "text": "THE!he quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 4,
+    "selection": null
+   },
+   {
+    "op": "document_end",
+    "argument": false,
+    "text": "THE!he quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 118,
+    "selection": null
+   },
+   {
+    "op": "insert",
+    "argument": "end",
+    "text": "THE!he quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\nend",
+    "caret": 121,
+    "selection": null
+   }
+  ]
+ },
+ "clipping": {
+  "start": "short text",
+  "steps": [
+   {
+    "op": "limit",
+    "argument": 12,
+    "text": "short text",
+    "caret": 10,
+    "selection": null
+   },
+   {
+    "op": "document_end",
+    "argument": false,
+    "text": "short text",
+    "caret": 10,
+    "selection": null
+   },
+   {
+    "op": "insert",
+    "argument": "more and more and more",
+    "text": "short textmo",
+    "caret": 12,
+    "selection": null
+   },
+   {
+    "op": "undo",
+    "argument": null,
+    "text": "short text",
+    "caret": 10,
+    "selection": null
+   },
+   {
+    "op": "select_all",
+    "argument": null,
+    "text": "short text",
+    "caret": 10,
+    "selection": [
+     0,
+     10
+    ]
+   },
+   {
+    "op": "insert",
+    "argument": "abcdefghijklmnop",
+    "text": "abcdefghijkl",
+    "caret": 12,
+    "selection": null
+   }
+  ]
+ },
+ "unicode": {
+  "start": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+  "steps": [
+   {
+    "op": "document_end",
+    "argument": false,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n",
+    "caret": 115,
+    "selection": null
+   },
+   {
+    "op": "insert",
+    "argument": " 👍🏽",
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n 👍🏽",
+    "caret": 118,
+    "selection": null
+   },
+   {
+    "op": "word_left",
+    "argument": false,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n 👍🏽",
+    "caret": 116,
+    "selection": null
+   },
+   {
+    "op": "backspace",
+    "argument": null,
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n👍🏽",
+    "caret": 115,
+    "selection": null
+   },
+   {
+    "op": "set_caret_from",
+    "argument": [
+     0,
+     20
+    ],
+    "text": "the quick brown fox\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n👍🏽",
+    "caret": 19,
+    "selection": null
+   },
+   {
+    "op": "insert",
+    "argument": "x",
+    "text": "the quick brown foxx\njumps\t\tover the lazy dog\n\na second paragraph, with punctuation: and a dash — and an ellipsis …\n👍🏽",
+    "caret": 20,
+    "selection": null
+   }
+  ]
+ },
+ "empty": {
+  "start": "",
+  "steps": [
+   {
+    "op": "insert",
+    "argument": "a",
+    "text": "a",
+    "caret": 1,
+    "selection": null
+   },
+   {
+    "op": "backspace",
+    "argument": null,
+    "text": "",
+    "caret": 0,
+    "selection": null
+   },
+   {
+    "op": "backspace",
+    "argument": null,
+    "text": "",
+    "caret": 0,
+    "selection": null
+   },
+   {
+    "op": "undo",
+    "argument": null,
+    "text": "a",
+    "caret": 1,
+    "selection": null
+   },
+   {
+    "op": "redo",
+    "argument": null,
+    "text": "",
+    "caret": 0,
+    "selection": null
+   },
+   {
+    "op": "delete",
+    "argument": null,
+    "text": "",
+    "caret": 0,
+    "selection": null
+   }
+  ]
+ }
+}

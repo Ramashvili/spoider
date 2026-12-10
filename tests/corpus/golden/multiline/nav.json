@@ -1,0 +1,65 @@
+{
+ "layout": "branch",
+ "nodes": {
+  "000000000004": {
+   "parent": "000000000004",
+   "first_child": "000000000001",
+   "child_on_right": "000000000001",
+   "child_on_left": "000000000003",
+   "next": "000000000004",
+   "previous": "000000000004",
+   "home": "000000000004",
+   "end": "000000000003",
+   "first_sibling": "000000000004",
+   "last_sibling": "000000000004",
+   "side": 1,
+   "level_index": 0,
+   "level_size": 1
+  },
+  "000000000001": {
+   "parent": "000000000004",
+   "first_child": "000000000001",
+   "child_on_right": "000000000001",
+   "child_on_left": "000000000001",
+   "next": "000000000002",
+   "previous": "000000000001",
+   "home": "000000000004",
+   "end": "000000000001",
+   "first_sibling": "000000000001",
+   "last_sibling": "000000000003",
+   "side": 1,
+   "level_index": 0,
+   "level_size": 3
+  },
+  "000000000002": {
+   "parent": "000000000004",
+   "first_child": "000000000002",
+   "child_on_right": "000000000002",
+   "child_on_left": "000000000002",
+   "next": "000000000003",
+   "previous": "000000000001",
+   "home": "000000000004",
+   "end": "000000000002",
+   "first_sibling": "000000000001",
+   "last_sibling": "000000000003",
+   "side": 1,
+   "level_index": 1,
+   "level_size": 3
+  },
+  "000000000003": {
+   "parent": "000000000004",
+   "first_child": "000000000003",
+   "child_on_right": "000000000003",
+   "child_on_left": "000000000003",
+   "next": "000000000003",
+   "previous": "000000000002",
+   "home": "000000000004",
+   "end": "000000000003",
+   "first_sibling": "000000000001",
+   "last_sibling": "000000000003",
+   "side": 1,
+   "level_index": 2,
+   "level_size": 3
+  }
+ }
+}

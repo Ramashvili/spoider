@@ -107,21 +107,21 @@
             "id": "m870",
             "text": "home: the main cell, end: the deepest",
             "collapsed": false,
-            "mark": null,
+            "mark": "",
             "children": []
           },
           {
             "id": "m871",
             "text": "pgup and pgdn: first and last sibling",
             "collapsed": false,
-            "mark": null,
+            "mark": "",
             "children": []
           },
           {
             "id": "m872",
             "text": "del deletes like ^D",
             "collapsed": false,
-            "mark": null,
+            "mark": "",
             "children": []
           }
         ]
@@ -211,14 +211,14 @@
                 "children": []
               },
               {
-                "id": "m031",
+                "id": "m904",
                 "text": "branch left",
                 "collapsed": false,
                 "mark": "",
                 "children": []
               },
               {
-                "id": "m032",
+                "id": "m905",
                 "text": "column",
                 "collapsed": false,
                 "mark": "",
@@ -227,14 +227,14 @@
             ]
           },
           {
-            "id": "m031",
+            "id": "m906",
             "text": "c colours by family or by depth",
             "collapsed": false,
             "mark": "",
             "children": []
           },
           {
-            "id": "m032",
+            "id": "m907",
             "text": "= opens the air, - tightens it",
             "collapsed": false,
             "mark": "",
@@ -390,7 +390,7 @@
             "id": "m873",
             "text": ", shows the file's properties",
             "collapsed": false,
-            "mark": null,
+            "mark": "",
             "children": []
           }
         ]
