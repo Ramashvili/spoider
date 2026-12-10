@@ -17,7 +17,7 @@ from textual.timer import Timer
 from textual.widget import Widget
 
 from .chrome import DIVIDER
-from .layout import BOX_H, PAD, Layout, box_height, caret_pos, compute, index_at, mark_cells
+from .layout import BOX_H, PAD, Layout, Placed, box_height, caret_pos, compute, index_at, mark_cells
 from .properties import sections
 from .render import (
     CHILD_WALL,
@@ -303,6 +303,39 @@ class Hold:
             or self.scrubbing
             or self.grabbed
         )
+
+
+def panel_page(
+    top: int, focus: Placed | None, height: int, reach: int, caret: int | None = None
+) -> int:
+    """Where the stack's page wants to be, before the reader's own hand is laid on it.
+
+    What counts is the whole cell, not one line of it: a cell whose top border stands behind the
+    stack's title is a cell the reader cannot see, however much of the rest of it is showing. So the
+    page follows the cell's own edges, and while they are inside the window it does not move at all:
+    a caret walking up or down a tall entry moves against still text instead of dragging it along.
+
+    It moves by half a window at a time, not a whole one: the page that has just been read stays on
+    the screen, and a cell that leaves by one row brings half a page of new entries with it rather
+    than putting the cell against the far edge and taking everything above it away.
+    """
+    start = 2
+    last = height - 3
+    if focus is None:
+        return top
+    head = top + focus.y
+    foot = top + focus.y + focus.h - 1
+    if caret is not None:
+        # a caret can walk past the edge of a cell taller than the window, and it is what the
+        # reader is looking at, so its line counts as part of the cell
+        head = min(head, top + caret)
+        foot = max(foot, top + caret)
+    step = max(1, (last - start) // 2)
+    if head < start:
+        return min(start, top + step)
+    if foot > last:
+        return max(reach, top - step)
+    return top
 
 
 class MindMapView(Widget, can_focus=True):
@@ -778,16 +811,6 @@ class MindMapView(Widget, can_focus=True):
         wall = width - column
         chosen = self.spoider.selected
         focus = panel.box(chosen) if chosen else None
-        top = self._panel_top or 2
-        if focus is not None:
-            # The page follows the line being typed into, and the top of the entry when nothing is.
-            # While that line is inside the window the page stays where it is, so a caret walking
-            # up or down a tall entry moves against still text instead of dragging it along; when
-            # the line leaves the window the page catches up, two rows short of the edge.
-            at = caret_cell(focus, panel.walls) if focus.node.preview is not None else None
-            row = at[1] if at is not None else focus.y + BOX_H
-            if not 2 <= self._panel_top + row <= height - 3:
-                top = 2 - max(0, row + 2 - (height - 3))
 
         # The rows the stack may stand on: the title takes the first row of the picture and a blank
         # one under it, and the last row of the stack is the last row of the picture. A stack that
@@ -797,10 +820,15 @@ class MindMapView(Widget, can_focus=True):
         # foot of a tall entry is never the last thing on the screen
         reach = height - 1 - panel.height
         rows = (start, start) if reach >= start else (reach, start)
+        caret = None
+        if focus is not None and focus.node.preview is not None:
+            at = caret_cell(focus, panel.walls)
+            caret = at[1] if at is not None else None
+        top = panel_page(self._panel_top or start, focus, height, reach, caret)
+
         follow = top
         self._panel_top = follow  # the page remembers where it wants to be, not where the hand put it
         top = max(rows[0], min(follow + self._panel_pan_y, rows[1]))
-        # the pan is held to what the column can show, so a wheel against the end banks nothing
         self._panel_pan_y = top - follow
 
         # across, the column is filled by construction: the panel's own shift follows its caret and

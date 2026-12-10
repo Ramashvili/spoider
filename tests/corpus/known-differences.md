@@ -198,10 +198,11 @@ The panel shows as much of the stack as its column holds, with a bar down the la
 stack is taller: a track for the whole of it, and a thumb as long a share of that track as the list
 is of the stack, standing where the list stands between the stack's first row and its last.
 
-Where the two part company is which part of the stack is on the screen. The old program remembers
-the top it was showing and moves it only when the selection would leave the window, so a caret
-walking down a stack moves against still text. This build centres the selection on every frame, so
-once the selection is past the middle of the window the two show different entries.
+Where the two part company is which part of the stack is on the screen. The old program keeps the
+page it is showing and moves it by half a window when any part of the chosen cell leaves the column
+— a cell whose top border stands behind the stack's own title counts as covered, which it did not
+before. This build still centres the selection on every frame, so once the selection is past the
+middle of the window the two show different entries; the half-page rule is the one to port.
 
 ## Prompts
 
