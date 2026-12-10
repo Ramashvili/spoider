@@ -788,12 +788,103 @@ fn standalone(session: &Session, width: i32, height: i32) -> io::Result<String> 
     Ok(paint::screen_text(&grid, camera, width, height))
 }
 
-fn run(mut shell: Shell) -> io::Result<()> {
-    let mut settings = config::load();
+/// What the settings say, handed to the shell that reads them.
+fn apply(shell: &mut Shell, settings: &config::Settings) {
     shell.autosave = settings.autosave;
     shell.justify_width = settings.justify_width;
-    shell.keymap.clone_from(&settings.keymap);
-    shell.check_keymap();
+    shell.hide_footer = settings.hide_footer;
+    // the file is read once here, so what it had to refuse is said once, as a line that stays
+    shell.check_config(settings);
+}
+
+/// The first run: the settings file, and then the question about `.spoider`.
+///
+/// Both happen before the screen exists, in front of somebody who did not ask for a debugging
+/// session, so the sentences are printed and the answers are read on the plain terminal. Nothing is
+/// asked of a machine that has no terminal to ask, and nothing about the desktop on one whose
+/// desktop would not read the files: the test is the tool, not the platform.
+fn first_run(settings: &mut config::Settings) {
+    use std::io::BufRead;
+    if settings.desktop_asked || !desktop_available() || !at_a_terminal() {
+        return;
+    }
+    let Some(path) = config::config_path() else {
+        return;
+    };
+    settings_file(settings, &path);
+    let (lines, any_present) = desktop::plan();
+    println!();
+    for line in &lines {
+        println!("{line}");
+    }
+    // the word says which answer is being given: nothing there is an install, anything there is a
+    // reinstall over what the machine already has
+    let question = if any_present {
+        "Reinstall? [y/N] "
+    } else {
+        "Install? [y/N] "
+    };
+    print!("{question}");
+    let _ = io::stdout().flush();
+    let mut answer = String::new();
+    match io::stdin().lock().read_line(&mut answer) {
+        Ok(0) | Err(_) => return, // nobody there to answer, and nothing recorded for a question unasked
+        Ok(_) => {}
+    }
+    if matches!(answer.trim().to_lowercase().as_str(), "y" | "yes") {
+        desktop::install();
+    }
+    // recorded either way: the question has been put, and asking it again every start is a
+    // program that does not listen
+    let _ = config::update(&path, &[("desktop_asked", "true")]);
+    settings.desktop_asked = true;
+}
+
+/// The settings file, before the desktop files: written when missing, replaced only if asked.
+///
+/// Every sentence here is in the past tense and comes after the write it names.
+fn settings_file(settings: &config::Settings, path: &std::path::Path) {
+    use std::io::BufRead;
+    if !path.exists() {
+        match config::write(settings, path) {
+            Ok(()) => println!("wrote {}", path.display()),
+            Err(error) => println!("spoider: cannot write {}: {error}", path.display()),
+        }
+        return;
+    }
+    println!("{} already exists", path.display());
+    print!("Replace it? [y/N] ");
+    let _ = io::stdout().flush();
+    let mut answer = String::new();
+    if !matches!(io::stdin().lock().read_line(&mut answer), Ok(1..)) {
+        return;
+    }
+    if !matches!(answer.trim().to_lowercase().as_str(), "y" | "yes") {
+        return;
+    }
+    match config::write(settings, path) {
+        Ok(()) => println!("wrote {}", path.display()),
+        Err(error) => println!("spoider: cannot write {}: {error}", path.display()),
+    }
+}
+
+/// Whether the desktop tools that would honour the registration are on this machine.
+fn desktop_available() -> bool {
+    std::env::var_os("PATH").is_some_and(|paths| {
+        std::env::split_paths(&paths).any(|dir| dir.join("update-mime-database").is_file())
+    })
+}
+
+/// Whether a person is there to answer a question.
+fn at_a_terminal() -> bool {
+    use std::io::IsTerminal;
+    io::stdin().is_terminal()
+}
+
+fn run(mut shell: Shell) -> io::Result<()> {
+    let mut settings = config::load();
+    first_run(&mut settings);
+    apply(&mut shell, &settings);
     let mut out = io::stdout();
     terminal::enable_raw_mode().map_err(|error| {
         io::Error::new(
@@ -926,10 +1017,7 @@ fn loop_there(
                         // file is read again on the way in, because that is what was just edited
                         edit_config(settings, enhanced, out)?;
                         *settings = config::load();
-                        shell.autosave = settings.autosave;
-                        shell.justify_width = settings.justify_width;
-                        shell.keymap.clone_from(&settings.keymap);
-                        shell.check_keymap();
+                        apply(shell, settings);
                         shell.say("config reloaded", shell::Severity::Information, shell::NOTE);
                         dirty = true;
                     }

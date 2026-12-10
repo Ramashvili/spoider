@@ -169,6 +169,8 @@ pub struct Shell {
     /// The chords the reader gave an action, as the config file spells them. Empty is the tables
     /// as they are written.
     pub keymap: Vec<(String, String)>,
+    /// Whether the bar of keys along the bottom is hidden, in which case the map has its rows.
+    pub hide_footer: bool,
     /// How many rows the last frame gave a page. A page's scrolling stops when its last row is on
     /// screen, so it needs to know the room it has rather than the lines it holds.
     pub page_room: usize,
@@ -212,6 +214,7 @@ impl Shell {
             notice_seq: 0,
             standing: None,
             keymap: Vec::new(),
+            hide_footer: false,
             page_room: 1,
             width: 80,
             notice_row: None,
@@ -284,25 +287,57 @@ impl Shell {
         }
     }
 
-    /// Say what the keymap had to refuse, as one standing line.
+    /// Say what the settings file had to refuse, as one standing line.
     ///
-    /// A chord bound to two actions is the one thing this build can tell a reader about their own
-    /// config: the tables are checked when the keymap is resolved, and a clash leaves one of the two
-    /// unreachable, which is exactly the kind of thing that looks like a broken program.
-    pub fn check_keymap(&mut self) {
+    /// One line holds one reading of the file: the complaints are said together rather than the
+    /// last of them winning, because a reader who fixes one and restarts to find another has been
+    /// told twice about the same file. The sentence names the mistake, not the rule.
+    pub fn check_config(&mut self, settings: &crate::config::Settings) {
+        const WARNING: &str = "Warning: ";
         self.forget_notice();
-        let pairs = self.pairs();
         let mut said: Vec<String> = Vec::new();
+        if let Some(reason) = &settings.unreadable {
+            let path = settings
+                .path
+                .as_ref()
+                .map(|path| path.display().to_string())
+                .unwrap_or_default();
+            said.push(format!(
+                "{WARNING}{reason}, so the defaults are in use ({path})."
+            ));
+        }
+        let pairs: Vec<(&str, &str)> = settings
+            .keymap
+            .iter()
+            .map(|(id, chords)| (id.as_str(), chords.as_str()))
+            .collect();
+        self.keymap.clone_from(&settings.keymap);
         for mode in ["command", "input"] {
             let (_, clashes) = keys::resolve(&pairs, mode);
             for (_, sentence) in clashes {
+                let sentence = format!("{WARNING}collision in config. {sentence}.");
                 if !said.contains(&sentence) {
                     said.push(sentence);
                 }
             }
         }
+        for name in &settings.repeated {
+            let sentence = format!("{WARNING}{name} is set twice, the first line is ignored.");
+            if !said.contains(&sentence) {
+                said.push(sentence);
+            }
+        }
+        // a chord that no keyboard can send is left out of its line, and the action keeps what it
+        // had: saying so is the point, because the file looks right and the key is gone
+        for (name, chord) in &settings.bad {
+            let sentence =
+                format!("{WARNING}{name}: {chord} cannot be pressed, so it was left out.");
+            if !said.contains(&sentence) {
+                said.push(sentence);
+            }
+        }
         if !said.is_empty() {
-            self.say_standing(said.join("; "), Severity::Error);
+            self.say_standing(said.join(" "), Severity::Error);
         }
     }
 
@@ -1052,11 +1087,17 @@ impl Shell {
         if let Some(row) = self.notice_row.take() {
             paint::paint_line(out, "", row, width, "")?;
         }
-        let rows = self.footer(width);
+        // a reader who hid the bar gets those rows back for the map, and nothing is painted there
+        let rows = if self.hide_footer {
+            Vec::new()
+        } else {
+            self.footer(width)
+        };
         // The bar keeps the height the map's own keys need, whatever it is showing: a mode with one
         // row of keys does not push the map down and up again every time it opens, and a bar that
         // grew into the row above it would hide what was there.
         let tall = i32::try_from(rows.len().max(self.map_bar_rows(width)).max(1)).unwrap_or(1);
+        let tall = if self.hide_footer { 0 } else { tall };
         // A tall window keeps a row of air under the header and another above the keys: a map
         // pressed against either reads as part of the frame. Below that height every row is
         // content, so the air goes first.
@@ -1072,10 +1113,12 @@ impl Shell {
                 // a page starts where the map's cells start, which is below the row of air a tall
                 // window keeps; the air stays, the page does not spend a line on it
                 let first = u16::try_from(map_top).unwrap_or(1);
-                // the page's room is the map's rows plus the air above them: the reference's page
-                // takes the row of air into its own count, which is where its last line sits
-                let height = usize::try_from(picture + air).unwrap_or(0);
-                self.page_room = height;
+                // the page paints the map's own area, and stops there: the row above the keys is
+                // the panel's own air, not a line of the page
+                let height = usize::try_from(picture).unwrap_or(1).max(1);
+                // scrolling counts one row more than is painted, which is the row the panel keeps
+                // for air; that is why both programs come to rest on the same line at the end
+                self.page_room = usize::try_from(picture + air).unwrap_or(1).max(1);
                 for index in 0..height {
                     let row = page.rows.get(top + index);
                     match row {
@@ -1129,12 +1172,19 @@ impl Shell {
             .filter(|_| self.prompt.is_none())
             .cloned()
         {
-            let band =
-                (i32::try_from(spoider_core::text_width(&notice.text)).unwrap_or(0) + 2).min(width);
+            // a sentence that cannot fit is cut by an ellipsis rather than run off the edge: the
+            // reader is told there is more, and the band stops where the window does
+            let room = usize::try_from((width - 2).max(4)).unwrap_or(4);
+            let text = if spoider_core::text_width(&notice.text) > room {
+                spoider_core::clip_head(&notice.text, room)
+            } else {
+                notice.text.clone()
+            };
+            let band = (i32::try_from(spoider_core::text_width(&text)).unwrap_or(0) + 2).min(width);
             let x = u16::try_from(((width - band) / 2).max(0)).unwrap_or(0);
             paint::paint_at(
                 out,
-                &[(format!(" {} ", notice.text), notice.style.to_owned())],
+                &[(format!(" {text} "), notice.style.to_owned())],
                 x,
                 band_row,
                 band,
