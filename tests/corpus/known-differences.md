@@ -156,13 +156,13 @@ that names each run, and `created_by` says which build wrote it. First run is th
 sentences in the same order — `wrote <path>`, the plan of desktop files, `Install? [y/N]` or
 `Reinstall? [y/N]` — and the answer is recorded either way.
 
-Every setting the reference has is honoured: `tab_width` measures and draws a tab at the stop the
-file names, `page_lines` is the jump `PgUp` and `PgDn` make inside a cell, `marks_default` is the
-palette a new map and a file that records none are given, and `blink_cursor` decides whether the
-caret sits solid or blinks after six tenths of a second. `mouse_enabled`,
-`invert_mouse_scroll`, `middle_button_autoscroll`, `autoscroll_speed_multiplier` and `hot_reload`
-are carried because the file has them, and move nothing: the pointer and the watching protocol are
-not in this build at all.
+Every setting the reference has is honoured but the pointer's: `tab_width` measures and draws a tab
+at the stop the file names, `page_lines` is the jump `PgUp` and `PgDn` make inside a cell,
+`marks_default` is the palette a new map and a file that records none are given, `blink_cursor`
+decides whether the caret sits solid or blinks after six tenths of a second, `autosave` writes the
+map after each change, and `hot_reload` follows the file. `mouse_enabled`, `invert_mouse_scroll`,
+`middle_button_autoscroll` and `autoscroll_speed_multiplier` are carried because the file has them,
+and move nothing: the pointer is not in this build at all.
 
 A file written by an older build is brought to this shape before it is read, and says so twice: on
 the command line as `spoider: settings migrated from an older build to 1.0.0: <path>`, and in the
@@ -171,6 +171,27 @@ line under a name a setting used to have is carried to the setting it became.
 
 Of the complaints the old program makes about a settings file, one has no counterpart here: a chord
 Textual answers to itself, which is a fact about that toolkit rather than about the file.
+
+## Two instances on one map
+
+`hot_reload` is the setting that says a map is shared, and with it on this build does what the old
+one does: it follows the file every quarter second, merges rather than choosing when both sides wrote
+(`core::merge`, cell by cell, ours winning where both moved), and says which cell it has open in a
+hidden directory beside the map. The protocol is the reference's: one file per instance named
+`host:pid:started` holding the cell id, beaten every fifteen seconds, trusted for forty-five, judged
+by the kernel's own record of the process on this host and by the file's time for another. A cell
+another instance has open wears the same blinker lock, refuses the first press with the same words,
+and is taken by a second press within five seconds.
+
+Two things differ. A reload keeps the panel open and its cell where it can, but it does not walk the
+old stack to put the cursor on the cell that now stands where the old one stood: a cell that survived
+keeps the cursor, anything else puts it on the last entry. And the write-back after a merge does not
+refuse a file that stopped being a map the way `^S` does; it writes, because the merge has already
+read the file and found a map.
+
+`tools/sharing.py` drives the same keys at the same moments through both programs — a lock taken and
+released, a refused press, a reload followed, a merge, a conflict, the lock's blink — and compares the
+map on disk, the lock directory and the words on the bar.
 
 ## A long stack, scrolled
 

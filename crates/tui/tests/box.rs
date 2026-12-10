@@ -57,7 +57,7 @@ fn the_box_says_what_the_old_box_says() {
     let path = fixture();
     let document = Document::load(&path).expect("the fixture loads");
     let session = Session::new(document);
-    let mine = spoider_session::properties::sections(&session, &path, false);
+    let mine = spoider_session::properties::sections(&session, &path, false, false);
 
     assert_eq!(
         mine.len(),

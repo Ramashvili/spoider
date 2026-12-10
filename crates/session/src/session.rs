@@ -105,7 +105,9 @@ impl Session {
     /// Open the panel on whatever the stack holds, without the checks a key goes through: this is
     /// the file saying where the reader was, and a remembered cell has to be somewhere to be drawn.
     fn open_raw_stack(&mut self) -> bool {
-        self.panel = Some(Panel::new(&self.document.cut, self.document.spacing));
+        let mut panel = Panel::new(&self.document.cut, self.document.spacing);
+        panel.taken.clone_from(&self.taken);
+        self.panel = Some(panel);
         self.panel.is_some()
     }
 
@@ -500,7 +502,9 @@ impl Session {
             // rectangle of nothing with the keys inside it
             return false;
         }
-        self.panel = Some(Panel::new(&self.document.cut, self.document.spacing));
+        let mut panel = Panel::new(&self.document.cut, self.document.spacing);
+        panel.taken.clone_from(&self.taken);
+        self.panel = Some(panel);
         self.panel.is_some()
     }
 
@@ -1186,6 +1190,43 @@ impl Session {
             self.document.layout,
             &self.taken,
         )
+    }
+
+    /// Take a document the merge produced, keeping the reader where they were.
+    ///
+    /// One step of undo stands behind the new document — the buffer as it stood before the file was
+    /// followed — because a reload is a change the reader did not make and may want to look at
+    /// again. The cursor keeps its cell when that survived, climbs to the nearest ancestor that did
+    /// when it did not, and the panel stays open when it was: a reader who went into the stack was
+    /// reading it on purpose, and a reload is no reason to take them out.
+    pub fn adopt(&mut self, document: Document, cursor: &str) {
+        let before = self.document.clone();
+        self.history.forget();
+        self.history.record(&before);
+        let panel_was = self.panel.is_some();
+        self.document = document;
+        self.tree = Tree::build(&self.document);
+        let here = if self.document.find(cursor).is_some() {
+            cursor.to_owned()
+        } else {
+            ancestors(&before, cursor)
+                .into_iter()
+                .rev()
+                .find(|id| self.document.find(id).is_some())
+                .unwrap_or_else(|| self.document.root.id.clone())
+        };
+        self.selection = Selection::new(&here);
+        self.panel = if panel_was && !self.document.cut.is_empty() {
+            Some(Panel::new(&self.document.cut, self.document.spacing))
+        } else {
+            None
+        };
+        if let Some(panel) = self.panel.as_mut() {
+            panel.taken.clone_from(&self.taken);
+            // the panel keeps its place when the cell it was on survived, and the first entry is
+            // where it stands when it did not
+            panel.selection.select(&here);
+        }
     }
 
     /// Take the set of cells other instances have open, as the locks beside the map say.
@@ -2101,4 +2142,25 @@ fn next_mark(marks: &[String], current: &str) -> String {
         Some(index) if index + 1 < marks.len() => marks[index + 1].clone(),
         _ => String::new(),
     }
+}
+
+/// The chain of ids from a cell up to the root, as a document that held it remembers them.
+fn ancestors(document: &Document, id: &str) -> Vec<String> {
+    let mut chain = Vec::new();
+    let mut here = id.to_owned();
+    while let Some((parent, _)) = parent_of(&document.root, &here) {
+        chain.push(parent.clone());
+        here = parent;
+    }
+    chain
+}
+
+/// The parent of a cell, as the document tree names it.
+fn parent_of(root: &spoider_core::Node, wanted: &str) -> Option<(String, usize)> {
+    if let Some(index) = root.children.iter().position(|child| child.id == wanted) {
+        return Some((root.id.clone(), index));
+    }
+    root.children
+        .iter()
+        .find_map(|child| parent_of(child, wanted))
 }

@@ -816,7 +816,10 @@ fn standalone(session: &Session, width: i32, height: i32) -> io::Result<String> 
 
 /// What the settings say, handed to the shell that reads them.
 fn apply(shell: &mut Shell, settings: &config::Settings) {
-    shell.autosave = settings.autosave;
+    // following the file implies writing back: a buffer that takes the file's changes and keeps its
+    // own to itself is the fork that `hot_reload` exists to avoid
+    shell.autosave = settings.autosave || settings.hot_reload;
+    shell.hot_reload = settings.hot_reload;
     shell.justify_width = settings.justify_width;
     shell.hide_footer = settings.hide_footer;
     shell.blink_cursor = settings.blink_cursor;
@@ -926,6 +929,11 @@ fn run(mut shell: Shell) -> io::Result<()> {
     }
     first_run(&mut settings);
     apply(&mut shell, &settings);
+    // a map's first reader clears the locks a crash left behind: the directory is the only thing
+    // that grows without anybody asking, and this is the one moment nobody is looking at it
+    if shell.named() {
+        let _ = spoider_core::claims::sweep(&shell.path, spoider_core::claims::now());
+    }
     if let Some(said) = migrated {
         // said here as well as on the command line: that line is gone once the screen takes the
         // terminal, and a file rewritten under the reader should not be silent
@@ -1042,10 +1050,15 @@ fn loop_there(
         if let Some(tick) = shell.blink_deadline() {
             wake = Some(wake.map_or(tick, |until| until.min(tick)));
         }
+        if let Some(tick) = shell.tick_deadline() {
+            wake = Some(wake.map_or(tick, |until| until.min(tick)));
+        }
         if let Some(until) = wake {
             let left = until.saturating_duration_since(std::time::Instant::now());
             if !event::poll(left)? {
-                let mut redraw = shell.expire_notice();
+                // the locks, the file being followed and the blink of a lock all run on their own
+                // clocks: a tick is where the editor looks at what nobody told it about
+                let mut redraw = shell.tick() | shell.expire_notice();
                 // the blink is drawn from the clock, so a tick only matters if it turned the caret
                 // over; without this the caret would be repainted ten times a second for nothing
                 if shell.caret_lit() != before_lit {
@@ -1084,7 +1097,7 @@ fn loop_there(
                     Outcome::Redraw => {
                         // autosave writes straight after the key that changed the map: a reader who
                         // turned it on asked not to think about saving any more
-                        if settings.autosave && shell.session.dirty {
+                        if shell.autosave && shell.session.dirty {
                             shell.autosave();
                         }
                         dirty = true;

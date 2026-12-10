@@ -123,7 +123,7 @@ fn state_text(path: &Path, dirty: bool) -> String {
 
 /// The two sections, in the order the box shows them.
 #[must_use]
-pub fn sections(session: &Session, path: &Path, autosave: bool) -> Vec<Section> {
+pub fn sections(session: &Session, path: &Path, autosave: bool, hot_reload: bool) -> Vec<Section> {
     let document = &session.document;
     let mut file = Vec::new();
     if path.as_os_str().is_empty() {
@@ -209,7 +209,10 @@ pub fn sections(session: &Session, path: &Path, autosave: bool) -> Vec<Section> 
         "autosave".to_owned(),
         if autosave { "on" } else { "off" }.to_owned(),
     ));
-    editor.push(("hot_reload".to_owned(), "off".to_owned()));
+    editor.push((
+        "hot_reload".to_owned(),
+        if hot_reload { "on" } else { "off" }.to_owned(),
+    ));
 
     vec![
         (FILE_TITLE.to_owned(), file),

@@ -28,6 +28,16 @@ pub const QUICK: f64 = 2.0;
 pub const NOTE: f64 = 6.0;
 pub const FAILURE: f64 = 10.0;
 
+/// How often the file is looked at when the settings say to follow it.
+pub const WATCH: Duration = Duration::from_millis(250);
+/// How often its bytes are read in full when the stat has not moved: a change that keeps the moment
+/// and the size is the one a stat cannot see.
+pub const BACKSTOP: Duration = Duration::from_secs(10);
+/// How long a refusal of a cell somebody else has open stands before a second press takes it.
+pub const LOCK_INSIST: Duration = Duration::from_secs(5);
+/// How long the lock is lit, and then dark.
+pub const LOCK_BLINK: Duration = Duration::from_millis(500);
+
 /// What a notice means, which picks its colour: the terminal's own, never a named one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Severity {
@@ -189,6 +199,36 @@ pub struct Shell {
     /// The bytes of the file as this shell last read or wrote them. The comparison before a write is
     /// exact rather than a hash: a map is small, and "the same bytes" needs no argument.
     pub seen: Option<Vec<u8>>,
+    /// Whether the settings asked the editor to follow the file. This is the setting that says the
+    /// map is shared: a buffer that follows nothing is one whose reader has decided the file is
+    /// theirs to work on, and it writes no lock beside a map nobody else is looking at.
+    pub hot_reload: bool,
+    /// The document as the file last stood, which is what a merge measures both sides against.
+    pub base: Option<spoider_core::Document>,
+    /// This instance's name in the lock directory: `host:pid:started`, as the claims module reads
+    /// it. A pid alone would be taken over by whatever process gets that number next, which is why
+    /// the moment it began travels with it.
+    pub instance: String,
+    /// The cell this instance told the others it has open.
+    claimed: Option<String>,
+    /// When the claim was last beaten, and when the other holders were last read.
+    beat_at: Instant,
+    held_at: Instant,
+    /// When the set of held cells last became non-empty, which is where the lock's blink is counted.
+    lock_since: Instant,
+    /// When the file was last looked at, and when its bytes were last read in full.
+    watched_at: Instant,
+    hashed_at: Instant,
+    /// The file's moment and size as the last look found them: a look costs a stat, and only a
+    /// backstop read catches a change that leaves both as they were.
+    stamp: Option<(u128, u64)>,
+    /// Whether an adopt is under way, so a look does not start inside one.
+    adopting: bool,
+    /// Whether a lock could not be written, which is said once rather than on every beat.
+    lock_trouble: bool,
+    /// The cell a peer's lock refused, and when: a second press within [`LOCK_INSIST`] takes it,
+    /// because a claim nobody can take is a cell nobody can edit after a crash on another machine.
+    insisted: Option<(String, Instant)>,
 }
 
 impl Shell {
@@ -207,6 +247,13 @@ impl Shell {
     #[must_use]
     pub fn new(session: Session, path: PathBuf) -> Self {
         let seen = std::fs::read(&path).ok();
+        // the document this shell opened with is the base the first merge measures both sides
+        // against: a buffer opened from a file knows what that file said
+        let base = if path.as_os_str().is_empty() {
+            None
+        } else {
+            Some(session.document.clone())
+        };
         Self {
             session,
             path,
@@ -226,6 +273,24 @@ impl Shell {
             notice_row: None,
             needs_manual_save: false,
             seen,
+            hot_reload: false,
+            base,
+            instance: format!(
+                "{}:{}:{}",
+                spoider_core::claims::hostname(),
+                std::process::id(),
+                spoider_core::claims::began_at(std::process::id()).map_or(0, |at| at as i64)
+            ),
+            claimed: None,
+            beat_at: Instant::now(),
+            held_at: Instant::now(),
+            lock_since: Instant::now(),
+            watched_at: Instant::now(),
+            hashed_at: Instant::now(),
+            stamp: None,
+            adopting: false,
+            lock_trouble: false,
+            insisted: None,
             justify_width: 40,
             autosave: false,
         }
@@ -249,9 +314,56 @@ impl Shell {
         }
     }
 
+    /// The document as this buffer has it, with the cursor where the reader left it: what a save
+    /// writes and what a merge compares.
+    fn document_now(&self) -> spoider_core::Document {
+        let mut document = self.session.document.clone();
+        document.cursor = match self.session.panel.as_ref() {
+            Some(panel) => panel.selection.selected.clone(),
+            None => self.session.selection.selected.clone(),
+        };
+        document
+    }
+
+    /// The file's moment and size, which is what a look costs instead of a read.
+    fn file_stamp(&self) -> Option<(u128, u64)> {
+        let meta = std::fs::metadata(&self.path).ok()?;
+        let when = meta
+            .modified()
+            .ok()?
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()?
+            .as_nanos();
+        Some((when, meta.len()))
+    }
+
+    /// Remember the file as it stands: its bytes, the moment and size a look reads cheaply, and the
+    /// document they were read from, which is the base the next merge measures both sides against.
+    fn remember_disk(&mut self) {
+        self.seen = std::fs::read(&self.path).ok();
+        self.base = Some(self.document_now());
+        self.stamp = self.file_stamp();
+        self.hashed_at = Instant::now();
+    }
+
     /// Write the map when autosave is on, unless the file is somebody else's now.
+    ///
+    /// Following the file counts as autosave: a buffer that takes the file's changes and keeps its
+    /// own to itself is the fork that `hot_reload` exists to avoid.
     pub fn autosave(&mut self) -> bool {
+        if !self.named() {
+            return false;
+        }
         if self.disk_changed() {
+            if self.hot_reload {
+                // a buffer that follows the file has already taken it in, or takes it in now
+                self.adopt();
+                if !self.session.dirty {
+                    return true;
+                }
+                // the merge left work of ours that the file does not have, and the adopt wrote it
+                return false;
+            }
             // a silent write would bury whatever wrote that file: said every time it is tried, so
             // the reader is told on each change rather than once and left to wonder
             self.say(
@@ -263,6 +375,301 @@ impl Shell {
             return false;
         }
         self.write_here()
+    }
+
+    /// Follow the file: take in what another instance wrote, merging rather than choosing.
+    ///
+    /// Returns true when the screen changes. Nothing here touches the filesystem except through the
+    /// write-back, which happens only when the merge holds work the file does not: a buffer in step
+    /// with its file writes nothing.
+    pub fn adopt(&mut self) -> bool {
+        if self.adopting {
+            return false;
+        }
+        self.adopting = true;
+        let changed = self.adopt_once();
+        self.adopting = false;
+        changed
+    }
+
+    fn adopt_once(&mut self) -> bool {
+        if !self.named() {
+            return false;
+        }
+        let Ok(theirs) = spoider_core::Document::load(&self.path) else {
+            // a writer caught mid-write, or a path that stopped being a map: say nothing and look
+            // again on the next tick, since a red line every quarter second is worse than a wait
+            return false;
+        };
+        let ours = self.document_now();
+        if same_map(&ours, &theirs) {
+            // only the cursor moved: it is where that reader was, not what the map says
+            let mut document = self.session.document.clone();
+            document.cursor.clone_from(&theirs.cursor);
+            self.session.document = document;
+            self.remember_disk();
+            return false;
+        }
+        let ours_changed = self.session.dirty;
+        let base = self.base.clone().filter(|_| ours_changed);
+        let (merged, conflicts, taken) = match base {
+            Some(base) => {
+                let result = spoider_core::merge::merge(&base, &ours, &theirs);
+                (result.document, result.conflicts.len(), result.taken.len())
+            }
+            None => (theirs.clone(), 0, 0),
+        };
+        let same_on_screen = same_map(&merged, &ours);
+        if same_on_screen && same_map(&merged, &theirs) {
+            // the file said exactly what the buffer already had: nothing to redraw, nothing to say
+            self.remember_disk();
+            return false;
+        }
+        let cursor = merged.cursor.clone();
+        let dirty = !same_map(&merged, &theirs);
+        self.session.adopt(merged, &cursor);
+        self.session.dirty = dirty;
+        self.remember_disk();
+        let name = self.path.file_name().map_or_else(
+            || self.path.to_string_lossy().into_owned(),
+            |name| name.to_string_lossy().into_owned(),
+        );
+        if !dirty {
+            self.say(
+                format!("reloaded {name} from disk"),
+                Severity::Information,
+                NOTE,
+            );
+            return true;
+        }
+        if conflicts > 0 {
+            self.say(
+                format!(
+                    "{} changed on both sides, kept yours; the rest came from {name}",
+                    spoider_core::merge::conflicts_word(conflicts)
+                ),
+                Severity::Warning,
+                FAILURE,
+            );
+        } else if taken > 0 {
+            self.say(
+                format!("merged {taken} cells from {name}"),
+                Severity::Information,
+                NOTE,
+            );
+        } else {
+            self.say(
+                format!("merged your changes into {name}"),
+                Severity::Information,
+                NOTE,
+            );
+        }
+        // the merged document is what has to go back: the file holds its own side and ours is not
+        // in it, so a buffer that kept it to itself would be the fork this setting prevents
+        if self.save().is_ok() {
+            self.session.mark_saved();
+            self.remember_disk();
+        }
+        true
+    }
+
+    /// One look at the file, for a buffer that follows it.
+    ///
+    /// Nothing is adopted while a reader is in the middle of something: a document replaced under an
+    /// open prompt, or under a cell being typed into, would take the text away from the caret that
+    /// is in it. The look resumes on the next tick, so the change arrives when they are out.
+    pub fn watch(&mut self) -> bool {
+        if !self.hot_reload || !self.named() || self.adopting {
+            return false;
+        }
+        if self.prompt.is_some() || self.page.is_some() || self.session.editing.is_some() {
+            return false;
+        }
+        let now = Instant::now();
+        if now.duration_since(self.watched_at) < WATCH {
+            return false;
+        }
+        self.watched_at = now;
+        let stamp = self.file_stamp();
+        if stamp.is_some() && stamp == self.stamp && now.duration_since(self.hashed_at) < BACKSTOP {
+            return false;
+        }
+        if !self.disk_changed() {
+            self.stamp = stamp;
+            return false;
+        }
+        self.adopt()
+    }
+
+    /// The claim's own clock: beat it while a cell is open, read the others once a second, and
+    /// blink the lock they wear.
+    pub fn tick(&mut self) -> bool {
+        let now = Instant::now();
+        let mut redraw = false;
+        if self.session.editing.is_some()
+            && self.hot_reload
+            && self.named()
+            && now.duration_since(self.beat_at)
+                >= Duration::from_secs_f64(spoider_core::claims::BEAT)
+        {
+            self.beat_at = now;
+            self.beat_claim();
+        }
+        if now.duration_since(self.held_at) >= Duration::from_secs(1) {
+            self.held_at = now;
+            redraw |= self.read_holders();
+        }
+        // the lock stands lit for half a second and then dark: it says what the map is doing, and a
+        // glyph that never moves reads as part of the map
+        let lit = if self.session.taken.is_empty() {
+            true
+        } else {
+            now.duration_since(self.lock_since).as_millis() / LOCK_BLINK.as_millis() % 2 == 0
+        };
+        if lit != self.session.lock_lit {
+            self.session.lock_lit = lit;
+            redraw = true;
+        }
+        redraw | self.watch()
+    }
+
+    /// When the loop next has to come back for the claim's clock alone.
+    pub fn tick_deadline(&self) -> Option<Instant> {
+        let mut soonest: Option<Instant> = None;
+        let mut want = |at: Instant| {
+            soonest = Some(soonest.map_or(at, |was: Instant| was.min(at)));
+        };
+        if !self.session.taken.is_empty() {
+            // the next turn of the blink, counted from when the set arrived
+            let phase = self.lock_since.elapsed().as_millis() % LOCK_BLINK.as_millis();
+            let left = LOCK_BLINK.as_millis() - phase;
+            want(Instant::now() + Duration::from_millis(u64::try_from(left).unwrap_or(500)));
+        }
+        if self.session.editing.is_some() && self.hot_reload {
+            want(self.beat_at + Duration::from_secs_f64(spoider_core::claims::BEAT));
+        }
+        want(self.held_at + Duration::from_secs(1));
+        if self.hot_reload && self.named() {
+            want(self.watched_at + WATCH);
+        }
+        soonest
+    }
+
+    /// Cell -> instance, for every cell another live instance has open.
+    ///
+    /// Read from the directory beside the map on every ask, never kept: a buffer in the middle of a
+    /// visit stops following the file, so a copy kept here would age a peer's lock while that peer
+    /// was still typing.
+    pub fn read_holders(&mut self) -> bool {
+        if !self.named() {
+            if self.session.taken.is_empty() {
+                return false;
+            }
+            self.session.set_taken(Vec::new());
+            return true;
+        }
+        let held = spoider_core::claims::holders(
+            &self.path,
+            Some(&self.instance),
+            spoider_core::claims::now(),
+        );
+        let ids: Vec<String> = held.keys().cloned().collect();
+        if ids == self.session.taken {
+            return false;
+        }
+        if !ids.is_empty() && self.session.taken.is_empty() {
+            // it arrives lit and blinks from there: a lock that spends its first half-second dark
+            // reads as a cell that has nobody in it
+            self.lock_since = Instant::now();
+        }
+        self.session.set_taken(ids);
+        true
+    }
+
+    /// Tell the others which cell this instance has open, when the map is one of several.
+    fn claim(&mut self, cell: &str) {
+        if !self.hot_reload || !self.named() {
+            return;
+        }
+        self.claimed = Some(cell.to_owned());
+        self.beat_at = Instant::now();
+        if let Err(error) = spoider_core::claims::write(&self.path, &self.instance, cell) {
+            self.say_no_locks(&error);
+        }
+    }
+
+    /// Take this instance's lock out, leaving every other instance's where it is.
+    fn release_claim(&mut self) {
+        if self.claimed.take().is_some() && self.named() {
+            spoider_core::claims::release(&self.path, &self.instance);
+        }
+    }
+
+    /// Refresh the claim: its time, or the whole file when it has gone missing.
+    fn beat_claim(&mut self) {
+        let Some(cell) = self.claimed.clone() else {
+            return;
+        };
+        if let Err(error) = spoider_core::claims::beat(&self.path, &self.instance, &cell) {
+            self.say_no_locks(&error);
+        }
+    }
+
+    /// Whether this instance may take the cell, when another one has it open.
+    ///
+    /// The first press is refused and says whose the cell is. A press again within [`LOCK_INSIST`]
+    /// takes the claim over, because a claim that cannot be taken is a cell nobody can edit after a
+    /// crash on another machine.
+    pub fn may_open(&mut self, id: &str) -> bool {
+        let held = if self.named() {
+            spoider_core::claims::holders(
+                &self.path,
+                Some(&self.instance),
+                spoider_core::claims::now(),
+            )
+        } else {
+            std::collections::BTreeMap::new()
+        };
+        let Some(who) = held.get(id) else {
+            self.insisted = None;
+            return true;
+        };
+        let now = Instant::now();
+        if let Some((cell, when)) = self.insisted.clone() {
+            if cell == id && now.duration_since(when) <= LOCK_INSIST {
+                self.insisted = None;
+                return true;
+            }
+        }
+        self.insisted = Some((id.to_owned(), now));
+        let host = who.split(':').next().unwrap_or_default();
+        let whose = if host.is_empty() {
+            "another instance".to_owned()
+        } else {
+            host.to_owned()
+        };
+        self.say(
+            format!("open in {whose}; press again to take it"),
+            Severity::Warning,
+            NOTE,
+        );
+        false
+    }
+
+    /// Say once that locks cannot be written, since the next reader will see no lock at all.
+    fn say_no_locks(&mut self, error: &std::io::Error) {
+        if self.lock_trouble {
+            return;
+        }
+        self.lock_trouble = true;
+        self.say(
+            format!(
+                "cannot write a lock beside this map ({}): other instances will not see which cell is open",
+                error
+            ),
+            Severity::Warning,
+            FAILURE,
+        );
     }
 
     /// Say one thing, and take it back after its time.
@@ -584,10 +991,21 @@ impl Shell {
         }
         let moved = match action.as_deref() {
             Some("quit" | "cancel") => {
+                if self.autosave && self.named() {
+                    // autosave could not write, so the reader is asked rather than held here
+                    if self.session.dirty && !self.autosave() {
+                        self.prompt =
+                            Some(Prompt::new(PromptKind::Quit, "Save modified buffer?", ""));
+                        return Outcome::Redraw;
+                    }
+                    self.release_claim();
+                    return Outcome::Quit;
+                }
                 if self.session.dirty {
                     self.prompt = Some(Prompt::new(PromptKind::Quit, "Save modified buffer?", ""));
                     return Outcome::Redraw;
                 }
+                self.release_claim();
                 return Outcome::Quit;
             }
             Some("help") => {
@@ -609,7 +1027,8 @@ impl Shell {
                 opened
             }
             Some("search") => {
-                self.prompt = Some(Prompt::new(PromptKind::Search, "Search:", ""));
+                // the label carries its trailing space: the answer begins where the label ends
+                self.prompt = Some(Prompt::new(PromptKind::Search, "Search: ", ""));
                 true
             }
             Some("next_match") => self.walk_match(1),
@@ -720,17 +1139,31 @@ impl Shell {
             }
             Some("add_child") => {
                 let made = self.session.add_child();
-                self.session.begin_edit_fresh(&made);
+                if self.session.begin_edit_fresh(&made) {
+                    self.claim(&made);
+                }
                 true
             }
             Some("add_sibling") => match self.session.add_sibling() {
                 Some(made) => {
-                    self.session.begin_edit_fresh(&made);
+                    if self.session.begin_edit_fresh(&made) {
+                        self.claim(&made);
+                    }
                     true
                 }
                 None => false,
             },
-            Some("edit") => self.session.begin_edit(),
+            Some("edit") => {
+                let here = self.session.selection.selected.clone();
+                if !self.may_open(&here) {
+                    return Outcome::Redraw;
+                }
+                let opened = self.session.begin_edit();
+                if opened {
+                    self.claim(&here);
+                }
+                opened
+            }
             Some("delete") => {
                 if self.cursor_is_root() {
                     self.say("the root node cannot be deleted", Severity::Warning, NOTE);
@@ -760,6 +1193,11 @@ impl Shell {
                     return Outcome::Redraw;
                 }
                 if self.disk_changed() {
+                    if self.hot_reload {
+                        // following the file leaves nothing to ask: merge with it, then write
+                        self.adopt();
+                        return Outcome::Redraw;
+                    }
                     // writing would bury what somebody else put there, so the reader is asked
                     let name = self.path.file_name().map_or_else(
                         || self.path.to_string_lossy().into_owned(),
@@ -778,6 +1216,10 @@ impl Shell {
                 // `q` is the key a reader reaches for without being told, and it leaves the same way
                 // the table's quit does
                 if character == Some('q') {
+                    if self.autosave && self.named() && !self.session.dirty {
+                        self.release_claim();
+                        return Outcome::Quit;
+                    }
                     if self.session.dirty {
                         self.prompt =
                             Some(Prompt::new(PromptKind::Quit, "Save modified buffer?", ""));
@@ -814,6 +1256,9 @@ impl Shell {
                     return Outcome::Redraw;
                 }
                 self.session.edit_action(&action);
+                if self.session.editing.is_none() {
+                    self.release_claim();
+                }
                 Outcome::Redraw
             }
             None => {
@@ -903,6 +1348,9 @@ impl Shell {
         let text = document.to_json();
         std::fs::write(&self.path, &text)?;
         self.seen = Some(text.into_bytes());
+        self.base = Some(document);
+        self.stamp = self.file_stamp();
+        self.hashed_at = Instant::now();
         self.needs_manual_save = false;
         Ok(())
     }
@@ -1250,8 +1698,12 @@ impl Shell {
         if self.show_properties && self.page.is_none() {
             // the one thing in the program that floats: a panel that pushed the cells around would
             // cost the space it exists to describe
-            let sections =
-                spoider_session::properties::sections(&self.session, &self.path, self.autosave);
+            let sections = spoider_session::properties::sections(
+                &self.session,
+                &self.path,
+                self.autosave,
+                self.hot_reload,
+            );
             let body = spoider_session::properties::lines(&sections);
             paint::paint_box(out, &body, width, picture, map_top, "bright_black")?;
         }
@@ -1752,6 +2204,25 @@ fn recall(prompt: &mut Prompt, older: bool) {
         .unwrap_or_default();
     prompt.set_text(&line);
     prompt.buffer.document_end(false);
+}
+
+/// Whether two documents say the same thing, with the cursor left out.
+///
+/// A save writes the cursor as well as the map, so a peer's save moves this file even when nothing
+/// in the map changed. Comparing content lets the cursor be copied over quietly instead of reloading
+/// a buffer and taking its undo history for that.
+fn same_map(a: &spoider_core::Document, b: &spoider_core::Document) -> bool {
+    fn bare(mut document: spoider_core::Document) -> spoider_core::Document {
+        document.cursor.clear();
+        clear_previews(&mut document.root);
+        document.cut.iter_mut().for_each(clear_previews);
+        document
+    }
+    fn clear_previews(node: &mut spoider_core::Node) {
+        node.preview = None;
+        node.children.iter_mut().for_each(clear_previews);
+    }
+    bare(a.clone()) == bare(b.clone())
 }
 
 #[cfg(test)]
