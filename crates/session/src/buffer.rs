@@ -9,7 +9,7 @@
 //! selection is a pair of them. Cells, not bytes: the text a reader sees is the text the caret moves
 //! through.
 
-use spoider_core::text::{DEFAULT_TAB, text_width, text_width_at};
+use spoider_core::text::{tab_width, text_width, text_width_at};
 
 /// How much text a cell may hold, which the document's loader refuses beyond.
 pub const MAX_CELL_CHARS: usize = 10_000;
@@ -36,6 +36,12 @@ fn is_word_char(ch: char) -> bool {
     !BREAK.contains(&ch)
 }
 
+/// How many lines a page key moves before the settings file says otherwise.
+///
+/// A cell does not know the screen it is drawn on, so this is a fixed, comfortable jump rather than
+/// a measured one.
+pub const PAGE_LINES: usize = 10;
+
 #[derive(Debug, Clone)]
 pub struct Buffer {
     pub chars: Vec<char>,
@@ -52,6 +58,8 @@ pub struct Buffer {
     pub limit: usize,
     /// True when the last insert dropped text because the cell was full.
     pub clipped: bool,
+    /// How many lines `PgUp` and `PgDn` move, which the settings file names.
+    pub page_lines: usize,
     undo: Vec<Fine>,
     redo: Vec<Fine>,
     run: Option<&'static str>,
@@ -71,6 +79,7 @@ impl Buffer {
             goal: None,
             limit: MAX_CELL_CHARS,
             clipped: false,
+            page_lines: PAGE_LINES,
             undo: Vec::new(),
             redo: Vec::new(),
             run: None,
@@ -120,7 +129,7 @@ impl Buffer {
         let (start, _) = self.line_bounds(self.caret);
         text_width_at(
             &self.chars[start..self.caret].iter().collect::<String>(),
-            DEFAULT_TAB,
+            tab_width(),
         )
     }
 
@@ -487,8 +496,9 @@ impl Buffer {
         let mut used = 0;
         let mut index = start;
         while index < end && used < column {
+            let tab = tab_width();
             let width = if self.chars[index] == '\t' {
-                DEFAULT_TAB - used % DEFAULT_TAB
+                tab - used % tab
             } else {
                 text_width(&self.chars[index].to_string())
             };
@@ -510,14 +520,8 @@ impl Buffer {
         self.goal = None;
     }
 
-    /// How many lines a page key moves.
-    ///
-    /// A cell does not know the screen it is drawn on, so this is a fixed, comfortable jump rather
-    /// than a measured one.
-    pub const PAGE_LINES: usize = 10;
-
     pub fn page_up(&mut self, extend: bool) {
-        for _ in 0..Self::PAGE_LINES {
+        for _ in 0..self.page_lines.max(1) {
             let before = self.caret;
             self.up(extend);
             if self.caret == before {
@@ -527,7 +531,7 @@ impl Buffer {
     }
 
     pub fn page_down(&mut self, extend: bool) {
-        for _ in 0..Self::PAGE_LINES {
+        for _ in 0..self.page_lines.max(1) {
             let before = self.caret;
             self.down(extend);
             if self.caret == before {

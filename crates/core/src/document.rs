@@ -218,7 +218,7 @@ pub struct Document {
     pub layout: Shape,
     #[serde(default, deserialize_with = "colours_of")]
     pub colours: Colours,
-    #[serde(default = "default_marks")]
+    #[serde(default)]
     pub marks: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub justify: Option<u32>,
@@ -238,12 +238,19 @@ impl Document {
     /// stack. What a panel and a new buffer are built on.
     #[must_use]
     pub fn empty(root: Node) -> Self {
+        Self::empty_with(root, &default_marks())
+    }
+
+    /// The same, with the marks the settings file names: a file that records none, and a new map,
+    /// take the palette the editor was started with.
+    #[must_use]
+    pub fn empty_with(root: Node, marks: &[String]) -> Self {
         Self {
             version: 1,
             spacing: 0,
             layout: Shape::default(),
             colours: Colours::default(),
-            marks: default_marks(),
+            marks: marks.to_vec(),
             justify: None,
             cursor: String::new(),
             root,
@@ -253,12 +260,17 @@ impl Document {
 
     /// Read a map from a file.
     pub fn load(path: impl AsRef<Path>) -> Result<Self, MapError> {
+        Self::load_with(path, &default_marks())
+    }
+
+    /// Read a map, giving a file that records no marks of its own the palette it is handed.
+    pub fn load_with(path: impl AsRef<Path>, marks: &[String]) -> Result<Self, MapError> {
         let path = path.as_ref();
         let text = std::fs::read_to_string(path).map_err(|error| MapError::Read {
             path: path.to_path_buf(),
             reason: error.to_string(),
         })?;
-        Self::parse(&text).map_err(|error| match error {
+        Self::parse_with(&text, marks).map_err(|error| match error {
             ParseError::NotJson(reason) => MapError::NotJson {
                 path: path.to_path_buf(),
                 reason,
@@ -275,6 +287,12 @@ impl Document {
 
     /// Read a map from text, with the repairs the loader makes.
     pub fn parse(text: &str) -> Result<Self, ParseError> {
+        Self::parse_with(text, &default_marks())
+    }
+
+    /// The same, for a file that records no marks of its own: the palette is the caller's, which is
+    /// the settings file's `marks_default`.
+    pub fn parse_with(text: &str, marks: &[String]) -> Result<Self, ParseError> {
         let value = parse_value(text)?;
         if !value.is_object() {
             return Err(ParseError::NotAMap("no root cell".to_owned()));
@@ -282,6 +300,11 @@ impl Document {
         let mut seen = HashSet::new();
         let mut document: Self = serde_json::from_value(value)
             .map_err(|error| ParseError::NotAMap(error.to_string()))?;
+        if document.marks.is_empty() {
+            // a file that records none of its own takes the palette the editor was started with,
+            // and so does one that was left with an empty list
+            document.marks = marks.to_vec();
+        }
         document.root.repair(&mut seen, 0)?;
         for entry in &mut document.cut {
             entry.repair(&mut seen, 0)?;

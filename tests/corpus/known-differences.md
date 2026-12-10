@@ -149,16 +149,18 @@ that names each run, and `created_by` says which build wrote it. First run is th
 sentences in the same order — `wrote <path>`, the plan of desktop files, `Install? [y/N]` or
 `Reinstall? [y/N]` — and the answer is recorded either way.
 
-The settings this build reads and writes but does not yet act on:
+Every setting the reference has is honoured: `tab_width` measures and draws a tab at the stop the
+file names, `page_lines` is the jump `PgUp` and `PgDn` make inside a cell, `marks_default` is the
+palette a new map and a file that records none are given, and `blink_cursor` decides whether the
+caret sits solid or blinks after six tenths of a second. `mouse_enabled`,
+`invert_mouse_scroll`, `middle_button_autoscroll`, `autoscroll_speed_multiplier` and `hot_reload`
+are carried because the file has them, and move nothing: the pointer and the watching protocol are
+not in this build at all.
 
-- `blink_cursor`: the caret here does not blink.
-- `tab_width`: a tab is drawn to the stop of four cells, whichever width the file names.
-- `page_lines`: `PgUp` and `PgDn` inside a cell move ten lines, whatever the file says.
-- `marks_default`: a new map is made with the eight marks the reference ships, whatever the file
-  names.
-- `mouse_enabled`, `invert_mouse_scroll`, `middle_button_autoscroll`, `autoscroll_speed_multiplier`
-  and `hot_reload`: the pointer and the watching protocol are not in this build at all, so their
-  lines are carried for the file's sake and move nothing.
+A file written by an older build is brought to this shape before it is read, and says so twice: on
+the command line as `spoider: settings migrated from an older build to 1.0.0: <path>`, and in the
+editor as a notice, because the command line's line is gone once the screen takes the terminal. A
+line under a name a setting used to have is carried to the setting it became.
 
 Of the complaints the old program makes about a settings file, one has no counterpart here: a chord
 Textual answers to itself, which is a fact about that toolkit rather than about the file.
@@ -173,3 +175,11 @@ Where the two part company is which part of the stack is on the screen. The old 
 the top it was showing and moves it only when the selection would leave the window, so a caret
 walking down a stack moves against still text. This build centres the selection on every frame, so
 once the selection is past the middle of the window the two show different entries.
+
+## The bar at narrow widths
+
+The bar packs its keys into one row, and into two rows of columns when one will not hold them, with
+`info`, `config` and `help` always in the corner. At about seventy columns with a prompt open the
+corner is dropped here: the row is measured one column wider per column than the reference measures
+it, so the last hint is kept and the corner pushed past the edge. Every other width and every other
+mode agrees.

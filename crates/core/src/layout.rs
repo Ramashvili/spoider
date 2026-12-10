@@ -427,7 +427,7 @@ pub fn lines_of(text: &str) -> Vec<String> {
     let cleaned = crate::text::clean_text(text);
     let trimmed = cleaned.trim();
     let body = if trimmed.is_empty() { EMPTY } else { trimmed };
-    crate::text::expand_tabs(body, crate::text::DEFAULT_TAB)
+    crate::text::expand_tabs(body, crate::text::tab_width())
         .split('\n')
         .map(str::to_owned)
         .collect()
@@ -444,7 +444,7 @@ pub fn lines_of(text: &str) -> Vec<String> {
 pub fn lines_of_node(node: &Node) -> Vec<String> {
     if let Some(preview) = node.preview.as_deref() {
         let text = crate::text::clean_text(preview);
-        return crate::text::expand_tabs(&text, crate::text::DEFAULT_TAB)
+        return crate::text::expand_tabs(&text, crate::text::tab_width())
             .split('\n')
             .map(str::to_owned)
             .collect();

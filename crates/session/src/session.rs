@@ -21,6 +21,8 @@ pub struct Session {
     pub places: Place,
     /// The cell being typed into, when one is.
     pub editing: Option<Editing>,
+    /// How many lines `PgUp` and `PgDn` move inside a cell, from the settings file.
+    pub page_lines: usize,
     /// The text clipboard: what `^K` cut, `M-6` copied, and `^U` will paste. Shared by the map and
     /// a cell being typed into, because it is one clipboard.
     pub text_clip: String,
@@ -74,6 +76,7 @@ impl Session {
             selection,
             places: Place::default(),
             editing: None,
+            page_lines: crate::buffer::PAGE_LINES,
             text_clip: String::new(),
             panel: None,
             query: String::new(),
@@ -1194,6 +1197,13 @@ impl Session {
         crate::nav::to_child_on_side(&self.tree, here, dx)
     }
 
+    /// A visit to a cell, with the page key's jump as the settings file names it.
+    fn begin(&self, id: &str, text: &str, fresh: bool, target: crate::editing::Target) -> Editing {
+        let mut editing = Editing::new(id, text, fresh, target);
+        editing.buffer.page_lines = self.page_lines.max(1);
+        editing
+    }
+
     /// Open the selected cell for typing, and say whether it opened.
     ///
     /// `fresh` is for a cell made a keystroke ago: one left empty is a cell nobody wanted, and it
@@ -1209,12 +1219,7 @@ impl Session {
                 return false;
             };
             let text = node.text.clone();
-            self.editing = Some(Editing::new(
-                &id,
-                &text,
-                false,
-                crate::editing::Target::Panel,
-            ));
+            self.editing = Some(self.begin(&id, &text, false, crate::editing::Target::Panel));
             return true;
         }
         let id = self.selection.selected.clone();
@@ -1222,7 +1227,7 @@ impl Session {
             return false;
         };
         let text = node.text.clone();
-        self.editing = Some(Editing::new(&id, &text, false, crate::editing::Target::Map));
+        self.editing = Some(self.begin(&id, &text, false, crate::editing::Target::Map));
         true
     }
 
@@ -1232,7 +1237,7 @@ impl Session {
         if let Some(panel) = self.panel.as_ref() {
             if let Some(node) = panel.document.find(id) {
                 let text = node.text.clone();
-                self.editing = Some(Editing::new(id, &text, true, crate::editing::Target::Panel));
+                self.editing = Some(self.begin(id, &text, true, crate::editing::Target::Panel));
                 return true;
             }
         }
@@ -1240,7 +1245,7 @@ impl Session {
             return false;
         };
         let text = node.text.clone();
-        self.editing = Some(Editing::new(id, &text, true, crate::editing::Target::Map));
+        self.editing = Some(self.begin(id, &text, true, crate::editing::Target::Map));
         true
     }
 

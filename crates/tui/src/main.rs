@@ -735,11 +735,15 @@ fn render(path: &PathBuf) -> ExitCode {
 
 /// A buffer with no file: a root with a name, and `^S` asks where it goes.
 fn open_new(at: Option<String>) -> ExitCode {
-    let document = Document::empty(Node {
-        id: spoider_core::new_id(),
-        text: "Mind map".to_owned(),
-        ..Node::default()
-    });
+    let settings = config::load();
+    let document = Document::empty_with(
+        Node {
+            id: spoider_core::new_id(),
+            text: "Mind map".to_owned(),
+            ..Node::default()
+        },
+        &settings.marks_default,
+    );
     let _ = at;
     match run(Shell::new_buffer(Session::new(document))) {
         Ok(()) => ExitCode::SUCCESS,
@@ -770,7 +774,9 @@ fn open_demo() -> ExitCode {
 }
 
 fn open(path: PathBuf, at: Option<String>) -> ExitCode {
-    let document = match Document::load(&path) {
+    // the marks a file that records none of its own takes, which is the palette the settings name
+    let settings = config::load();
+    let document = match Document::load_with(&path, &settings.marks_default) {
         Ok(document) => document,
         Err(error) => {
             refuse!("{error}");
@@ -813,6 +819,11 @@ fn apply(shell: &mut Shell, settings: &config::Settings) {
     shell.autosave = settings.autosave;
     shell.justify_width = settings.justify_width;
     shell.hide_footer = settings.hide_footer;
+    shell.blink_cursor = settings.blink_cursor;
+    // a tab is measured wherever text is measured, so the stop is set here rather than passed
+    // through the layout: the settings are read once, and the whole program agrees
+    spoider_core::text::set_tab_width(settings.tab_width);
+    shell.session.page_lines = settings.page_lines;
     // the file is read once here, so what it had to refuse is said once, as a line that stays
     shell.check_config(settings);
 }
@@ -903,8 +914,23 @@ fn at_a_terminal() -> bool {
 
 fn run(mut shell: Shell) -> io::Result<()> {
     let mut settings = config::load();
+    // a file written by an older build is brought to this shape before anything reads it, and the
+    // sentence says so on the command line, where the reader is looking
+    let mut migrated: Option<String> = None;
+    if let Some(path) = settings.path.clone() {
+        if let Ok(Some(migration)) = config::migrate(&path, &mut settings) {
+            let said = migration.said();
+            println!("spoider: {said}: {}", path.display());
+            migrated = Some(said);
+        }
+    }
     first_run(&mut settings);
     apply(&mut shell, &settings);
+    if let Some(said) = migrated {
+        // said here as well as on the command line: that line is gone once the screen takes the
+        // terminal, and a file rewritten under the reader should not be silent
+        shell.say(said, shell::Severity::Information, shell::NOTE);
+    }
     let mut out = io::stdout();
     terminal::enable_raw_mode().map_err(|error| {
         io::Error::new(
@@ -1001,17 +1027,31 @@ fn loop_there(
     enhanced: bool,
 ) -> io::Result<()> {
     let mut dirty = true;
+    let mut before_lit = shell.caret_lit();
     loop {
         if dirty {
             shell.frame(out, terminal::size()?)?;
             dirty = false;
+            before_lit = shell.caret_lit();
         }
-        // a notice with a time on it is a deadline the loop has to wake for, or the line would stay
-        // until the next key and a confirmation would outlive the thing it confirmed
-        if let Some(until) = shell.notice_deadline() {
+        // A notice with a time on it and a caret that blinks are both deadlines the loop has to wake
+        // for: without the first the line would stay until the next key, and a confirmation would
+        // outlive the thing it confirmed; without the second the caret would sit solid until the
+        // reader typed, which is not a blink at all.
+        let mut wake = shell.notice_deadline();
+        if let Some(tick) = shell.blink_deadline() {
+            wake = Some(wake.map_or(tick, |until| until.min(tick)));
+        }
+        if let Some(until) = wake {
             let left = until.saturating_duration_since(std::time::Instant::now());
             if !event::poll(left)? {
-                if shell.expire_notice() {
+                let mut redraw = shell.expire_notice();
+                // the blink is drawn from the clock, so a tick only matters if it turned the caret
+                // over; without this the caret would be repainted ten times a second for nothing
+                if shell.caret_lit() != before_lit {
+                    redraw = true;
+                }
+                if redraw {
                     dirty = true;
                 }
                 continue;

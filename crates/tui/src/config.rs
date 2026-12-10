@@ -290,6 +290,102 @@ fn truthy(value: &str) -> bool {
     TRUE_WORDS.contains(&value.to_lowercase().as_str())
 }
 
+/// What a rewrite of the settings file changed: the version it carried, and the one it got.
+#[derive(Debug, Clone)]
+pub struct Migration {
+    pub was: String,
+    pub now: String,
+}
+
+impl Migration {
+    /// The sentence the command line prints, and the one the editor says after it starts.
+    #[must_use]
+    pub fn said(&self) -> String {
+        let was = if self.was.is_empty() {
+            "an older build"
+        } else {
+            &self.was
+        };
+        format!("settings migrated from {was} to {}", self.now)
+    }
+}
+
+/// The first version whose settings file has this shape: everything before it is rewritten.
+///
+/// The shape is the reference's own at 0.7.1 — sections, the runs of keys under the sentence that
+/// names them, the seven shared keys first — so a file from that version or later is already what
+/// this build writes, and rewriting it would only move the reader's lines about.
+const SHAPE_SINCE: &str = "0.7.1";
+
+/// Whether a file written by `was` predates `since`, and so needs bringing up to the shape.
+///
+/// A file with no version at all is as old as it gets. Anything unreadable sorts below every
+/// release, which is the safe direction: the reader's live lines survive a rewrite either way.
+fn older_than(was: &str, since: &str) -> bool {
+    fn key(text: &str) -> Vec<u32> {
+        text.split('+')
+            .next()
+            .unwrap_or("")
+            .split('.')
+            .map_while(|part| part.parse::<u32>().ok())
+            .collect()
+    }
+    key(was) < key(since)
+}
+
+/// Bring a settings file through the shape changes it predates, or leave it alone.
+///
+/// The step is one: a line under a name a setting used to have is read as the setting it became, and
+/// the file is written once in the current shape with the reader's live lines in it. A line nothing
+/// recognises is dropped, which is what it was doing all along.
+pub fn migrate(path: &Path, settings: &mut Settings) -> std::io::Result<Option<Migration>> {
+    if !older_than(&settings.created_by, SHAPE_SINCE) {
+        return Ok(None);
+    }
+    let was = settings.created_by.clone();
+    carry_renamed(settings, path);
+    let mut written = settings.clone();
+    written.created_by = SHAPE_VERSION.to_owned();
+    write(&written, path)?;
+    settings.created_by = written.created_by;
+    Ok(Some(Migration {
+        was,
+        now: SHAPE_VERSION.to_owned(),
+    }))
+}
+
+/// A line under a name a setting used to have is read as the setting it became.
+///
+/// Only a number is taken: `justify = ctrl+g` is a chord for the key that now carries the name, and
+/// guessing a width from it would be inventing a setting nobody wrote.
+fn carry_renamed(settings: &mut Settings, path: &Path) {
+    const RENAMED: [&str; 2] = ["justify", "justify_width"];
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return;
+    };
+    let named: Vec<&str> = text
+        .lines()
+        .map(|line| line.split('#').next().unwrap_or(""))
+        .filter_map(|line| line.split_once('=').map(|(name, _)| name.trim()))
+        .collect();
+    if named.contains(&"justify_width_default") {
+        return;
+    }
+    for line in text.lines() {
+        let line = line.split('#').next().unwrap_or("");
+        let Some((name, value)) = line.split_once('=') else {
+            continue;
+        };
+        if !RENAMED.contains(&name.trim()) {
+            continue;
+        }
+        if let Ok(number) = value.trim().parse::<u32>() {
+            settings.justify_width = number.clamp(10, 400);
+        }
+        return;
+    }
+}
+
 /// The file as the reader sees it: overrides live, everything else commented with its default.
 #[must_use]
 pub fn render(settings: &Settings) -> String {

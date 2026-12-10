@@ -58,3 +58,13 @@ say p; check "21-panel-again"
 for t in py rs; do tmux resize-window -t "$t" -x 84 -y 16; done; sleep 1.1; check "22-panel-shrunk"
 for t in py rs; do tmux resize-window -t "$t" -x 120 -y 32; done; sleep 1.1; check "23-panel-grown"
 say Escape; check "24-panel-closed"
+# a prompt, at three widths: the bar names the same keys wherever it has to wrap
+say C-f; say s; say p; check "25-search-prompt"
+for t in py rs; do tmux resize-window -t "$t" -x 70 -y 20; done; sleep 1.1; check "26-search-narrow"
+for t in py rs; do tmux resize-window -t "$t" -x 140 -y 26; done; sleep 1.1; check "27-search-wide"
+say Escape; check "28-search-gone"
+# the question about unsaved work, and its answers
+say Tab; say Q; check "29-ask"
+for t in py rs; do tmux resize-window -t "$t" -x 80 -y 18; done; sleep 1.1; check "30-ask-narrow"
+for t in py rs; do tmux resize-window -t "$t" -x 120 -y 32; done; sleep 1.1; check "31-ask-wide"
+say Escape; check "32-ask-gone"

@@ -171,6 +171,10 @@ pub struct Shell {
     pub keymap: Vec<(String, String)>,
     /// Whether the bar of keys along the bottom is hidden, in which case the map has its rows.
     pub hide_footer: bool,
+    /// Whether the caret blinks once it has sat still, as the settings say.
+    pub blink_cursor: bool,
+    /// When the caret last moved, which is where its blink is counted from.
+    caret_moved_at: Instant,
     /// How many rows the last frame gave a page. A page's scrolling stops when its last row is on
     /// screen, so it needs to know the room it has rather than the lines it holds.
     pub page_room: usize,
@@ -215,6 +219,8 @@ impl Shell {
             standing: None,
             keymap: Vec::new(),
             hide_footer: false,
+            blink_cursor: true,
+            caret_moved_at: Instant::now(),
             page_room: 1,
             width: 80,
             notice_row: None,
@@ -378,6 +384,8 @@ impl Shell {
     ///
     /// `character` is the character the key types, when it types one.
     pub fn press(&mut self, chord: &str, character: Option<char>) -> Outcome {
+        // a key is the caret moving, whether or not it moved the caret: solid from here
+        self.caret_moved();
         let said = self.notice_seq;
         let outcome = self.answer_or_act(chord, character);
         if outcome == Outcome::Nothing && self.notice_seq != said {
@@ -979,6 +987,51 @@ impl Shell {
             .collect()
     }
 
+    /// How long the caret sits still before it starts blinking, and how long each half of the
+    /// blink lasts. The reference's two numbers, so a caret looks the same in both.
+    pub const CARET_IDLE: Duration = Duration::from_millis(600);
+    pub const CARET_BLINK: Duration = Duration::from_millis(500);
+    /// How often the loop wakes to look at the caret while one is being typed in.
+    pub const BLINK_TICK: Duration = Duration::from_millis(100);
+
+    /// Whether the caret is lit, which it is while it is being typed and after:
+    /// solid for a moment, then one half-second on and one off.
+    ///
+    /// Worked out from the clock rather than remembered as a phase, so a keypress restarts the
+    /// cycle exactly where the eye expects it: solid, immediately.
+    #[must_use]
+    pub fn caret_lit(&self) -> bool {
+        if !self.blink_cursor || self.session.editing.is_none() {
+            return true;
+        }
+        let still = self.caret_moved_at.elapsed();
+        if still < Self::CARET_IDLE {
+            return true;
+        }
+        let blinked = (still - Self::CARET_IDLE).as_millis() / Self::CARET_BLINK.as_millis();
+        blinked % 2 == 0
+    }
+
+    /// When the loop next has to look at the caret, while one is blinking.
+    #[must_use]
+    pub fn blink_deadline(&self) -> Option<Instant> {
+        (self.blink_cursor && self.session.editing.is_some())
+            .then(|| Instant::now() + Self::BLINK_TICK)
+    }
+
+    /// Note that the caret moved: it is solid from here, and counts its stillness from now.
+    pub fn caret_moved(&mut self) {
+        self.caret_moved_at = Instant::now();
+    }
+
+    /// The grid with the caret taken out, when the blink has it dark this moment.
+    fn lit(&self, mut grid: spoider_core::grid::Grid) -> spoider_core::grid::Grid {
+        if !self.caret_lit() {
+            grid.caret = None;
+        }
+        grid
+    }
+
     /// The last place a page may start: where its final line reaches the bottom of the window.
     fn page_max_top(&self) -> usize {
         self.page_rows().saturating_sub(self.page_room.max(1))
@@ -1179,7 +1232,7 @@ impl Shell {
                 "",
             )?;
         }
-        // the row above the keys, which a notice or a prompt borrows for one line at a time
+        // the row above the bar, which a notice or a prompt borrows for one line at a time
         let band_row = u16::try_from((first_footer - 1).max(1)).unwrap_or(0);
         if let Some(notice) = self
             .notice
@@ -1260,6 +1313,7 @@ impl Shell {
             .map_or(0, |panel| draw::stack_column(panel.layout().width, width));
         if panel_width <= 0 {
             let (grid, camera) = crate::draw::draw(&self.session, width, height);
+            let grid = self.lit(grid);
             return paint::paint(out, &grid, camera, width, height, first);
         }
         // the map keeps the rest of the columns: the panel is a look at the stack, and the map it was
@@ -1276,9 +1330,11 @@ impl Shell {
         let inner = (panel_width - 3).max(1);
         let Some((panel_grid, panel_camera)) = draw_panel(&self.session, inner, height - 2) else {
             let (grid, camera) = crate::draw::draw(&self.session, width, height);
+            let grid = self.lit(grid);
             return paint::paint(out, &grid, camera, width, height, first);
         };
         let (grid, camera) = crate::draw::draw(&self.session, wall, height);
+        let grid = self.lit(grid);
         paint::paint_region(out, &grid, camera, 0, wall, first, height)?;
         // the column is cleared before anything is drawn in it: the map was drawn across it a
         // moment ago, and a bubble that does not reach the edge would otherwise leave the map

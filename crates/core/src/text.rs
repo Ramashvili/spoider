@@ -11,6 +11,8 @@
 //! for emoji presentation makes the cluster two columns. Summing per codepoint instead would make
 //! `👍🏽` four columns, wider than the box drawn around it.
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use unicode_width::UnicodeWidthChar;
 
 /// The zero-width joiner, which glues two emoji into one glyph.
@@ -20,8 +22,27 @@ const VS16: char = '\u{fe0f}';
 /// Text presentation: the cluster is drawn narrow, whatever the base would be alone.
 const VS15: char = '\u{fe0e}';
 
-/// The tab stop the editor is set to, until a document or the settings file says otherwise.
+/// The tab stop the editor is set to, until the settings file says otherwise.
 pub const DEFAULT_TAB: usize = 4;
+
+/// The tab stop in force.
+///
+/// A tab is measured wherever text is measured — a box's width, a wrap, a caret's column — so the
+/// stop is one number for the whole program rather than a parameter on every function that counts
+/// columns. The settings file sets it once, at startup and again whenever the file is read, which is
+/// what the reference does with the same value.
+static TAB_WIDTH: AtomicUsize = AtomicUsize::new(DEFAULT_TAB);
+
+/// The tab stop in force, which is what every measurement of a line uses.
+#[must_use]
+pub fn tab_width() -> usize {
+    TAB_WIDTH.load(Ordering::Relaxed).max(1)
+}
+
+/// Set the tab stop: the settings file's `tab_width`, from one cell to sixteen.
+pub fn set_tab_width(width: usize) {
+    TAB_WIDTH.store(width.clamp(1, 16), Ordering::Relaxed);
+}
 
 /// Whether this character decorates the one before it rather than taking columns of its own.
 ///
@@ -78,7 +99,7 @@ pub fn cluster_width(cluster: &str) -> usize {
 /// How many columns a line of text takes, once its tabs are drawn.
 #[must_use]
 pub fn text_width(text: &str) -> usize {
-    text_width_at(text, DEFAULT_TAB)
+    text_width_at(text, tab_width())
 }
 
 /// How many columns a line of text takes with tabs drawn to this stop.
