@@ -1105,6 +1105,21 @@ impl Shell {
         let first_footer = height - tall;
         let map_top = 1 + air;
         let picture = (first_footer - air - map_top).max(1);
+        // The two rows of air belong to the frame and not to the map, so nothing else paints them:
+        // they are cleared here, every frame. A window that grew would otherwise keep the cell that
+        // sat in the air row a moment ago, and a window that shrank would keep the map's old last
+        // row under the bar. The row above the keys is the band a notice or a prompt borrows, and it
+        // is cleared first so a sentence that has gone cannot leave a tail beside the next one.
+        if air > 0 {
+            paint::paint_line(out, "", 1, width, "")?;
+        }
+        paint::paint_line(
+            out,
+            "",
+            u16::try_from((first_footer - 1).max(1)).unwrap_or(1),
+            width,
+            "",
+        )?;
         match self.page.as_ref() {
             Some(page) => {
                 // a page is its own lines, the way the reference draws it: no frame, and the words
@@ -1115,7 +1130,7 @@ impl Shell {
                 let first = u16::try_from(map_top).unwrap_or(1);
                 // the page paints the map's own area, and stops there: the row above the keys is
                 // the panel's own air, not a line of the page
-                let height = usize::try_from(picture).unwrap_or(1).max(1);
+                let height = usize::try_from(picture - 1 + air).unwrap_or(1).max(1);
                 // scrolling counts one row more than is painted, which is the row the panel keeps
                 // for air; that is why both programs come to rest on the same line at the end
                 self.page_room = usize::try_from(picture + air).unwrap_or(1).max(1);
@@ -1235,6 +1250,9 @@ impl Shell {
         top: i32,
     ) -> std::io::Result<()> {
         let first = u16::try_from(top).unwrap_or(1);
+        // a tall window keeps a row of air above the keys; a short one has no row to spare, and the
+        // panel's list runs all the way down to the bar
+        let air = i32::from(top > 1);
         let panel_width = self
             .session
             .panel
@@ -1247,14 +1265,37 @@ impl Shell {
         // the map keeps the rest of the columns: the panel is a look at the stack, and the map it was
         // cut from is still the thing being worked on. The panel's own width includes the divider,
         // which is the first column of it.
-        let wall = (width - panel_width).max(1);
-        let Some((panel_grid, panel_camera)) = draw_panel(&self.session, wall - 1, height - 2)
-        else {
+        // the panel may take the whole window: at that width the wall is its first column and the
+        // map is not on the screen at all, which is what the reference does rather than keeping a
+        // column of map nobody can read
+        let wall = (width - panel_width).max(0);
+        // the last column of the panel is the scrollbar's: a stack taller than the screen puts a
+        // track and a thumb there, and a stack that fits leaves it blank. The entries are laid out
+        // and painted inside the columns before it, three short of the column's width, one for the
+        // wall and one on each side of the words.
+        let inner = (panel_width - 3).max(1);
+        let Some((panel_grid, panel_camera)) = draw_panel(&self.session, inner, height - 2) else {
             let (grid, camera) = crate::draw::draw(&self.session, width, height);
             return paint::paint(out, &grid, camera, width, height, first);
         };
         let (grid, camera) = crate::draw::draw(&self.session, wall, height);
         paint::paint_region(out, &grid, camera, 0, wall, first, height)?;
+        // the column is cleared before anything is drawn in it: the map was drawn across it a
+        // moment ago, and a bubble that does not reach the edge would otherwise leave the map
+        // showing through between the entries
+        let blank: chrome::Row = vec![(
+            " ".repeat(usize::try_from(panel_width.max(0)).unwrap_or(0)),
+            String::new(),
+        )];
+        for row in 0..height - air {
+            paint::paint_at(
+                out,
+                &blank,
+                u16::try_from(wall).unwrap_or(0),
+                first + u16::try_from(row).unwrap_or(0),
+                panel_width,
+            )?;
+        }
         // the wall and one column of air: the panel keeps its text off the divider, and the air
         // also clears whatever the map drew there before the panel opened
         let seam: chrome::Row = vec![("│ ".to_owned(), "dim".to_owned())];
@@ -1291,15 +1332,58 @@ impl Shell {
         )?;
         // the panel's rows begin under its title and one row of air, and neither is a row the list
         // may paint on: a list hard against its title reads as part of it
+        // in a tall window the last row of the panel's column is the air above the keys, and the
+        // list stops short of it; a short window has no such row and the list fills to the bar
         paint::paint_region(
             out,
             &panel_grid,
             panel_camera,
             u16::try_from(wall + 2).unwrap_or(0),
-            panel_width - 2,
+            inner,
             first + 2,
-            height - 2,
-        )
+            height - 2 - air,
+        )?;
+        // A stack taller than the column gets a bar down its last column: a track for the whole
+        // stack and a thumb for the part of it on the screen. A stack that fits has no bar at all,
+        // because a bar that always sat there would say a picture continues when it does not.
+        let stacked = self
+            .session
+            .panel
+            .as_ref()
+            .map(|panel| panel.layout().height);
+        if let Some(stacked) = stacked.filter(|stacked| *stacked > height - 1) {
+            let track = height - 1;
+            let column = u16::try_from(width - 1).unwrap_or(0);
+            for row in 1..height {
+                paint::paint_at(
+                    out,
+                    &[("│".to_owned(), "bright_black".to_owned())],
+                    column,
+                    first + u16::try_from(row).unwrap_or(0),
+                    1,
+                )?;
+            }
+            let length = (f64::from(track) * f64::from(track) / f64::from(stacked))
+                .round()
+                .max(1.0) as i32;
+            // how far the stack may go, start to end, and how far it has gone from the top
+            let travel = 2 - (height - 1 - stacked);
+            let moved = 2 - panel_camera.y;
+            let at = 1
+                + ((f64::from(track - length) * f64::from(moved.clamp(0, travel.max(1)))
+                    / f64::from(travel.max(1)))
+                .round()) as i32;
+            for row in at..(at + length).min(height) {
+                paint::paint_at(
+                    out,
+                    &[("█".to_owned(), "bright_white".to_owned())],
+                    column,
+                    first + u16::try_from(row).unwrap_or(0),
+                    1,
+                )?;
+            }
+        }
+        Ok(())
     }
 }
 

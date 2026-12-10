@@ -1302,8 +1302,22 @@ uv run python tools/print_golden.py      # what --print says, whole maps and add
 uv run python tools/saved_golden.py      # what a save writes, byte for byte
 uv run python tools/verbs_golden.py      # the three scripting edits, with their files
 uv run python tools/scenario_golden.py
+uv run python tools/page_golden.py       # the help page itself, at nine widths
 ```
 
 A red comparison is a bug in the port or a decision to write down in
 `tests/corpus/known-differences.md`. It is never a reason to regenerate: the golden is what the old
 program did.
+
+## A frame owns every row it draws
+
+The screen is not a canvas that takes care of itself: a row painted last frame keeps what it had
+until something paints over it. Every row between the header and the bar belongs to the frame, and
+the frame clears or paints each of them — the rows of air included, and the column the panel is
+not using. A row left alone is a ghost waiting for the window to change shape, which is exactly
+what resizing a window does: the air rows appear and disappear with the height, so a frame that
+only paints what it has something for leaves the map showing through the air.
+
+`tools/resize.sh` and `tools/states.sh` put both programs through the same sizes and the same
+twenty state changes in tmux and diff every screen. Run them after touching the frame, the panel or
+the page; the only line that should ever differ is the version in the corner.

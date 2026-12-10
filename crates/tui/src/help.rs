@@ -20,6 +20,31 @@ pub type Line = Vec<(String, String)>;
 /// The whole page, at the width it has.
 #[must_use]
 pub fn page(width: usize, keymap: &[(&str, &str)]) -> Vec<Line> {
+    // the panel keeps a column of air at each edge and lays its words out inside them, so a page
+    // for a window of `width` is a page of `width - 2`
+    let room = width.saturating_sub(2).max(4);
+    let page = laid_out(room, keymap);
+    // A page that cannot fit the window at all is laid out once more for two columns less, so the
+    // margins a scrolling page needs come out of the window rather than out of the words: a page
+    // laid out at the full width would have every row ending past the edge.
+    let widest = page
+        .iter()
+        .map(|line| {
+            let text: String = line.iter().map(|(text, _)| text.as_str()).collect();
+            // the column of air the panel keeps beside its words is the panel's, not the page's:
+            // the reference measures its own text, which has none
+            text_width(text.strip_prefix(' ').unwrap_or(&text))
+        })
+        .max()
+        .unwrap_or(0);
+    if widest > room && room > 4 {
+        return laid_out(room - 2, keymap);
+    }
+    page
+}
+
+/// The page at one width, with no second thought about whether it fits.
+fn laid_out(width: usize, keymap: &[(&str, &str)]) -> Vec<Line> {
     let rows: Vec<(Vec<String>, &str)> = HELP
         .iter()
         .flat_map(|(_, rows)| {

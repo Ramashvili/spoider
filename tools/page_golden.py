@@ -29,7 +29,13 @@ class Stub:
 def main() -> None:
     page: dict[str, list[str]] = {}
     for width in WIDTHS:
-        text = screens.help_text(Stub(), width)  # type: ignore[arg-type]
+        # the panel keeps a column of air at each edge, so its words are laid out inside them
+        room = max(4, width - 2)
+        text = screens.help_text(Stub(), room)  # type: ignore[arg-type]
+        # and a page that still does not fit is laid out again two columns narrower, so the margins
+        # a scrolling page needs come out of the window rather than out of the words
+        if max((len(line) for line in text.plain.split("\n")), default=0) > room:
+            text = screens.help_text(Stub(), max(1, room - 2))  # type: ignore[arg-type]
         page[str(width)] = [line.rstrip() for line in text.plain.split("\n")]
     TARGET.parent.mkdir(parents=True, exist_ok=True)
     TARGET.write_text(json.dumps(page, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

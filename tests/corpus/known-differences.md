@@ -87,9 +87,8 @@ reader's own, because both programs read the keymap out of the settings file. `t
 writes the page the old program draws at nine widths and `crates/tui/tests/pages.rs` compares ours
 with it line for line, narrow windows and folded columns included.
 
-One row of the drawn page still differs, and only at some window heights: this build gives the page
-every row of the map's area, while the old program's panel keeps its last row for air and scrolls
-within the rest. Both stop on the same line when the reader asks for the end.
+The page fills exactly the rows the old program's page fills, at every window height, and stops on
+the same line when the reader asks for the end.
 
 The properties box says the same things as the old program's, in the same order, at the same width,
 with its right wall on every row: its padding is measured in cells rather than characters, which is
@@ -163,3 +162,14 @@ The settings this build reads and writes but does not yet act on:
 
 Of the complaints the old program makes about a settings file, one has no counterpart here: a chord
 Textual answers to itself, which is a fact about that toolkit rather than about the file.
+
+## A long stack, scrolled
+
+The panel shows as much of the stack as its column holds, with a bar down the last column when the
+stack is taller: a track for the whole of it and a thumb for the part on the screen. Both draw that
+bar the same way.
+
+Where the two part company is which part of the stack is on the screen. The old program remembers
+the top it was showing and moves it only when the selection would leave the window, so a caret
+walking down a stack moves against still text. This build centres the selection on every frame, so
+once the selection is past the middle of the window the two show different entries.

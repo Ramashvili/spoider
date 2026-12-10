@@ -61,7 +61,11 @@ pub fn draw_panel(
     };
     let grid = spoider_core::picture::build(&panel.document, &layout, &frame);
     // the panel is a list: it starts at its own top and scrolls down, rather than floating in the
-    // middle of a tall column with air above and below the entries
+    // middle of a tall column with air above and below the entries. A stack taller than the column
+    // follows its own selection, which is the one rule here that is not yet the reference's: the
+    // reference remembers the top it was showing and moves only when the selection leaves the
+    // window, while this centres the selection every frame, so a long stack scrolled past the
+    // middle of the window shows a different part of it. Written down in known-differences.
     let camera = match layout.box_of(&panel.selection.selected) {
         Some(box_) => Camera::centred_on(
             box_.x + box_.w / 2,
