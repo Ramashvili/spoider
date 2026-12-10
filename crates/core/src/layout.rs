@@ -132,10 +132,10 @@ struct Metrics {
 /// The sideways shapes need the height of each subtree to stack children, and asking for it at
 /// every level walks the subtree again for every ancestor: a thousand cells that way costs more
 /// than the layout itself. One post-order pass answers every question from a table.
-fn measure(root: &Node, gaps: Gaps) -> HashMap<String, Metrics> {
+fn measure(root: &Node, gaps: Gaps, taken: &[String]) -> HashMap<String, Metrics> {
     let mut out: HashMap<String, Metrics> = HashMap::new();
     for node in root.walk().into_iter().rev() {
-        let w = box_width(node, gaps.walls);
+        let w = box_width_taken(node, gaps.walls, is_taken(node, taken));
         let h = box_height(node, gaps.walls);
         let subtree = if node.collapsed || node.children.is_empty() {
             h
@@ -236,10 +236,22 @@ pub fn compute(root: &Node, spacing: i32, shape: Shape) -> Layout {
     compute_with(root, gaps_for(spacing, shape), shape)
 }
 
+/// Lay a document out at a spacing, in a shape, with the cells another instance has open taking the
+/// room a lock needs: a cell with no mark of its own grows to hold it.
+#[must_use]
+pub fn compute_taking(root: &Node, spacing: i32, shape: Shape, taken: &[String]) -> Layout {
+    compute_full(root, gaps_for(spacing, shape), shape, taken)
+}
+
 /// Lay a document out with gaps already decided.
 #[must_use]
 pub fn compute_with(root: &Node, gaps: Gaps, shape: Shape) -> Layout {
-    let measured = measure(root, gaps);
+    compute_full(root, gaps, shape, &[])
+}
+
+/// The layout itself, once the gaps and the locks are known.
+fn compute_full(root: &Node, gaps: Gaps, shape: Shape, taken: &[String]) -> Layout {
+    let measured = measure(root, gaps, taken);
     let mut layout = Layout {
         walls: gaps.walls,
         ..Layout::default()
@@ -255,7 +267,7 @@ pub fn compute_with(root: &Node, gaps: Gaps, shape: Shape) -> Layout {
             place_stack(&mut layout, &measured, root, gaps, flow);
         }
         Shape::Spider | Shape::Branch | Shape::BranchLeft => {
-            let w = box_width(root, gaps.walls);
+            let w = box_width_taken(root, gaps.walls, is_taken(root, taken));
             let h = box_height(root, gaps.walls);
             let root_box = Placed {
                 id: root.id.clone(),
@@ -361,13 +373,19 @@ pub fn compute_with(root: &Node, gaps: Gaps, shape: Shape) -> Layout {
 /// invisible root.
 #[must_use]
 pub fn compute_stack(entries: &[Node], spacing: i32) -> Layout {
+    compute_stack_taking(entries, spacing, &[])
+}
+
+/// The same, with the cells another instance has open taking a lock's room.
+#[must_use]
+pub fn compute_stack_taking(entries: &[Node], spacing: i32, taken: &[String]) -> Layout {
     let mut boxes: Vec<Placed> = Vec::new();
     let mut families: HashMap<String, i32> = HashMap::new();
     let mut width = 0;
     let mut height = 0;
     let walls = gaps_for(spacing, Shape::Branch).walls;
     for entry in entries {
-        let layer = compute(entry, spacing, Shape::Branch);
+        let layer = compute_taking(entry, spacing, Shape::Branch, taken);
         for box_ in &layer.boxes {
             boxes.push(Placed {
                 id: box_.id.clone(),
@@ -462,12 +480,33 @@ pub fn fold_note(node: &Node) -> String {
 }
 
 /// The columns a mark takes at the left of its cell: the glyph and a space after it.
+///
+/// A cell another instance has open wears a lock in that place instead, so it takes the room the
+/// wider of the two needs: a cell whose mark is one letter grows to hold the lock, and one with an
+/// emoji mark already has the room.
 #[must_use]
 pub fn mark_cells(node: &Node) -> i32 {
-    if node.mark.is_empty() {
-        return 0;
+    mark_cells_taken(node, false)
+}
+
+/// The same, with a lock standing where the mark would go.
+#[must_use]
+pub fn mark_cells_taken(node: &Node, taken: bool) -> i32 {
+    let mark = if node.mark.is_empty() {
+        0
+    } else {
+        i32::try_from(text_width(&clean_mark(&node.mark)) + 1).unwrap_or(0)
+    };
+    if taken {
+        let lock = i32::try_from(text_width(LOCK) + 1).unwrap_or(0);
+        return mark.max(lock);
     }
-    i32::try_from(text_width(&clean_mark(&node.mark)) + 1).unwrap_or(0)
+    mark
+}
+
+/// Whether this cell is one another instance has open.
+fn is_taken(node: &Node, taken: &[String]) -> bool {
+    taken.iter().any(|id| id == &node.id)
 }
 
 /// A mark with the control characters removed, which is what a word processor puts in by accident.
@@ -479,13 +518,19 @@ pub fn clean_mark(mark: &str) -> String {
 /// How wide a cell's box is.
 #[must_use]
 pub fn box_width(node: &Node, walls: bool) -> i32 {
+    box_width_taken(node, walls, false)
+}
+
+/// The same, with a lock standing in the cell's mark column when another instance has it open.
+#[must_use]
+pub fn box_width_taken(node: &Node, walls: bool, taken: bool) -> i32 {
     let edge = if walls { 2 } else { 0 };
     let widest = lines_of_node(node)
         .iter()
         .map(|line| i32::try_from(text_width(line)).unwrap_or(0))
         .max()
         .unwrap_or(0);
-    let mut width = widest + 2 * PAD + edge + mark_cells(node);
+    let mut width = widest + 2 * PAD + edge + mark_cells_taken(node, taken);
     let note = fold_note(node);
     if !note.is_empty() {
         width += i32::try_from(text_width(&note)).unwrap_or(0) + PAD;

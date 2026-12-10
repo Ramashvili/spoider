@@ -3,7 +3,6 @@
 //! Kept out of the loop so that a test can ask for it: the loop is keys and a terminal, and none of
 //! that is needed to answer "where does the caret land".
 
-use spoider_core::compute;
 use spoider_core::picture::{Editing, Frame};
 use spoider_session::Session;
 
@@ -85,7 +84,12 @@ pub fn draw(session: &Session, width: i32, height: i32) -> (spoider_core::grid::
     // the box grows with them; the document itself waits for the visit to end
     let preview = session.preview_document();
     let document = preview.as_ref().unwrap_or(&session.document);
-    let layout = compute(&document.root, document.spacing, document.layout);
+    let layout = spoider_core::compute_taking(
+        &document.root,
+        document.spacing,
+        document.layout,
+        &session.taken,
+    );
     // while the panel has the keys the map is a picture of the document and nothing more: its own
     // cursor would be a second highlight claiming to be where the keys are, and they are not there
     let awaiting_panel = session.panel.is_some();
@@ -119,6 +123,8 @@ pub fn draw(session: &Session, width: i32, height: i32) -> (spoider_core::grid::
         },
         editing,
         query: &session.query,
+        taken: session.taken.clone(),
+        lock: session.lock_lit,
         ..Frame::default()
     };
     let grid = spoider_core::picture::build(document, &layout, &frame);

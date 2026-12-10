@@ -5,8 +5,8 @@
 //! the name the next paste carries. Nothing about the map changes while the panel has the keys — the
 //! map keeps its own cursor, and the panel keeps its own.
 
-use spoider_core::layout::compute_stack;
-use spoider_core::{Document, Layout, Node, compute};
+use spoider_core::layout::compute_stack_taking;
+use spoider_core::{Document, Layout, Node, compute_taking};
 
 use crate::selection::Selection;
 use crate::tree::Tree;
@@ -24,6 +24,8 @@ pub struct Panel {
     /// own stack. The document holds the defaults a fresh map starts with, as the panel is a
     /// document of its own.
     pub spacing: i32,
+    /// Cells another instance has open, which wear a lock and take the room it needs.
+    pub taken: Vec<String>,
 }
 
 impl Panel {
@@ -43,6 +45,7 @@ impl Panel {
             .cloned()
             .unwrap_or_else(|| ROOT.to_owned());
         Self {
+            taken: Vec::new(),
             document,
             tree,
             selection: Selection::new(&first),
@@ -62,16 +65,16 @@ impl Panel {
     #[must_use]
     pub fn layout(&self) -> Layout {
         let entries: Vec<Node> = self.document.root.children.clone();
-        compute_stack(&entries, self.spacing)
+        compute_stack_taking(&entries, self.spacing, &self.taken)
     }
 
     /// The box a cell of the panel would be drawn in, which the camera and the caret both need.
     #[must_use]
     pub fn layout_of_entry(&self, entry: &str) -> Layout {
         let Some(node) = self.document.find(entry) else {
-            return compute_stack(&[], 0);
+            return compute_stack_taking(&[], 0, &[]);
         };
-        compute(node, self.spacing, spoider_core::Shape::Branch)
+        compute_taking(node, self.spacing, spoider_core::Shape::Branch, &self.taken)
     }
 
     /// The id of the entry a cell belongs to, which is the cut the cell would be pasted as.

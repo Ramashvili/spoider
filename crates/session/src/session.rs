@@ -45,6 +45,11 @@ pub struct Session {
     /// saved after twenty edits is saved. This is the one place that answers "is there work here
     /// that only exists on screen".
     pub dirty: bool,
+    /// Cells another instance has open, as its locks say: they wear a lock in the picture and take
+    /// the room a lock needs, so a map shared with somebody else lays out the way it is drawn.
+    pub taken: Vec<String>,
+    /// Whether the lock is lit this half-second: it blinks while anybody holds a cell.
+    pub lock_lit: bool,
     history: History,
 }
 
@@ -85,6 +90,8 @@ impl Session {
             matches: Vec::new(),
             last_edited: None,
             dirty: false,
+            taken: Vec::new(),
+            lock_lit: true,
             history: History::new(),
         };
         if on_stack && session.open_raw_stack() {
@@ -1173,11 +1180,23 @@ impl Session {
     /// The layout the arrows move in, computed from the document as it stands.
     #[must_use]
     pub fn layout(&self) -> spoider_core::Layout {
-        spoider_core::compute(
+        spoider_core::compute_taking(
             &self.document.root,
             self.document.spacing,
             self.document.layout,
+            &self.taken,
         )
+    }
+
+    /// Take the set of cells other instances have open, as the locks beside the map say.
+    ///
+    /// The panel is a look at the same map, so it takes the same set: a cell waiting on the stack
+    /// is somebody's just as surely as one on the tree.
+    pub fn set_taken(&mut self, taken: Vec<String>) {
+        self.taken = taken;
+        if let Some(panel) = self.panel.as_mut() {
+            panel.taken.clone_from(&self.taken);
+        }
     }
 
     /// Going to a child: the one the picture puts under the arrow, else the first.
