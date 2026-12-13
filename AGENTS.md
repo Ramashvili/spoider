@@ -1272,25 +1272,15 @@ file the reader moves or replaces. `--install-desktop` still registers when aske
   last read or wrote it, so a ^S over a file another instance wrote asks before overwriting, and an
   autosave over one refuses and says so. Two editors can still take turns; the second one is told.
 
-## The Rust port
+## The Rust port is not here
 
-`crates/core` is the document, the layout, the picture and the exports, and the palettes and the
-face an SVG is drawn in; `crates/session` is where the keys are (cursor, runs, the panel, undo);
-`crates/tui` is the shell and the loop, and the `spoider` binary.
+The program was ported to Rust, and from 1.0.0 the Rust terminal and window are the program: they live on
+`main`, in `crates/`. This branch is the Python program it was ported from, kept for bug fixes only, and
+nothing here is built from the Rust tree. The port's notes are on `main`, in its `AGENTS.md`.
 
-The face travels inside the binary (`include_bytes!` of the same
-`src/spoider/data/DejaVuSansMono.ttf` the Python package ships: one copy in the repository, so the
-two programs cannot drift into two pictures). Everything a drawing needs is therefore always
-present, and `--font` is the only reason to ask fontconfig anything.
-`unsafe_code` is forbidden in all three, and a change is not done until
-`cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` and
-`cargo fmt --all --check` are clean.
-
-The old program is the specification. Every golden under `tests/corpus/golden/` is written by a
-script in `tools/` that runs the Python code, and the Rust tests compare against it: layout for all
-twenty-one fixtures, the key tables, the text buffer's sixty-six steps, the canvas walks, and
-`scenarios.json`, which is sixteen scripts of keys replayed through both shells and compared after
-every key. To regenerate, in this order, since each takes the map files as they are:
+What stays, because it is this branch's own: the fixtures under `tests/corpus/`, and the scripts under
+`tools/` that write the goldens the port compared against. To regenerate them, in this order, since each
+takes the map files as they are:
 
 ```bash
 uv run python tools/corpus.py           # the fixtures themselves
@@ -1306,9 +1296,8 @@ uv run python tools/page_golden.py       # the help page itself, at nine widths
 uv run python tools/box_golden.py        # the properties box, rows and all
 ```
 
-A red comparison is a bug in the port or a decision to write down in
-`tests/corpus/known-differences.md`. It is never a reason to regenerate: the golden is what the old
-program did.
+A golden records what this program did. A test that disagrees with one is a bug in the test or a decision to
+write down in `tests/corpus/known-differences.md`; it is never a reason to regenerate.
 
 ## A frame owns every row it draws
 

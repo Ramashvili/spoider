@@ -21,43 +21,109 @@ Distinct features of spoider, as compared to other mind mapping editors:
 
 ## Get spoider
 
-spoider is one executable binary with nothing beside it: no interpreter, no packages, no runtime. Build it
-from a clone:
+Three ways to obtain the program:
+
+### Option 1: Install with uv
+
+spoider needs [uv](https://docs.astral.sh/uv/), which also brings a matching Python. Install
+it from your system's package manager:
 
 ```bash
-git clone https://github.com/Ramashvili/spoider
-cd spoider
-cargo build --release
+sudo pacman -S uv     # for Arch
+sudo dnf install uv   # for Fedora 43 and later
+sudo apt install uv   # for Debian and Ubuntu
 ```
 
-That leaves the program at `target/release/spoider`. Put it where your shell looks for programs:
+On releases without it, use the standalone installer:
 
 ```bash
-install -m755 target/release/spoider ~/.local/bin/spoider
+curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-On first launch, spoider asks whether your desktop should always recognise `.spoider` files and open
-them in spoider when you open one from your file browser; `spoider --install-desktop` does the same
-thing by hand, without the question.
+Then install spoider itself:
 
-Either way it writes two files where your desktop looks for them, names them as it writes them, and
-says whether a `.spoider` file will now open in spoider:
+```bash
+uv tool install git+https://github.com/Ramashvili/spoider
+```
+
+That puts `spoider` on your PATH. On first launch, spoider asks whether your desktop should
+always recognise `.spoider` files and open them in spoider when you open one from your file
+browser; `spoider --install-desktop` does the same thing by hand, without the question.
+
+Either way it writes two files where your desktop looks for them, names them as it writes them,
+and says whether a `.spoider` file will now open in spoider:
 
 - `~/.local/share/applications/spoider.desktop`, the launcher that starts spoider on a map
-- `~/.local/share/mime/packages/x-spoider.xml`, the MIME type that teaches the desktop what a
-  `.spoider` file is
+- `~/.local/share/mime/packages/x-spoider.xml`, the MIME type that teaches the desktop what a `.spoider`
+  file is
 
 Both go under `XDG_DATA_HOME` when you have set one, and running the command twice is harmless.
 
 The arrangement is freedesktop's, so it works on Linux and on the BSDs that package
-shared-mime-info. Where that tool is absent, macOS and Windows among them, the first launch leaves
-the question unasked and the flag says what is missing instead of writing files nothing reads.
+shared-mime-info. Where that tool is absent, macOS and Windows among them, the first launch
+leaves the question unasked and the flag says what is missing instead of writing files nothing reads.
 
-`spoider --demo` opens the built-in manual as a mind map you can explore and edit.
+### Option 2: Try without installing with uvx
 
-How the program will be packaged and published — release binaries, a signed download, and what a
-reader on a machine without a toolchain can do — is not settled yet and will be described here when
-it is.
+```bash
+uvx --from git+https://github.com/Ramashvili/spoider spoider --demo
+```
+
+`--demo` opens the built-in manual as a mind map you can explore and edit.
+
+### Option 3: Download release
+
+Every release carries one file you can run without installing anything. It only needs Python 3.11 or newer.
+
+#### 1. Download release
+
+Download from [the releases page](https://github.com/Ramashvili/spoider/releases).
+
+`spoider-0.7.1-pyc.pyz` holds the whole program and every dependency, with the compiled form of each
+module inside, so it loads straight out of the file and leaves nothing behind on your disk. It is
+fastest on Python 3.14.
+
+#### 2. Verify the signature
+
+Each release signs the archive, so the signature sits beside it as
+`spoider-0.7.1-pyc.pyz.asc`. Fetch the public key and import to your keyring.
+
+```bash
+curl -fsSL https://github.com/Ramashvili.gpg | gpg --import      # download with curl and import
+```
+
+Check if the signature matches the file:
+
+```bash
+gpg --verify spoider-0.7.1-pyc.pyz.asc spoider-0.7.1-pyc.pyz
+```
+That command will say `Good signature`.
+It must display the fingerprint `2C0C9D7EC16A50D0E2130654B3125E08B4EF2741`.
+If both are true, then verification was successful.
+
+Note: The signature is the thing to trust, and it is the only thing here which says who made the file. A
+sha256 sum does not, because anyone can compute one, including whoever maliciously replaced the files.
+
+Note2: The archive build is reproducible: `scripts/build-pyz` in a clone of the tag, then
+`sha256sum` in `dist/`, should return the same sha256sum for the pyz archive.
+
+#### 3. Run it with python
+
+```bash
+python3 spoider-0.7.1-pyc.pyz
+```
+
+#### 4. (optional) Run it with `--install-desktop` flag
+
+To have `.spoider` files open by clicking in your file browser, the file first has to be reachable as a
+command named `spoider`; the `--install-desktop` flag then registers the MIME type, the launcher that starts it, and the
+icon they wear.
+
+```bash
+chmod +x ~/Downloads/spoider-0.7.1-pyc.pyz                     # make archive executable
+ln -s ~/Downloads/spoider-0.7.1-pyc.pyz ~/.local/bin/spoider   # create symlink in bin
+spoider --install-desktop               # register the file type, the launcher and the icon
+```
 
 ## Run in the terminal
 
@@ -266,16 +332,12 @@ export leaves the old file rather than half a new one, and the folder you name h
 
 ```bash
 git clone https://github.com/Ramashvili/spoider && cd spoider
-cargo build --release                            # target/release/spoider
-cargo test                                       # the corpus, the goldens, the shell's scripts
-cargo clippy --workspace --all-targets -- -D warnings
-cargo fmt --all --check
+uv sync && uv run spoider
+uv run pytest
+./scripts/build-pyz         # build pyz archive (reproducible build)
 ```
 
-The Python implementation this one was ported from is still in the tree: it is the oracle every
-golden is generated from, and it is not part of the build.
-
-See [AGENTS.md](AGENTS.md) for the codebase layout, the goldens, and how to regenerate them.
+See [AGENTS.md](AGENTS.md) for the codebase layout and design notes.
 
 ## Inspired by
 
