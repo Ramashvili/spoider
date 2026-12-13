@@ -100,7 +100,12 @@ def test_the_example_config_is_the_template(tmp_path: Path):
     def without_the_version(text: str) -> list[str]:
         # the line records which spoider wrote the file, and the example was written by an
         # older build than the one under test: that difference is the line working
-        return [line for line in text.splitlines() if not line.startswith("created_by = ")]
+        # the line is indented inside its section, so it is matched after the indent is dropped
+        return [
+            line
+            for line in text.splitlines()
+            if not line.lstrip().startswith("created_by = ")
+        ]
 
     shown = example.read_text(encoding="utf-8")
     assert without_the_version(shown) == without_the_version(expected)

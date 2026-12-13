@@ -17,7 +17,7 @@ from textual.timer import Timer
 from textual.widget import Widget
 
 from .chrome import DIVIDER
-from .layout import BOX_H, PAD, Layout, Placed, box_height, caret_pos, compute, index_at, mark_cells
+from .layout import PAD, Layout, Placed, box_height, caret_pos, compute, index_at, mark_cells
 from .properties import sections
 from .render import (
     CHILD_WALL,

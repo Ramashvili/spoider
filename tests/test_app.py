@@ -11,7 +11,7 @@ from textual import events
 
 from spoider.app import BINDINGS, SpoiderApp, UnknownCell, _not_a_map
 from spoider.chrome import DIVIDER, FooterBar, compose_footer, hint_chunks
-from spoider.config import load_config, update_config
+from spoider.config import load_config, shape_version, update_config
 from spoider.drawers import AskBar, ErrorBar, NoticeBar, PanelBar, PromptBar
 from spoider.editing import MAX_UNDO
 from spoider.history import Step
@@ -8751,7 +8751,7 @@ def app_binding_ids() -> set[str]:
 
 def test_an_older_settings_file_is_rewritten_in_this_builds_shape(tmp_path: Path):
     """The live lines survive, the old setting name moves, and the shape is the one we write now."""
-    from spoider.config import INDENT, MIGRATIONS, default_config_path, load_config, migrate
+    from spoider.config import INDENT, default_config_path, load_config, migrate
 
     path = tmp_path / "spoider" / "spoider.conf"
     path.parent.mkdir(parents=True)
@@ -8777,7 +8777,9 @@ def test_an_older_settings_file_is_rewritten_in_this_builds_shape(tmp_path: Path
     assert migration is not None
     # the file is stamped with the shape's version, which between releases is ahead of the build's
     assert migration.was == "0.4.13"
-    assert migration.now == MIGRATIONS[-1][0]
+    # the file is stamped with the shape this build writes, which is the build's number when it is
+    # newer than the newest step: a release that changes no shape still writes its own number
+    assert migration.now == shape_version()
     text = path.read_text()
     assert "created_by = " + migration.now in text
     assert "justify_width_default = 24" in text, "the old setting name moved"
