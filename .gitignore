@@ -20,3 +20,6 @@ build/
 *.mp4
 *.gif
 
+
+# a note about this worktree, kept on disk and out of the tree
+/WHAT-THIS-IS.txt
