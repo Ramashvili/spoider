@@ -6,16 +6,16 @@ I am aiming for a perfectly functioning, minimalistic editor. The best of its ki
 
 Distinct features of spoider, as compared to other mind mapping editors:
 
-- the file is followed live: a script, an agent or another editor can change the map while
-  you watch it
 - keyboard-oriented navigation
 - a LIFO stack carries parts of the map that were cut out
+- have editor open and watch live how it is edited by another instance, or programmatically by your bot
 - all aspects of the mind map are saved, so the map renders identically everywhere
 - the colour scheme is inherited from the terminal
 - six mind map layouts
 - the positioning of cells is automatic
 - you can choose the spacing between cells
 - export to mermaid, SVG, markdown, plain text
+
 
 ![a mind map in spoider](media/spoider.png)
 
@@ -169,19 +169,12 @@ text, and its mark when it wears them, with children in the order the map shows.
 ## Live editing
 
 With `hot_reload = true` in `~/.config/spoider/spoider.conf`, spoider follows the map file instead of owning
-it. Four times a second it looks at what is on disk, so a change another program makes appears in the map
-within a quarter of a second, and spoider writes its own changes as they happen, so both ends of the same map
-see each other. Nothing is taken in while you are in the middle of something (a prompt, a cell being typed
-into, a page open), and the change arrives as soon as you are out of it.
+it. It looks for a change another program makes, which appears in the map.
 
-Two sides editing at once are merged rather than one overwriting the other: a cell changed on both keeps
-yours, and a line at the bottom says what came in. Instances also say which cell each has open, and a cell
-somebody else holds is marked, so a second window on the same map does not quietly take the caret from the
-first.
+Two instances of spoider can see each other. Two sides editing at once are merged rather than 
+one overwriting the other. Cells that somebody else is currently editing are locked.
 
-That is what it is for: a program can hold one end of a map while you hold the other. A script adds cells
-under a branch while you write in another, an agent fills in a list you are reorganising, a second terminal
-shows the same map as the first.
+Test it by having two spoider editors working on the same mind map.
 
 ## Keys
 
@@ -286,6 +279,7 @@ when it reads the file: the first claim on a key stands, the later one is refuse
 repeated line keeps the last value. The warning does not fade — it waits until the line is
 fixed, and a key Textual answers itself (`tab`, `ctrl+q`) is named too, since a line binding
 one of those will not do what it says.
+
 ### Exporting a map
 
 A map is a terminal picture, and a terminal is not always the thing you want to send someone.
