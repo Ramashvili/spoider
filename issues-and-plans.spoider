@@ -12,7 +12,7 @@
     "💤"
   ],
   "justify": 45,
-  "cursor": "08048bdbb41d",
+  "cursor": "afeed414f0bf",
   "root": {
     "id": "08048bdbb41d",
     "text": "spoider development",
@@ -52,6 +52,153 @@
             "collapsed": false,
             "mark": null,
             "children": []
+          }
+        ]
+      },
+      {
+        "id": "45bf008b7f88",
+        "text": "add features",
+        "collapsed": false,
+        "mark": "❌",
+        "children": [
+          {
+            "id": "f54df508d571",
+            "text": "implement export options into UI",
+            "collapsed": false,
+            "mark": null,
+            "children": []
+          },
+          {
+            "id": "88bac6c473f5",
+            "text": "export as characters",
+            "collapsed": true,
+            "mark": null,
+            "children": [
+              {
+                "id": "769e27cc4969",
+                "text": "rich",
+                "collapsed": false,
+                "mark": null,
+                "children": []
+              },
+              {
+                "id": "8c7e2a34340f",
+                "text": "ascii",
+                "collapsed": false,
+                "mark": null,
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "5cb7fa548b12",
+            "text": "ability to have links in cell",
+            "collapsed": true,
+            "mark": null,
+            "children": [
+              {
+                "id": "53f26e248a24",
+                "text": "to files and even websites",
+                "collapsed": false,
+                "mark": null,
+                "children": []
+              },
+              {
+                "id": "8b2f5de40926",
+                "text": "syntax same as in markdown",
+                "collapsed": false,
+                "mark": null,
+                "children": []
+              },
+              {
+                "id": "a0eea3b49393",
+                "text": "this would open a new instance",
+                "collapsed": false,
+                "mark": null,
+                "children": [
+                  {
+                    "id": "1985ec1801f2",
+                    "text": "ideally on kitty tab, or a new termianl\nwindow, or whatever else is needed",
+                    "collapsed": false,
+                    "mark": null,
+                    "children": []
+                  },
+                  {
+                    "id": "691d65937f6e",
+                    "text": "I do not want to make tabs in spoider when that\nfunction can be done by kitty or window manager",
+                    "collapsed": false,
+                    "mark": null,
+                    "children": []
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "b5fea8cb8fcc",
+            "text": "make a way to import from other common mindmap formats",
+            "collapsed": false,
+            "mark": null,
+            "children": []
+          },
+          {
+            "id": "54def9cc6494",
+            "text": "allow to pipe svgs into other linux commands",
+            "collapsed": true,
+            "mark": "❓",
+            "children": [
+              {
+                "id": "e0db6435558e",
+                "text": "why not",
+                "collapsed": false,
+                "mark": null,
+                "children": []
+              },
+              {
+                "id": "818defeca096",
+                "text": "now it is mandatory to give a --output",
+                "collapsed": false,
+                "mark": null,
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "b232ef112f11",
+            "text": "a different cell content types",
+            "collapsed": true,
+            "mark": "❓",
+            "children": [
+              {
+                "id": "757c1af708a7",
+                "text": "text (like now)",
+                "collapsed": false,
+                "mark": null,
+                "children": []
+              },
+              {
+                "id": "79e2bc5086e0",
+                "text": "table",
+                "collapsed": false,
+                "mark": null,
+                "children": [
+                  {
+                    "id": "0118c9b132d7",
+                    "text": "similar to spreadsheet tables but simple",
+                    "collapsed": false,
+                    "mark": null,
+                    "children": []
+                  }
+                ]
+              },
+              {
+                "id": "9584a2d90bd5",
+                "text": "mermaid graphs",
+                "collapsed": false,
+                "mark": "❌",
+                "children": []
+              }
+            ]
           }
         ]
       }
@@ -1519,153 +1666,6 @@
       "collapsed": false,
       "mark": "✅",
       "children": []
-    },
-    {
-      "id": "f5103208ce96",
-      "text": "add features",
-      "collapsed": false,
-      "mark": "❌",
-      "children": [
-        {
-          "id": "8cd6f26420fe",
-          "text": "implement export options into UI",
-          "collapsed": false,
-          "mark": null,
-          "children": []
-        },
-        {
-          "id": "0b5865bb809a",
-          "text": "export as characters",
-          "collapsed": true,
-          "mark": null,
-          "children": [
-            {
-              "id": "91bb9e91bef0",
-              "text": "rich",
-              "collapsed": false,
-              "mark": null,
-              "children": []
-            },
-            {
-              "id": "9733986f8272",
-              "text": "ascii",
-              "collapsed": false,
-              "mark": null,
-              "children": []
-            }
-          ]
-        },
-        {
-          "id": "7b2d92fa3776",
-          "text": "ability to have links in cell",
-          "collapsed": true,
-          "mark": null,
-          "children": [
-            {
-              "id": "b5da18e44484",
-              "text": "to files and even websites",
-              "collapsed": false,
-              "mark": null,
-              "children": []
-            },
-            {
-              "id": "c2f2b7433369",
-              "text": "syntax same as in markdown",
-              "collapsed": false,
-              "mark": null,
-              "children": []
-            },
-            {
-              "id": "430ad524544e",
-              "text": "this would open a new instance",
-              "collapsed": false,
-              "mark": null,
-              "children": [
-                {
-                  "id": "7d1c6da2fe94",
-                  "text": "ideally on kitty tab, or a new termianl\nwindow, or whatever else is needed",
-                  "collapsed": false,
-                  "mark": null,
-                  "children": []
-                },
-                {
-                  "id": "6ed906580032",
-                  "text": "I do not want to make tabs in spoider when that\nfunction can be done by kitty or window manager",
-                  "collapsed": false,
-                  "mark": null,
-                  "children": []
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "id": "3f7692c35d74",
-          "text": "make a way to import from other common mindmap formats",
-          "collapsed": false,
-          "mark": null,
-          "children": []
-        },
-        {
-          "id": "28bd4c40fe32",
-          "text": "allow to pipe svgs into other linux commands",
-          "collapsed": true,
-          "mark": "❓",
-          "children": [
-            {
-              "id": "b783a340ede7",
-              "text": "why not",
-              "collapsed": false,
-              "mark": null,
-              "children": []
-            },
-            {
-              "id": "38ac35f5bfe4",
-              "text": "now it is mandatory to give a --output",
-              "collapsed": false,
-              "mark": null,
-              "children": []
-            }
-          ]
-        },
-        {
-          "id": "433a126d2f9b",
-          "text": "a different cell content types",
-          "collapsed": true,
-          "mark": "❓",
-          "children": [
-            {
-              "id": "c81a18efb944",
-              "text": "text (like now)",
-              "collapsed": false,
-              "mark": null,
-              "children": []
-            },
-            {
-              "id": "0e8c49d8e08e",
-              "text": "table",
-              "collapsed": false,
-              "mark": null,
-              "children": [
-                {
-                  "id": "ca867a2683d7",
-                  "text": "similar to spreadsheet tables but simple",
-                  "collapsed": false,
-                  "mark": null,
-                  "children": []
-                }
-              ]
-            },
-            {
-              "id": "aabe5cd12b8c",
-              "text": "mermaid graphs",
-              "collapsed": false,
-              "mark": "❓",
-              "children": []
-            }
-          ]
-        }
-      ]
     }
   ]
 }
