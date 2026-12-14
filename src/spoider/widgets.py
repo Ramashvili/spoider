@@ -775,9 +775,14 @@ class MindMapView(Widget, can_focus=True):
             columns: list[int] = []
             cells: list[tuple[str, str]] = []
             for x in range(self._offset_x, self._offset_x + width):
-                if (x, self._offset_y + row) in grid.wide:
-                    continue
                 columns.append(x)
+                if (x, self._offset_y + row) in grid.wide:
+                    # a wide glyph's second column belongs to the glyph: it is kept in the row so a
+                    # list index is a screen column — which is what the box and the caret count in —
+                    # and it draws nothing, because the glyph beside it already covers it
+                    _glyph, style = grid.cells.get((x - 1, self._offset_y + row), (" ", ""))
+                    cells.append(("", style))
+                    continue
                 cells.append(grid.cells.get((x, self._offset_y + row), (" ", "")))
             rows.append((columns, cells))
         if self.spoider.show_properties:

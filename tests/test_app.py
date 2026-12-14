@@ -17,6 +17,7 @@ from spoider.editing import MAX_UNDO
 from spoider.history import Step
 from spoider.layout import compute
 from spoider.model import LAYOUTS, MindMap, Node
+from spoider.render import BOX_CHARS
 from spoider.screens import HELP, caps_for, help_text
 from spoider.widgets import MindMapView, TopBar, compose_top_bar, stack_column
 
@@ -1829,7 +1830,7 @@ async def test_a_default_gives_way_to_a_line_without_a_word(tmp_path: Path):
         await pilot.press("x", "enter")
         await pilot.pause()
         before = len(app.mm.cut_stack)
-        await pilot.press("comma")
+        await pilot.press("comma")  # the properties box
         await pilot.pause()
         assert len(app.mm.cut_stack) == before + 1, "the comma cuts"
 
@@ -9129,3 +9130,37 @@ def test_a_file_that_has_the_setting_keeps_what_it_says(tmp_path: Path):
     assert load_config(path).mouse_enabled is False
     assert load_config(path).invert_mouse_scroll is True
     assert load_config(path).autosave is True
+
+
+async def test_a_wide_glyph_under_a_widget_keeps_every_row_its_width(tmp_path: Path):
+    """A row is as wide as the screen whether or not a wide glyph is on it.
+
+    A wide glyph is one entry on two columns, and the columns it covers belong to it: a row built by
+    dropping them, and then counted by index, is a row that drifts by one the moment a box is painted
+    over it or the glyph reaches the edge of the screen.
+    """
+    app = SpoiderApp(tmp_path / "map.json", demo=False)
+    async with app.run_test(size=(40, 14)) as pilot:
+        alpha, _beta = _branch_map(app)
+        alpha.text = "👍🏽 wide"
+        app.view.refresh_map()
+        await pilot.pause()
+
+        rows = app.view.screen_cells()
+        width = app.view.size.width
+        assert all(len(row) == width for row in rows), "one entry per column, wide glyphs included"
+
+        for y in range(app.view.size.height):
+            strip = app.view.render_line(y)
+            assert strip.cell_length == width, (
+                f"row {y} draws {strip.cell_length} columns on a screen {width} wide"
+            )
+
+        # and the box, painted over a row holding one, still starts at column nought
+        await pilot.press("comma")
+        await pilot.pause()
+        rows = app.view.screen_cells()
+        starts = [row[0][0] for row in rows]
+        assert any(glyph in BOX_CHARS.values() for glyph in starts), (
+            "the box's left wall is in the first column of the rows it covers"
+        )
