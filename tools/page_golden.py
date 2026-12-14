@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import json
 import sys
+import typing
 from pathlib import Path
 
 sys.path.insert(0, "src")
 
-from spoider import screens  # noqa: E402
+from spoider import screens
 
 TARGET = Path("tests/corpus/golden/pages.json")
 WIDTHS = [20, 30, 40, 50, 60, 80, 100, 120, 160]
@@ -22,8 +23,8 @@ WIDTHS = [20, 30, 40, 50, 60, 80, 100, 120, 160]
 class Stub:
     """What `help_text` asks of the app: the reader's keymap, and nothing else."""
 
-    class config:  # noqa: D106 - the shape the reference's app has
-        keys: dict[str, str] = {}
+    class config:
+        keys: typing.ClassVar[dict[str, str]] = {}
 
 
 def main() -> None:

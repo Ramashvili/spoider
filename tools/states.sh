@@ -26,6 +26,9 @@ sleep 4
 
 say() { for t in py rs; do tmux send-keys -t "$t" "$@"; done; sleep 0.55; }
 
+# how many lines, over the whole run, the two programs differ by
+differing=0
+
 check() {
   step=$1
   note=${2:-}
@@ -37,6 +40,9 @@ check() {
   else
     echo "$step: $n differing lines"
   fi
+  # a difference is a difference: the sweep says so with its exit status, or a run that found one
+  # would end as a run that found nothing
+  differing=$((differing + n))
 }
 
 say c; check "01-notice"                       # a notice over the map
@@ -73,3 +79,7 @@ say Tab; say Q; check "29-ask" "no corner during a prompt"
 for t in py rs; do tmux resize-window -t "$t" -x 80 -y 18; done; sleep 1.1; check "30-ask-narrow" "no corner during a prompt"
 for t in py rs; do tmux resize-window -t "$t" -x 120 -y 32; done; sleep 1.1; check "31-ask-wide" "no corner during a prompt"
 say Escape; check "32-ask-gone"
+
+# the run ends by saying whether it found anything, and its exit status says the same
+echo "total: $differing differing lines"
+[ "$differing" -eq 0 ]

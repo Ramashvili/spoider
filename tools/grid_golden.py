@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from spoider.render import Grid  # noqa: E402
+from spoider.render import Grid
 
 R, D, L, U = 1, 2, 4, 8  # the same bits render.py uses for a border's connections
 

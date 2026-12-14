@@ -15,8 +15,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from spoider import nav  # noqa: E402
-from spoider.model import MindMap  # noqa: E402
+from spoider import nav
+from spoider.model import MindMap
 
 ROOT = Path(__file__).resolve().parent.parent
 MAPS = ROOT / "tests" / "corpus" / "maps"

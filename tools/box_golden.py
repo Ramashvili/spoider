@@ -15,8 +15,8 @@ from pathlib import Path
 
 sys.path.insert(0, "src")
 
-from spoider import properties  # noqa: E402
-from spoider.model import MindMap  # noqa: E402
+from spoider import properties
+from spoider.model import MindMap
 
 TARGET = Path("tests/corpus/golden/box.json")
 FIXTURE = Path("tests/corpus/maps/notes.spoider")

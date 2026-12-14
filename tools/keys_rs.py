@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from spoider import keys  # noqa: E402
+from spoider import keys
 
 
 def text(value: str) -> str:

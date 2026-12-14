@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, "src")
 
-from spoider import screens  # noqa: E402
+from spoider import screens
 
 TARGET = Path("crates/tui/src/help_data.rs")
 

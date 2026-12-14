@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from spoider.editing import Buffer  # noqa: E402
+from spoider.editing import Buffer
 
 OUT = Path(__file__).resolve().parent.parent / "tests" / "corpus" / "golden" / "buffer.json"
 

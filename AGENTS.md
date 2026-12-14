@@ -1,8 +1,11 @@
 # Notes for whoever edits spoider
 
-The README is for people using it. This is for people — and coding agents — changing
-it: the layout, the rules the code is held to, and the traps that have already cost
-time once.
+The README is for people using it. This is for people — and coding agents — changing it: the layout, the
+rules the code is held to, and the traps that have already cost time once.
+
+**This branch is the Python program.** The Rust port is the program from 1.0.0 and lives on `main`; it was
+ported from this tree, and every golden under `tests/corpus/` was written by the scripts in `tools/` here.
+Bug fixes only, and a release from this branch builds the zipapp as it always did.
 
 Python 3.11, one runtime dependency (Textual), `src/` layout, tests in `tests/`.
 
@@ -153,7 +156,11 @@ That makes a tag placed before the checks agreed the one mistake that costs some
 also builds and attests: `v0.4.7` went out red on the runner, and `0.4.8` was spent repairing it
 instead of shipping anything.
 
-`scripts/build-pyz` builds the archive a release hands out: `dist/spoider-<version>-pyc.pyz`, a
+**Since 1.0.0 nothing is built from the Python tree**: the release job builds `spoider` and
+`spoider-gui` from the Rust workspace, gates the tag against `Cargo.toml`, and attaches the two binaries.
+The paragraph below describes what the Python program's release did, and is history.
+
+`scripts/build-pyz` built the archive a release handed out: `dist/spoider-<version>-pyc.pyz`, a
 zipapp holding every dependency and the compiled form of every module, so `zipimport` compiles
 nothing at startup and nothing is written to disk. It builds a wheel first and installs it with
 `--no-deps`, then takes the dependencies from `uv export --frozen` with `--require-hashes`, so a
@@ -332,6 +339,16 @@ hundred of the window, and at 80 columns outright when the window is narrow enou
 hundred is fewer columns than an entry needs to be read (`STACK_NARROW`, below 130). Above that
 width the percentage is the stricter rule. The map keeps what is left, which in a very narrow window
 is nothing: the panel is a look at the stack, and the look is what opening it asked for.
+
+In the Rust tree `Session::parts()` is the document, the tree and the selection the keys are in, and
+`Session::settle()` carries the panel's tree back into the cut. A key that acts on a *cell* goes
+through those (`live()` when it only reads); a key that changes a *setting* is the map's, never the
+live one, because spacing, shape and colours belong to the whole map and a value written into the
+panel's copy dies with the panel. Reaching for `self.document` and `self.selection` in a cell action
+works on the map behind the panel, and reaching for `live_mut()` in a setting writes nowhere: both
+holes existed at once, which is how `=`, `-`, `^L` and `c` came to do nothing in the stack while
+`^C` and `^J` acted on cells nobody could see. Decide which of the two a new action is before it
+reaches for a field.
 
 ## One cursor, one selection
 
@@ -1252,8 +1269,10 @@ file the reader moves or replaces. `--install-desktop` still registers when aske
 
 ## Known limits
 
-- A map wider than the terminal is clipped at the edges; there is no zoom out.
-- No drag-to-reparent — that is cut and paste.
+- A map wider than the terminal is clipped at the edges; there is no zoom out. (The window zooms,
+  both panes, each by its own step.)
+- No drag-to-reparent in the terminal — that is cut and paste. The window drags a cell onto
+  another, and onto and off the cut stack.
 - Undo history is in memory for the session, capped at 200 steps. A step is the whole document
   packed with `zlib` (`_pack` writes it, `_restore` reads it), which is 6.7 KB rather than 142 KB
   on a five hundred cell map, in exchange for 1.1 ms per push and 4 ms per `^Z`. If the history
@@ -1272,15 +1291,30 @@ file the reader moves or replaces. `--install-desktop` still registers when aske
   last read or wrote it, so a ^S over a file another instance wrote asks before overwriting, and an
   autosave over one refuses and says so. Two editors can still take turns; the second one is told.
 
-## The Rust port is not here
+## The Rust port
 
-The program was ported to Rust, and from 1.0.0 the Rust terminal and window are the program: they live on
-`main`, in `crates/`. This branch is the Python program it was ported from, kept for bug fixes only, and
-nothing here is built from the Rust tree. The port's notes are on `main`, in its `AGENTS.md`.
+`crates/core` is the document, the layout, the picture and the exports, and the palettes and the
+face an SVG is drawn in; `crates/session` is where the keys are (cursor, runs, the panel, undo) and
+where a pane's placement lives; `crates/tui` is the terminal shell and the loop and the `spoider`
+binary; `crates/gui` is the window — a library with a thin `spoider-gui` binary beside it, so a test
+can name what the window does without opening one.
 
-What stays, because it is this branch's own: the fixtures under `tests/corpus/`, and the scripts under
-`tools/` that write the goldens the port compared against. To regenerate them, in this order, since each
-takes the map files as they are:
+The face travels inside the binary (`include_bytes!` of the same
+`src/spoider/data/DejaVuSansMono.ttf` the Python package ships: one copy in the repository, so the
+two programs cannot drift into two pictures). Everything a drawing needs is therefore always
+present, and `--font` is the only reason to ask fontconfig anything.
+`unsafe_code` is forbidden once, in the workspace's lints, and every crate asks for it; a change is
+not done until
+`cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` and
+`cargo fmt --all --check` are clean.
+
+The old program is the specification. Every golden under `tests/corpus/golden/` is written by a
+script in `tools/` that runs the Python code, and the Rust tests compare against it: layout for all
+twenty-one fixtures, the key tables, the text buffer's sixty-six steps, the canvas walks, and
+`scenarios.json`, which is thirty-six scripts of keys replayed through the terminal and compared after
+every key, and `editing.json`, which is nineteen scripts recorded on the cell being typed into and
+the line a question is asked on: words, caret, bursts, a prompt's label and text, and the document as
+each step left it. To regenerate, in this order, since each takes the map files as they are:
 
 ```bash
 uv run python tools/corpus.py           # the fixtures themselves
@@ -1292,12 +1326,37 @@ uv run python tools/print_golden.py      # what --print says, whole maps and add
 uv run python tools/saved_golden.py      # what a save writes, byte for byte
 uv run python tools/verbs_golden.py      # the three scripting edits, with their files
 uv run python tools/scenario_golden.py
+uv run python tools/editing_golden.py   # the cell being typed into, key for key
 uv run python tools/page_golden.py       # the help page itself, at nine widths
 uv run python tools/box_golden.py        # the properties box, rows and all
 ```
 
-A golden records what this program did. A test that disagrees with one is a bug in the test or a decision to
-write down in `tests/corpus/known-differences.md`; it is never a reason to regenerate.
+A generator imports the old program, which lives on the Python branch, and this tree has no Python
+environment of its own: run one from here with that tree's package on the path, so the golden lands
+here and the interpreter is the one with textual in it.
+
+```bash
+PYTHONPATH=~/Projects/spoider-py/src ~/Projects/spoider-py/.venv/bin/python tools/editing_golden.py
+```
+
+A golden is about compatibility, and nothing else. Its job is to prove this program still reads and
+writes what the old one read and wrote, and still shares a map the way the old one did: the file format
+(`saved/`, the round trip, the three exports), what `--print` says, the key tables a config file is
+written against, the layout and the picture, and two instances on one file (`tools/sharing.py`). What a
+cell's text *feels* like while it is being typed is not a compatibility question: it is this program's
+own, and the old program's answer is a reference, not a contract. That is why `editing.json` is a small
+record of the field's semantics and why no more scripts go into it for feel alone — and why the field's
+behaviour is held instead by the two front ends' own table, `crates/tui/tests/front_ends.rs`, which
+presses one script into a terminal and into a window and compares the session after every key.
+
+A red comparison is a bug in the port or a decision to write down in
+`tests/corpus/known-differences.md`. It is never a reason to regenerate: the golden is what the old
+program did.
+
+That file holds differences between this program and the one it was ported from. Differences between
+this program's **two front ends** — the terminal and the window — live in
+`tests/corpus/tui-gui-differences.md`, because they are decisions rather than defects, and a reader
+looking for "is this a bug?" should not have to sort one kind from the other.
 
 ## A frame owns every row it draws
 
@@ -1311,4 +1370,114 @@ only paints what it has something for leaves the map showing through the air.
 `tools/resize.sh` and `tools/states.sh` put both programs through the same sizes and the same
 thirty-two state changes in tmux and diff every screen — the panel, the page, the box, the find, the
 prompts at three widths, and the questions about unsaved work. Run them after touching the frame, the panel or
-the page; the only line that should ever differ is the version in the corner.
+the page. The version line may differ, and so may the map's scrollbar column wherever the map is
+taller than the rows: the reference has no map bar, and the counts `tools/resize.sh` prints for that
+reason are written down in `tests/corpus/known-differences.md`. Everything else that differs is a
+ghost the frame left behind.
+
+## One pane, drawn twice
+
+The map and the cut stack are drawn by one body of code, `crates/tui/src/pane.rs`. A `Pane` holds the
+session, which pane it is, and the preview of the cell being typed into; `draw(layout, width, height,
+pool)` returns the cells, the camera, the page and the pane's own height. The three differences are
+data, not code: where the layout comes from (`Session::arrangement_of` against `Panel::layout`), the
+`Look` (the stack forces depth colours and shifts the palette), and the `Page` (the map follows its
+caret, the stack is shifted sideways and held at a remembered row). The shell only says where the
+panes stand, and `bar`/`thumb` are the one scrollbar both use.
+
+Two rules come with it. The stack's *column* is sized from the committed stack, never from the entry
+being typed into (`pane::stack_column`), or the wall and the whole map swing on every letter. And a
+frame asks a pane for its layout once and hands it to `draw`: asking again inside is a second walk of
+the document, which on the largest map is a fifth of the frame.
+
+## The keys are the terminal's table, not a second one
+
+The window resolves a key through `spoider_session::keys` — the same table the terminal reads, from the
+same settings file — so every action the terminal allows is an action the window allows, and a reader's
+own line works in both. What only a window can do carries a `gui_` name in that same file
+(`keys::WINDOW_ACTIONS`, read by the settings parser and written under `# The window`); the window
+answers those first, so a chord bound to the zoom means the zoom.
+
+A command the window cannot finish yet says so in the notice line. Never leave a key silently dead: a
+dead key is indistinguishable from a broken window.
+
+## The hand's policy is one module, not the window's fields
+
+`crates/gui/src/input.rs` owns everything the window decides about the wheel, a pinch, the pointer and
+the zoom's ends: what a notch is, what a gesture is, what a press may become, where the zoom stops. It
+draws nothing and knows nothing about the session — `Feel::frame` takes one frame of raw input plus a
+way to ask whether a cell is there, and gives back `Action`s for the window to carry out.
+
+That separation exists because the same rules were patched five times while they lived in `Screen`'s
+fields: each fix touched several of them and each regression was a field nobody had looked at. Every
+rule here has a test with a clock that is moved by hand, so a change to how a wheel notch is read is
+argued with a table of cases and not by rolling a wheel.
+
+Two rules worth keeping in mind: a notch is a *distance* — the platform may spell one notch as several
+ticks, so ticks are summed and a notch is spent whole — and the **scroll is never gated**, because a
+scroll is movement, not a count. Keys are never gated either: a press is a press.
+
+## A scene is the picture the window draws
+
+`spoider_core::scene` turns a `layout` into shapes: a box is a rectangle, a link is a line between
+cells, a word is text at a cell, and a block (a selection, a find, the caret) is a fill. Positions
+are cells and inks are the map's own style names (`cyan`, `bright_black`), so the window resolves
+them through the desktop's palette and an exporter will resolve them its own way. The window's
+painter keeps a galley per (text, colour) and draws shapes in layers — fills, then walls and lines,
+then words — so a frame is a few hundred shapes rather than thousands of cells.
+
+The rules the scene repeats from `picture.rs` (where a box's words start, how many columns a mark
+takes, which row it wears, where a fold's count stands) are the picture's own and are written twice
+while the terminal still draws cells. When the exporter moves to shapes, the terminal is the last
+caller of the cell copy and it goes.
+
+## The screen is built, then diffed
+
+A frame no longer paints rows. It fills a `Screen` — a grid of cells, each a glyph and a style,
+numbered through a `Pool` kept across frames — and `render` sends only the cells the terminal does
+not already hold, in one buffered write.
+
+The picture is a step before that. `cells::rasterise` draws the boxes, their words, the links and the
+verticals they share into a dense window of cells, numbering each glyph and style through the same
+pool, and `paint` copies that window onto the screen. A cell of the picture is an index rather than
+a hash of a pair of integers, and a wall is bits turned into a glyph once, at the end. At 200x50,
+holding an arrow in an open cell, a frame went from 2.41 ms to 0.58 ms; the pictures are compared
+cell for cell by `crates/tui/tests/cells.rs`. Two rules came out of the screen rewrite, both from a
+bug that cost an afternoon:
+
+- **A wide glyph owns the columns it covers.** The screen stores a blank in the column after a mark,
+  and sending that blank erases the glyph on most terminals. The diff therefore advances by the
+  glyph's width and copies the covered cells into the "what the terminal shows" screen without
+  printing them. If a mark goes missing from a frame that looks right in a dump, look here first.
+- **Read back what you built.** `crates/tui/tests/parity.rs` renders a real map through the screen
+  path and compares it, cell for cell, with `paint::screen_text` — the reader the tests and the pipes
+  already trust. A frame is worth nothing if it disagrees with the picture it came from.
+
+Measured with `--example bench_frame` at 120x30: a frame that changed something costs 0.15 ms on
+`marks.spoider` and 0.26 ms on `notes.spoider` (0.38 ms on `large.spoider`), and one that changed
+nothing 46 µs. The bar's hints resolve the whole keymap once a frame; resolving it once per binding
+was 1.2 ms of what a frame cost before the rasteriser landed, and the height that bar needs is kept
+until one of its inputs moves rather than worked out again every beat.
+
+## A paste is text, not keys
+
+The terminal turns bracketed paste on with the alternate screen and hands the whole block to
+`Shell::paste`: it comes off around the editor as the keyboard flags do, because the mode belongs to
+the terminal. A cell takes the block through `Buffer::take_text`, which cleans it, cuts it to the
+cell's room and answers whether it was cut; `Session::take_clipped` is the sentence for that, said by
+whichever front end has the notice line. A prompt takes the block as one line, breaks folded into the
+space between two words. The window's own paste takes the same door.
+
+Never wire a paste as a run of `type_char` calls, which is what the window did: a control character
+went in raw, and a paragraph pasted into the terminal pressed enter at its first line break.
+
+## A direction is held, not repeated
+
+Kitty's keyboard protocol is asked for `REPORT_EVENT_TYPES`, so a press, a repeat and a release are
+three different things. A direction is one cell on the press and then the travel clock's business
+(`session::travel`, the same one the window uses: a delay, then a rate); the release stops it. Repeats
+are ignored, because counting a repeat as well as the clock steps twice for one hold.
+
+A terminal without keyboard enhancement keeps the older behaviour — a step per press — because there
+are no releases to read, and guessing where the finger is would be worse than the repeats it does
+send. `Shell::travels` is set once, from `supports_keyboard_enhancement`.
