@@ -6,6 +6,8 @@ I am aiming for a perfectly functioning, minimalistic editor. The best of its ki
 
 Distinct features of spoider, as compared to other mind mapping editors:
 
+- the file is followed live: a script, an agent or another editor can change the map while
+  you watch it
 - keyboard-oriented navigation
 - a LIFO stack carries parts of the map that were cut out
 - all aspects of the mind map are saved, so the map renders identically everywhere
@@ -163,6 +165,23 @@ spoider map.spoider --edit 9f2c1a8b --justify 24                  # reflow the c
 `--print` writes the map as indented JSON to standard output. Every cell carries its id and its
 text, and its mark when it wears them, with children in the order the map shows. Name a cell with
 `--print ID` and you get that cell and everything under it.
+
+## Live editing
+
+With `hot_reload = true` in `~/.config/spoider/spoider.conf`, spoider follows the map file instead of owning
+it. Four times a second it looks at what is on disk, so a change another program makes appears in the map
+within a quarter of a second, and spoider writes its own changes as they happen, so both ends of the same map
+see each other. Nothing is taken in while you are in the middle of something (a prompt, a cell being typed
+into, a page open), and the change arrives as soon as you are out of it.
+
+Two sides editing at once are merged rather than one overwriting the other: a cell changed on both keeps
+yours, and a line at the bottom says what came in. Instances also say which cell each has open, and a cell
+somebody else holds is marked, so a second window on the same map does not quietly take the caret from the
+first.
+
+That is what it is for: a program can hold one end of a map while you hold the other. A script adds cells
+under a branch while you write in another, an agent fills in a list you are reorganising, a second terminal
+shows the same map as the first.
 
 ## Keys
 
